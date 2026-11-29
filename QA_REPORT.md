@@ -278,3 +278,15 @@ La versión `5cdbc1b` incorpora la portada, el catálogo, las fichas, los materi
 Photorealistic editorial still life for the Camaraza Store reseller homepage. Landscape 3:2 photograph, close low angle of three kraft corrugated shipping boxes at a small Paraguayan merchant's packing bench. Large front box in crisp focus with a single strip of matte vermilion packing tape printed in plain ivory condensed bold uppercase letters reading exactly CAMARAZA, once across the front face. Side of rough torn tape, gently imperfect folded cardboard, authentic cardboard grain. Other boxes crop in naturally. Rich dark olive wall behind, warm natural daylight from the left casting one distinct angled shadow. A subtle workaday scene photographed on 35mm, light grain; spare, striking, warm. No people, extra labels, graphic overlays, watermark or added text. Center the frontal branded parcel so the image works at square and landscape crops.
 
 </details>
+
+## 29 de noviembre de 2026 · Publicación del rediseño en Staging
+
+Se desplegó manualmente el commit `a791f84` con el destino explícito `staging` de Vercel. Es la interfaz revisada en `5cdbc1b` con su informe. Se comprobó el proyecto dedicado, la base de QA incluida en el JavaScript compilado y el estado `READY` antes de asignar el dominio habitual de Staging. Se verificó la asignación por ID después del cambio.
+
+| Comprobación | Esperado | Observado |
+| --- | --- | --- |
+| Catálogo, Chrome autorizado con vista de 390 × 844 | Cargar productos de QA y abrir filtros | Aprobado. Se mostraron dos productos de prueba y se abrieron los controles de categoría y stock. El contenido cabía en el ancho disponible. |
+| Admin, Chrome con sesión administrativa de QA y la misma vista | Abrir el resumen y navegar desde el menú móvil | Aprobado. El resumen mostró sus indicadores y el menú abrió la navegación con el acceso a Operación de hoy. Se cerró el menú sin modificar pedidos. |
+| Entrada desde un navegador nuevo | Respetar el acceso protegido de Vercel | Aprobado. El navegador llegó al ingreso de Vercel. Para probar desde otro dispositivo se requiere una cuenta autorizada en el proyecto. |
+
+El agente principal ejecutó el despliegue y las pruebas. `review` corroboró de forma independiente el proyecto, la rama, el commit y el destino de Vercel. La publicación se limitó al proyecto y al dominio de Staging.
