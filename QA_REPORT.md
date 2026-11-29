@@ -253,3 +253,28 @@ Staging verificado en `e5c0946`, con la rama QA recibida en `549f72e`. Al inicio
 **Reproducción.** Los guiones optativos `tests/staging-c02-reseller-web-{setup,saturday,cleanup}.sql` comprueban las identidades de los fixtures y usan transacciones. El ensayo de alta con ROLLBACK y el alta definitiva pueden avanzar la secuencia de números de venta. La entrada adicional de 3 unidades se hizo sobre el producto exclusivo con el motivo `C02-WEB-AB retry buffer`. El ajuste de fecha es preparación de datos de prueba y conserva los tiempos de cobro y de inventario. Esta pasada prueba el reintento de la entrega existente; no evalúa el reenvío del alta de una venta ni realiza pagos de comisiones.
 
 **Autoría.** El agente principal ejecutó las pruebas web y las consultas de verificación. `database` preparó los guiones y revisó la relación entre reservas y stock disponible. `frontend` revisó las rutas y las acciones de la interfaz. `review` contrastó los guiones y la evidencia de forma independiente. Esa revisión no observó el navegador.
+
+## 29 de noviembre de 2026 · Rediseño del portal de reventa y administración
+
+La versión `5cdbc1b` incorpora la portada, el catálogo, las fichas, los materiales de publicación y la navegación de ambos paneles en la rama QA. El portal conserva el acceso por rol. Los guardados se almacenan por navegador y contienen únicamente identificadores de productos.
+
+| Prueba | Esperado | Resultado y evidencia |
+| --- | --- | --- |
+| Catálogo y ficha en Chrome | Encontrar por nombre sin tildes, combinar filtros, ordenar, abrir fotos y regresar a la selección | Aprobado con productos ficticios. Se comprobó la persistencia al recargar, quitar un guardado y la sincronización entre dos pestañas. |
+| Material para publicar | Copiar el título y el precio sugerido del producto elegido | Aprobado con el portapapeles real de Chrome. El precio sugerido de 13.000 Gs. estaba presente y el mayorista de 10.000 Gs. quedó fuera. También pasaron el precio ausente, la copia manual y el reintento tras un error al cargar. |
+| Cuenta y panel del revendedor | Acceder a la recuperación, reconocer un enlace vencido y pasar de pedidos a ventas | Aprobado con un servicio simulado. La prueba de las dos sesiones personales de Staging sigue documentada en la sección anterior. |
+| Administración | Abrir la búsqueda por teclado, elegir un resultado y trabajar con pedidos en móvil | Aprobado. La búsqueda descartó una respuesta atrasada. Se verificaron el foco y Escape, el filtro de Operación de hoy, la transición del pedido elegido y el guardado de una meta con datos ficticios. |
+| Tamaños de pantalla | Mantener accesibles los controles y evitar desbordes horizontales | Aprobado en los recorridos medidos a 320, 390, 768, 1366 y 1440 px. |
+| Regresión y compilación | Conservar pruebas y generar ambas aplicaciones | 72 de 72 pruebas Node aprobadas. Compilaron el portal y la tienda minorista. ESLint informó 0 errores y 16 advertencias de hooks preexistentes. |
+| Entrega | Ver el resultado y poder navegar sin operar sobre la tienda comercial | Rama QA actualizada en GitHub. Se recorrieron las dos vistas locales, incluida la búsqueda del admin. El servicio de Vercel rechazó el destino explícito `preview`. La revisión automática rechazó el envío sin destino por posible uso del entorno de producción. No se creó un despliegue remoto. |
+
+**Ejecución y revisión.** El agente principal implementó la portada, las páginas de apoyo, los materiales y el panel de reventa. `frontend` implementó el catálogo y la ficha. `database` implementó la interfaz administrativa. `review` ejecutó 25 grupos de comprobaciones independientes en Chrome con datos ficticios. Las pruebas de navegador reproducibles de catálogo y admin están en `tests/reseller-catalog-browser.mjs` y `tests/admin-workspace-browser.mjs`.
+
+**Imagen de portada.** La escena de las cajas es una ilustración fotográfica generada con ImageGen. Las dos versiones WebP se sirven desde `src/assets/despacho-640.webp` y `src/assets/despacho-1280.webp`.
+
+<details>
+<summary>Prompt de la imagen de portada</summary>
+
+Photorealistic editorial still life for the Camaraza Store reseller homepage. Landscape 3:2 photograph, close low angle of three kraft corrugated shipping boxes at a small Paraguayan merchant's packing bench. Large front box in crisp focus with a single strip of matte vermilion packing tape printed in plain ivory condensed bold uppercase letters reading exactly CAMARAZA, once across the front face. Side of rough torn tape, gently imperfect folded cardboard, authentic cardboard grain. Other boxes crop in naturally. Rich dark olive wall behind, warm natural daylight from the left casting one distinct angled shadow. A subtle workaday scene photographed on 35mm, light grain; spare, striking, warm. No people, extra labels, graphic overlays, watermark or added text. Center the frontal branded parcel so the image works at square and landscape crops.
+
+</details>
