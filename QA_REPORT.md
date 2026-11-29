@@ -298,3 +298,13 @@ El titular eligió seguir publicando ambos dominios desde `main`. El código de 
 El agente principal aplicó las tres migraciones versionadas sobre la base comercial después de la revisión independiente de `database`. Se comprobó en los metadatos que el detalle de comisiones requiere autenticación, las tres políticas bancarias del titular exigen un perfil activo y el retiro de imágenes tiene su función administrativa, siete disparadores y cuatro políticas de almacenamiento. Los pedidos, cobros y productos de prueba permanecen en Staging.
 
 Sigue abierto el caso de entrega con la última unidad ya reservada y cero unidades libres, reproducido en Staging. Las tres migraciones publicadas conservan la lógica de entrega existente.
+
+**Verificación pública.** Vercel publicó el commit `127f63e` de `main` en los dos proyectos. El agente principal comprobó los dominios definitivos con sesiones nuevas de Chrome a 390 y 1366 píxeles de ancho.
+
+| Ruta | Resultado en ambos anchos |
+| --- | --- |
+| `camarazareventa.com/catalogo` | Cargó 71 productos de la base comercial. Se abrió el panel de filtros y se seleccionó «Con stock». |
+| `camarazareventa.com/admin` | Redirigió a `/login` de Camaraza con los campos de correo y contraseña. |
+| `camarazastore.com` | Redirigió a `www.camarazastore.com` y cargó la portada minorista con datos del servicio comercial. |
+
+Ambas sesiones terminaron sin errores de JavaScript. La prueba en producción se limitó a navegación pública. Las comprobaciones con cobros, inventario y usuarios de prueba se hicieron en Staging.
