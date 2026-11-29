@@ -5,7 +5,7 @@ import { createProduct, getProductById, updateProduct } from '../../lib/api'
 import { createInventoryMovement, getProductAdminDetails, getSuppliers, saveProductAdminDetails, saveSupplier } from '../../lib/adminInventoryApi'
 import { getAdminRetailCategories, getRetailProductCategoryIds, saveRetailProductCategories } from '../../lib/adminRetailApi'
 import { calculateProfit, formatGs, imageFallback, slugify } from '../../lib/utils'
-import { MAIN_IMAGE_CLEANUP_WARNING } from '../../lib/productMainImageCleanup'
+import { MAIN_IMAGE_CLEANUP_WARNING, MAIN_IMAGE_CONFLICT } from '../../lib/productMainImageCleanup'
 
 const initial = {
   name: '', slug: '', brand: '', model: '', category: '',
@@ -94,6 +94,7 @@ export function ProductForm() {
   const [form, setForm] = useState(initial)
   const [faqs, setFaqs] = useState([{ ...emptyFaq }])
   const [mainFile, setMainFile] = useState(null)
+  const [loadedMainImage, setLoadedMainImage] = useState(null)
   const [mainPreview, setMainPreview] = useState('')
   const [galleryFiles, setGalleryFiles] = useState([])
   const [existingImages, setExistingImages] = useState([])
@@ -120,6 +121,7 @@ export function ProductForm() {
           getProductById(id),
           getProductAdminDetails(id)
         ])
+        setLoadedMainImage(data.product.main_image_url)
         setForm({
           ...initial,
           ...data.product,
@@ -274,7 +276,11 @@ export function ProductForm() {
       let savedProduct
       const detailsPayload = { ...adminDetails, retail_category_id: retailCategoryIds[0] || '' }
       if (editing) {
-        savedProduct = await updateProduct(id, payload, { main: mainFile, gallery: galleryFiles }, deleteImages, replacements)
+        if (id !== form.id) throw new Error(MAIN_IMAGE_CONFLICT)
+        savedProduct = await updateProduct(id, payload, { main: mainFile, gallery: galleryFiles }, deleteImages, replacements, loadedMainImage)
+        setLoadedMainImage(savedProduct.main_image_url)
+        setForm((current) => ({ ...current, main_image_url: savedProduct.main_image_url }))
+        setMainFile(null)
         try {
           await saveProductAdminDetails(id, detailsPayload)
           await saveRetailProductCategories(id, retailCategoryIds)
@@ -329,7 +335,8 @@ export function ProductForm() {
       navigate('/admin/productos')
     } catch (err) {
       const fallbackMessage = editing ? 'Error al actualizar producto' : 'Error al guardar producto'
-      const message = err.message === 'Error al reemplazar imagen' ? err.message : fallbackMessage
+      const knownImageError = err.code === 'PRODUCT_GALLERY_PARTIAL_SAVE' || ['Error al reemplazar imagen', MAIN_IMAGE_CONFLICT].includes(err.message)
+      const message = knownImageError ? err.message : fallbackMessage
       setError(message)
       window.alert(message)
     } finally {

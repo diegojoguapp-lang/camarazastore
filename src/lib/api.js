@@ -1,6 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabase'
 import { demoProduct, isLikelyImageUrl, slugify } from './utils'
-import { MAIN_IMAGE_CLEANUP_WARNING, removeUnusedMainImage } from './productMainImageCleanup'
+import { MAIN_IMAGE_CLEANUP_WARNING, MAIN_IMAGE_CONFLICT, removeUnusedMainImage } from './productMainImageCleanup'
 
 const BUCKET = 'product-images'
 const PRODUCT_LIST_FIELDS = 'id,name,slug,category,internal_status,public_stock_status,wholesale_price,suggested_price,main_image_url,is_featured,sort_priority,created_at,available_stock_quantity'
@@ -97,19 +97,16 @@ export async function createProduct(payload, imageFiles = []) {
   return data
 }
 
-export async function updateProduct(id, payload, imageFiles = [], imagesToDelete = [], imageReplacements = []) {
+export async function updateProduct(id, payload, imageFiles = [], imagesToDelete = [], imageReplacements = [], expectedMainImage) {
   if (!isSupabaseConfigured) throw new Error('Supabase no está configurado.')
-  const changesMainImage = Boolean(imageFiles.main) || Object.hasOwn(payload, 'main_image_url')
-  let previousMainImage
-  let previousImageReadFailed = false
-  if (changesMainImage) {
-    try {
-      const { data: previous, error: previousError } = await supabase.from('products').select('main_image_url').eq('id', id).single()
-      if (previousError) throw previousError
-      previousMainImage = previous.main_image_url
-    } catch {
-      previousImageReadFailed = true
-    }
+  const changesMainImage = Boolean(imageFiles.main) || (Object.hasOwn(payload, 'main_image_url') &&
+    (expectedMainImage === undefined || (payload.main_image_url || null) !== (expectedMainImage || null)))
+  let previousMainImage = expectedMainImage
+  if (changesMainImage && (expectedMainImage === undefined || imageFiles.main)) {
+    const { data: previous, error } = await supabase.from('products').select('main_image_url').eq('id', id).single()
+    if (error) throw error
+    previousMainImage = previous.main_image_url
+    if (expectedMainImage !== undefined && expectedMainImage !== previousMainImage) throw new Error(MAIN_IMAGE_CONFLICT)
   }
   let mainImage = payload.main_image_url
   if (imageFiles.main) {
@@ -121,12 +118,43 @@ export async function updateProduct(id, payload, imageFiles = [], imagesToDelete
   }
   const productPayload = {
     ...payload,
-    ...(changesMainImage ? { main_image_url: isLikelyImageUrl(mainImage) ? mainImage : null } : {}),
     slug: payload.slug || slugify(payload.name),
     updated_at: new Date().toISOString()
   }
-  const { data, error } = await supabase.from('products').update(productPayload).eq('id', id).select().single()
+  if (changesMainImage) productPayload.main_image_url = isLikelyImageUrl(mainImage) ? mainImage : null
+  else delete productPayload.main_image_url
+  let query = supabase.from('products').update(productPayload).eq('id', id)
+  if (changesMainImage) {
+    query = previousMainImage === null ? query.is('main_image_url', null) : query.eq('main_image_url', previousMainImage)
+  }
+  const { data, error } = changesMainImage ? await query.select().maybeSingle() : await query.select().single()
   if (error) throw error
+  if (!data && changesMainImage) throw new Error(MAIN_IMAGE_CONFLICT)
+  let galleryError
+  try {
+    await updateProductGallery(id, imageFiles.gallery, imagesToDelete, imageReplacements)
+  } catch (error) {
+    galleryError = error
+  }
+  let cleanupWarning
+  if (changesMainImage) {
+    try {
+      await removeUnusedMainImage(previousMainImage, data.main_image_url)
+    } catch {
+      cleanupWarning = MAIN_IMAGE_CLEANUP_WARNING
+    }
+  }
+  if (galleryError) {
+    if (!changesMainImage) throw galleryError
+    const detail = cleanupWarning ? ' Tampoco se pudo confirmar la limpieza de la imagen anterior.' : ''
+    const partial = new Error('Se guardó la imagen principal, pero la actualización de la galería quedó incompleta.' + detail + ' Volvé a abrir el producto para revisarlo.')
+    partial.code = 'PRODUCT_GALLERY_PARTIAL_SAVE'
+    throw partial
+  }
+  return cleanupWarning ? { ...data, mainImageCleanupWarning: cleanupWarning } : data
+}
+
+async function updateProductGallery(id, galleryFiles, imagesToDelete, imageReplacements) {
   if (imagesToDelete.length) {
     const { error: deleteError } = await supabase.from('product_images').delete().in('id', imagesToDelete)
     if (deleteError) throw deleteError
@@ -144,7 +172,7 @@ export async function updateProduct(id, payload, imageFiles = [], imagesToDelete
       throw new Error('Error al reemplazar imagen')
     }
   }
-  if (imageFiles.gallery?.length) {
+  if (galleryFiles?.length) {
     const { data: lastImages, error: orderError } = await supabase
       .from('product_images')
       .select('sort_order')
@@ -153,26 +181,17 @@ export async function updateProduct(id, payload, imageFiles = [], imagesToDelete
       .limit(1)
     if (orderError) throw orderError
     const nextOrder = Math.max(-1, lastImages?.[0]?.sort_order ?? -1) + 1
-    if (nextOrder + imageFiles.gallery.length - 1 > 2147483647) {
+    if (nextOrder + galleryFiles.length - 1 > 2147483647) {
       throw new Error('No se pueden agregar más imágenes: se alcanzó el límite de orden de la galería.')
     }
     const rows = []
-    for (let index = 0; index < imageFiles.gallery.length; index += 1) {
-      const url = await uploadImage(imageFiles.gallery[index], 'gallery')
+    for (let index = 0; index < galleryFiles.length; index += 1) {
+      const url = await uploadImage(galleryFiles[index], 'gallery')
       rows.push({ product_id: id, image_url: url, sort_order: nextOrder + index })
     }
     const { error: imageError } = await supabase.from('product_images').insert(rows)
     if (imageError) throw imageError
   }
-  if (changesMainImage) {
-    if (previousImageReadFailed) return { ...data, mainImageCleanupWarning: { ...MAIN_IMAGE_CLEANUP_WARNING } }
-    try {
-      await removeUnusedMainImage(previousMainImage, data.main_image_url)
-    } catch {
-      return { ...data, mainImageCleanupWarning: { ...MAIN_IMAGE_CLEANUP_WARNING } }
-    }
-  }
-  return data
 }
 
 export async function updateProductStatus(id, status) {
