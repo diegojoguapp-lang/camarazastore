@@ -2,7 +2,7 @@
 
 ## Proyecto comercial
 
-El catálogo de revendedores y el admin se publican en `camarazareventa.com`. La tienda minorista vive en otro proyecto de Vercel y comparte repositorio y base de datos. Para un cambio de reventa, identificá el proyecto por el dominio y compilá con la configuración de ese entorno. El usuario pidió continuar el trabajo habitual en el portal comercial.
+Trabajamos sobre `main`. Cada publicación de esa rama despliega los dos proyectos comerciales de Vercel. El catálogo de revendedores y el admin están en `camarazareventa.com`. La tienda minorista está en `camarazastore.com`. Cada proyecto compila su propia interfaz y ambos usan la misma base comercial. Comprobá los dos dominios después de publicar.
 
 Conservá los usuarios, pedidos, saldos, inventario y archivos del negocio. Los datos sintéticos y los guiones `tests/staging-*` son para pruebas. Las claves y las sesiones pertenecen a cada entorno.
 

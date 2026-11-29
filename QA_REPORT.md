@@ -290,3 +290,11 @@ Se desplegó manualmente el commit `a791f84` con el destino explícito `staging`
 | Entrada desde un navegador nuevo | Respetar el acceso protegido de Vercel | Aprobado. El navegador llegó al ingreso de Vercel. Para probar desde otro dispositivo se requiere una cuenta autorizada en el proyecto. |
 
 El agente principal ejecutó el despliegue y las pruebas. `review` corroboró de forma independiente el proyecto, la rama, el commit y el destino de Vercel. La publicación se limitó al proyecto y al dominio de Staging.
+
+## 29 de noviembre de 2026 · Preparación del pase comercial por main
+
+El titular eligió seguir publicando ambos dominios desde `main`. El código de la aplicación coincide con la versión revisada en Staging. Pasaron las 72 pruebas automatizadas y las dos compilaciones locales. El análisis estático terminó con 16 advertencias y cero errores.
+
+El agente principal aplicó las tres migraciones versionadas sobre la base comercial después de la revisión independiente de `database`. Se comprobó en los metadatos que el detalle de comisiones requiere autenticación, las tres políticas bancarias del titular exigen un perfil activo y el retiro de imágenes tiene su función administrativa, siete disparadores y cuatro políticas de almacenamiento. Los pedidos, cobros y productos de prueba permanecen en Staging.
+
+Sigue abierto el caso de entrega con la última unidad ya reservada y cero unidades libres, reproducido en Staging. Las tres migraciones publicadas conservan la lógica de entrega existente.
