@@ -1,4 +1,14 @@
-# Camaraza Store — instrucciones de trabajo QA
+# Camaraza Store — reventa y administración
+
+## Proyecto comercial
+
+El catálogo de revendedores y el admin se publican en `camarazareventa.com`. La tienda minorista vive en otro proyecto de Vercel y comparte repositorio y base de datos. Para un cambio de reventa, identificá el proyecto por el dominio y compilá con la configuración de ese entorno. El usuario pidió continuar el trabajo habitual en el portal comercial.
+
+Conservá los usuarios, pedidos, saldos, inventario y archivos del negocio. Los datos sintéticos y los guiones `tests/staging-*` son para pruebas. Las claves y las sesiones pertenecen a cada entorno.
+
+## Ciclos en ramas `qa/*`
+
+Las instrucciones siguientes corresponden al trabajo de QA en Staging.
 
 - Coordinar por especialidad: CTO, backend, frontend, seguridad, QA, rendimiento, DevOps y auditoría independiente.
 - Usar subagentes reales solo cuando estén disponibles. Registrar quién ejecutó y quién revisó; no simular independencia.
