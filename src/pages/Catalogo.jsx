@@ -1,164 +1,105 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Filter, Search, X } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, Bookmark, Search, SlidersHorizontal, X } from 'lucide-react'
 import { ProductCard } from '../components/ProductCard'
 import { getProducts } from '../lib/api'
-import { calculateProfit, isSoldOut } from '../lib/utils'
+import { catalogSorts, selectCatalogProducts } from '../lib/resellerCatalog'
+import { useSavedProducts } from '../lib/useSavedProducts'
 import { isSupabaseConfigured } from '../lib/supabase'
-
-const sortOptions = [
-  ['priority', 'Orden recomendado'],
-  ['recent', 'Más recientes'],
-  ['profit_desc', 'Mayor ganancia'],
-  ['suggested_asc', 'Menor precio'],
-  ['suggested_desc', 'Mayor precio']
-]
+import '../styles/reseller-catalog.css'
 
 export function Catalogo() {
-  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const search = params.get('q') || ''
+  const category = params.get('categoria') || ''
+  const stock = params.get('stock') || ''
+  const order = params.get('orden') || 'priority'
+  const savedOnly = params.get('guardados') === '1'
+  const [filtersOpen, setFiltersOpen] = useState(Boolean(category || stock))
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('all')
-  const [status, setStatus] = useState('all')
-  const [sort, setSort] = useState('priority')
-  const [draftCategory, setDraftCategory] = useState('all')
-  const [draftStatus, setDraftStatus] = useState('all')
-  const [draftSort, setDraftSort] = useState('priority')
-  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const saved = useSavedProducts()
 
   useEffect(() => {
-    getProducts()
-      .then(setProducts)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false))
-  }, [])
+    let active = true
+    setLoading(true)
+    setFailed(false)
+    getProducts().then(rows => { if (active) setProducts(rows) })
+      .catch(() => { if (active) setFailed(true) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [attempt])
 
-  const categories = useMemo(() => ['all', ...new Set(products.map((product) => product.category).filter(Boolean))], [products])
-
-  const goBack = () => {
-    if (window.history.length > 1) navigate(-1)
-    else navigate('/')
+  function change(key, value) {
+    const next = new URLSearchParams(params)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    setParams(next, { replace: true, preventScrollReset: true })
   }
-
-  const openFilters = () => {
-    setDraftCategory(category)
-    setDraftStatus(status)
-    setDraftSort(sort)
-    setFiltersOpen(true)
+  function clearFilters() {
+    const next = new URLSearchParams(params)
+    for (const key of ['q', 'categoria', 'stock', 'orden']) next.delete(key)
+    setParams(next, { replace: true, preventScrollReset: true })
   }
-
-  const applyFilters = () => {
-    setCategory(draftCategory)
-    setStatus(draftStatus)
-    setSort(draftSort)
-    setFiltersOpen(false)
-  }
-
-  const clearFilters = () => {
-    setDraftCategory('all')
-    setDraftStatus('all')
-    setDraftSort('priority')
-    setCategory('all')
-    setStatus('all')
-    setSort('priority')
-    setFiltersOpen(false)
-  }
-
-  const filtered = useMemo(() => {
-    const normalizedSearch = search.toLowerCase()
-    const visibleProducts = products.filter((product) => {
-      const q = `${product.name} ${product.brand} ${product.model} ${product.category}`.toLowerCase()
-      const stockMatch =
-        status === 'all' ||
-        (status === 'available' && !isSoldOut(product)) ||
-        (status === 'sold_out' && isSoldOut(product))
-
-      return q.includes(normalizedSearch) &&
-        (category === 'all' || product.category === category) &&
-        stockMatch
-    })
-
-    return [...visibleProducts].sort((a, b) => {
-      if (sort === 'profit_desc') return calculateProfit(b) - calculateProfit(a)
-      if (sort === 'suggested_asc') return Number(a.suggested_price || 0) - Number(b.suggested_price || 0)
-      if (sort === 'suggested_desc') return Number(b.suggested_price || 0) - Number(a.suggested_price || 0)
-      if (sort === 'priority') {
-        const priorityDifference = Number(b.sort_priority || 0) - Number(a.sort_priority || 0)
-        if (priorityDifference) return priorityDifference
-      }
-      return new Date(b.created_at || 0) - new Date(a.created_at || 0)
-    })
-  }, [products, search, category, status, sort])
+  const categories = useMemo(() => [...new Set(products.map(product => product.category).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'es')), [products])
+  const filtered = useMemo(() => selectCatalogProducts(products, { search, category, stock, order, savedOnly, saved }),
+    [products, search, category, stock, order, savedOnly, saved])
+  const savedCount = products.filter(product => saved.has(product.id)).length
+  const filteredBy = Boolean(search || category || stock || order !== 'priority')
+  const filterCount = Number(Boolean(category)) + Number(Boolean(stock))
 
   return (
-    <div className="page catalog-page">
-      <section className="container">
-        <button className="back-link plain-back" type="button" onClick={goBack}>← Volver</button>
-      </section>
-
-      <section className="container catalog-topbar">
-        <label className="search-box catalog-search">
-          <Search size={17} />
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar..." />
+    <div className="cz-catalog"><div className="cz-inner">
+      <Link className="cz-back" to="/"><ArrowLeft size={15} aria-hidden="true" /> Inicio</Link>
+      <div className="cz-heading">
+        <h1>Catálogo de reventa</h1>
+        <div className="cz-views" aria-label="Selección del catálogo" role="group">
+          <button type="button" aria-pressed={!savedOnly} onClick={() => change('guardados', '')}>Todos</button>
+          <button type="button" aria-pressed={savedOnly} onClick={() => change('guardados', '1')}>
+            <Bookmark size={16} aria-hidden="true" /> Guardados <span>{savedCount}</span>
+          </button>
+        </div>
+      </div>
+      <div className="cz-toolbar">
+        <label className="cz-search"><Search size={19} aria-hidden="true" />
+          <input aria-label="Buscar productos" type="search" placeholder="Buscar por producto, marca o modelo" value={search} onChange={e => change('q', e.target.value)} />
         </label>
-        <button className="filter-trigger" type="button" onClick={openFilters} aria-label="Abrir filtros">
-          <Filter size={18} />
+        <button type="button" className="cz-filter-button" aria-expanded={filtersOpen} aria-controls="cz-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+          <SlidersHorizontal size={17} aria-hidden="true" /> Filtros{filterCount ? ' (' + filterCount + ')' : ''}
         </button>
-      </section>
+        <label className="cz-order"><span>Ordenar</span>
+          <select value={order} onChange={e => change('orden', e.target.value === 'priority' ? '' : e.target.value)}>
+            {catalogSorts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+      </div>
+      <div id="cz-filters" className="cz-filters" hidden={!filtersOpen}>
+        <label>Categoría<select value={category} onChange={e => change('categoria', e.target.value)}>
+          <option value="">Todas las categorías</option>{categories.map(item => <option key={item}>{item}</option>)}
+        </select></label>
+        <label>Stock<select value={stock} onChange={e => change('stock', e.target.value)}>
+          <option value="">Cualquier disponibilidad</option><option value="available">Con stock</option><option value="consult">Consultar stock</option><option value="sold_out">Sin stock</option>
+        </select></label>
+      </div>
 
-      <section className="container">
-        {!isSupabaseConfigured && <div className="notice compact-notice">Modo demo: configurá Supabase para cargar productos reales.</div>}
-        {loading && <p>Cargando productos...</p>}
-        {error && <div className="error-box">{error}</div>}
-        {!loading && !filtered.length && <div className="empty-state">No hay productos con esos filtros.</div>}
-        <div className="product-grid marketplace-grid">
-          {filtered.map((product) => <ProductCard key={product.id} product={product} />)}
+      {loading ? <p role="status">Cargando productos…</p> : failed ? (
+        <div className="cz-empty" role="alert"><p>No se pudo cargar el catálogo.</p><button type="button" className="cz-button" onClick={() => setAttempt(a => a + 1)}>Volver a intentar</button></div>
+      ) : <>
+        <div className="cz-count"><span aria-live="polite">{filtered.length} {filtered.length === 1 ? 'producto' : 'productos'}{savedOnly ? ' en tu selección' : ''}{!isSupabaseConfigured ? ' · Catálogo de muestra' : ''}</span>
+          {filteredBy && <button type="button" onClick={clearFilters}><X size={14} aria-hidden="true" /> Limpiar filtros</button>}
         </div>
-      </section>
-
-      {filtersOpen && (
-        <div className="filter-overlay" role="dialog" aria-modal="true" aria-label="Filtros del catálogo">
-          <button className="filter-backdrop" type="button" onClick={() => setFiltersOpen(false)} aria-label="Cerrar filtros" />
-          <div className="filter-drawer">
-            <div className="filter-drawer-head">
-              <h2>Filtros</h2>
-              <button className="icon-button" type="button" onClick={() => setFiltersOpen(false)} aria-label="Cerrar filtros">
-                <X size={19} />
-              </button>
-            </div>
-
-            <label>Ordenar por
-              <select value={draftSort} onChange={(event) => setDraftSort(event.target.value)}>
-                {sortOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </label>
-
-            <label>Estado
-              <select value={draftStatus} onChange={(event) => setDraftStatus(event.target.value)}>
-                <option value="all">Todos</option>
-                <option value="available">Hay stock</option>
-                <option value="sold_out">Sin stock</option>
-              </select>
-            </label>
-
-            {categories.length > 1 && (
-              <label>Categoría
-                <select value={draftCategory} onChange={(event) => setDraftCategory(event.target.value)}>
-                  <option value="all">Todas</option>
-                  {categories.filter((item) => item !== 'all').map((item) => <option key={item} value={item}>{item}</option>)}
-                </select>
-              </label>
-            )}
-
-            <div className="filter-actions">
-              <button className="secondary-button big" type="button" onClick={clearFilters}>Limpiar</button>
-              <button className="primary-button big" type="button" onClick={applyFilters}>Aplicar</button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+        {filtered.length ? <div className={'cz-products' + (filtered.length === 1 ? ' cz-products-single' : '')}>
+          {filtered.map((product, index) => <ProductCard key={product.id} product={product} saved={saved.has(product.id)} priority={index === 0} />)}
+        </div> : <div className="cz-empty">
+          <h2>{savedOnly && !savedCount ? 'Todavía no guardaste productos' : 'No encontramos productos'}</h2>
+          <p>{savedOnly && !savedCount ? 'Usá el marcador de cada producto para volver a consultarlo acá.' : filteredBy ? 'Probá con otra búsqueda o cambiá los filtros.' : 'Volvé a consultar el catálogo más adelante.'}</p>
+          {savedOnly && !savedCount ? <button className="cz-button" type="button" onClick={() => change('guardados', '')}>Ver todos los productos</button> :
+            filteredBy && <button className="cz-button" type="button" onClick={clearFilters}>Limpiar filtros</button>}
+        </div>}
+      </>}
+    </div></div>
   )
 }

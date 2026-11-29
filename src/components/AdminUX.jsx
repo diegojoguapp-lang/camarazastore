@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
-import { MoreHorizontal } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { formatDatePy } from '../lib/dateUtils'
 import { formatGs } from '../lib/utils'
+import '../pages/admin/adminWorkspace.css'
 
 export function AdminPageHeader({ eyebrow, title, description, actions }) {
   return (
@@ -40,20 +42,30 @@ export function FilterToolbar({ children, actions }) {
 }
 
 export function AdminDataTable({ columns, rows, loading, empty, getKey }) {
+  const [expanded, setExpanded] = useState(null)
+  const wide = columns.length > 4
   return (
-    <div className="ax-table-wrap">
+    <div className="ax-table-wrap cz-data-wrap">
       {loading && <div className="ax-table-loading">Cargando...</div>}
       {!loading && !!rows.length && (
-        <table className="ax-table">
+        <table className="ax-table cz-data-table">
           <thead>
-            <tr>{columns.map((column) => <th className={column.align === 'right' ? 'right' : ''} key={column.key}>{column.label}</th>)}</tr>
+            <tr>{columns.map((column) => <th scope="col" className={column.align === 'right' ? 'right' : ''} key={column.key}>{column.label}</th>)}</tr>
           </thead>
           <tbody>
-            {rows.map((row, index) => (
-              <tr key={getKey ? getKey(row) : row.id || index}>
-                {columns.map((column) => <td className={column.align === 'right' ? 'right' : ''} key={column.key}>{column.render ? column.render(row) : row[column.key]}</td>)}
+            {rows.map((row, index) => {
+              const key = getKey ? getKey(row) : row.id || index
+              return <tr key={key} className={expanded === key ? 'cz-row-expanded' : ''}>
+                {columns.map((column, i) => <td data-label={typeof column.label === 'string' ? column.label : undefined}
+                  data-secondary={wide && i >= 3 && !['actions','action','acciones'].includes(column.key) ? 'true' : undefined}
+                  className={column.align === 'right' ? 'right' : ''} key={column.key}>
+                  {column.render ? column.render(row) : row[column.key]}
+                </td>)}
+                {wide && <td className="cz-table-toggle"><button type="button" aria-expanded={expanded === key}
+                  onClick={() => setExpanded(expanded === key ? null : key)}>
+                  {expanded === key ? 'Ver menos' : 'Ver más'} <ChevronDown size={14} /></button></td>}
               </tr>
-            ))}
+            })}
           </tbody>
         </table>
       )}
@@ -63,7 +75,7 @@ export function AdminDataTable({ columns, rows, loading, empty, getKey }) {
 }
 
 export function RowActions({ children }) {
-  return <div className="ax-row-actions">{children}<MoreHorizontal size={15} aria-hidden="true" /></div>
+  return <div className="ax-row-actions">{children}</div>
 }
 
 export function MoneyCell({ value }) {

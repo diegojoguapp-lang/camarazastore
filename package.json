@@ -11,6 +11,8 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.0",
+    "@fontsource/barlow-condensed": "^5.3.0",
     "@supabase/supabase-js": "^2.47.10",
     "@vitejs/plugin-react": "^4.3.4",
     "lucide-react": "^0.468.0",

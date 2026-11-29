@@ -1,0 +1,136 @@
+// Local regression with the production router and synthetic Supabase responses.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createServer } from 'vite'
+import react from '@vitejs/plugin-react'
+import { transport as operations } from './operations-ui-fixtures.js'
+import { transport as business } from './business-ui-fixtures.js'
+
+const backend = `
+import { supabase as operations } from 'qa-operations'
+import { supabase as business } from 'qa-business'
+export const isSupabaseConfigured = true
+export const supabase = { ...operations, async rpc(name,args) {
+  if(name === 'get_admin_business_dashboard') return business.rpc(name,args)
+  if(name === 'admin_commission_balances_v2') return {data:[{available:120000}]}
+  if(name === 'admin_business_search') return {data: args.p_term === 'cliente externo' ?
+    [{result_type:'Cliente',result_id:'qa',path:'/admin/clientes/qa',title:'Cliente de prueba',subtitle:'Ficha'}] : []}
+  return operations.rpc(name,args)
+} }
+`
+const server = await createServer({configFile:false, envDir:false, cacheDir:'node_modules/.vite-admin-workspace-qa', plugins:[{
+  name:'admin-browser-fixtures',enforce:'pre',
+  resolveId(id) {
+    if (id.endsWith('/supabase')) return '\0qa-backend'
+    if (id.startsWith('qa-')) return '\0' + id
+  },
+  load(id) {
+    if (id==='\0qa-backend') return backend
+    if (id==='\0qa-operations') return operations.replace("role:'reseller'", "role:'admin'")
+    if (id==='\0qa-business') return business
+  }
+},react()],server:{host:'127.0.0.1',port:0}})
+await server.listen()
+const origin='http://127.0.0.1:' + server.httpServer.address().port
+const profile = await mkdtemp(join(tmpdir(), 'camaraza-admin-edge-'))
+const browser = spawn(process.env.BROWSER_BIN || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  ['--headless=new', '--disable-gpu', '--disable-background-networking', '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'],
+  { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
+let ws
+try {
+  const endpoint = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('El navegador de prueba no inició.')), 20000)
+    let output = ''
+    browser.stderr.on('data', data => {
+      output += data
+      const match = output.match(/DevTools listening on (ws:\/\/\S+)/)
+      if (match) { clearTimeout(timer); resolve(new URL(match[1])) }
+    })
+    browser.on('error', error => { clearTimeout(timer); reject(error) })
+    browser.on('exit', code => { clearTimeout(timer); reject(new Error('Navegador cerrado: ' + code)) })
+  })
+  const pages = await (await fetch('http://' + endpoint.host + '/json/list')).json()
+  ws = new WebSocket(pages.find(page => page.type === 'page').webSocketDebuggerUrl)
+  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject })
+  let sequence = 0
+  const pending = new Map()
+  const errors = []
+  ws.onmessage = ({ data }) => {
+    const reply = JSON.parse(data)
+    if (reply.method === 'Runtime.exceptionThrown') errors.push(reply.params.exceptionDetails.exception?.description || reply.params.exceptionDetails.text)
+    const entry = pending.get(reply.id)
+    if (!entry) return
+    pending.delete(reply.id)
+    if (reply.error) entry.reject(new Error(reply.error.message))
+    else entry.resolve(reply.result)
+  }
+  const send = (method, params) => new Promise((resolve, reject) => {
+    const id = ++sequence
+    pending.set(id, { resolve, reject })
+    ws.send(JSON.stringify({ id, method, params }))
+  })
+  async function evaluate(expression) {
+    const result = await send('Runtime.evaluate', { expression, returnByValue: true })
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text)
+    return result.result.value
+  }
+  async function until(expression) {
+    const end = Date.now() + 10000
+    while (Date.now() < end) {
+      if (await evaluate('Boolean(' + expression + ')')) return
+      await new Promise(resolve => setTimeout(resolve, 90))
+    }
+    throw new Error('No se cumplió: ' + expression + '\n' + errors.join('\n') + '\n' + await evaluate('document.body.innerText.slice(0,1000)'))
+  }
+  const click = selector => evaluate('document.querySelector(' + JSON.stringify(selector) + ').click()')
+  const open = path => send('Page.navigate', { url: origin + path })
+  await send('Runtime.enable',{})
+  await send('Network.enable',{})
+  await send('Network.setBlockedURLs',{urls:['https://*']})
+  const type = (selector,value) => evaluate(`(() => { const input=document.querySelector(${JSON.stringify(selector)});
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)});
+    input.dispatchEvent(new Event('input',{bubbles:true})); })()`)
+  async function press(key, modifiers = 0) {
+    await send('Input.dispatchKeyEvent',{type:'keyDown',key,modifiers})
+    await send('Input.dispatchKeyEvent',{type:'keyUp',key,modifiers})
+  }
+  for (const width of [320,390,768,1366]) {
+    await send('Emulation.setDeviceMetricsOverride',{width,height:860,deviceScaleFactor:1,mobile:width<700})
+    await open('/admin')
+    await until("document.querySelector('.cz-admin .business-goal')")
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'),'Dashboard overflow ' + width)
+    const shot=await send('Page.captureScreenshot',{format:'png'})
+    await writeFile(join(profile,'dashboard-' + width + '.png'),Buffer.from(shot.data,'base64'))
+    if (width < 700) {
+      await click('.cz-table-toggle button')
+      await until("document.querySelector('.cz-row-expanded [aria-expanded=true]')")
+      await click('.cz-menu-button')
+      await until("document.querySelector('.cz-admin-mobile-nav[open]')")
+      await click('.cz-admin-mobile-nav a[href="/admin/operacion"]')
+    } else {
+      await press('k',2)
+      await until("document.activeElement?.getAttribute('role') === 'combobox'")
+      await type('[role=combobox]','operacion de hoy')
+      await press('Enter')
+    }
+    await until("location.pathname==='/admin/operacion' && document.querySelectorAll('.op-order').length===3")
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'),'Operation overflow ' + width)
+    await type('.cz-op-filter input','000002')
+    await until("document.querySelectorAll('.op-order').length === 1")
+    await type('.cz-op-filter input','sin coincidencia')
+    await until("document.querySelectorAll('.op-order').length === 0")
+  }
+  await click('.cz-admin-search-trigger')
+  await type('[role=combobox]','cliente externo')
+  await until("document.querySelector('[role=option]')?.innerText.includes('Cliente de prueba')")
+  await press('Escape')
+  await until("!document.querySelector('.cz-admin-search[open]')")
+  console.log('Admin: dashboard, datos, teclado, menú móvil y filtro verificados a 320/390/768/1366 px. Capturas: '+profile)
+} finally {
+  ws?.close()
+  browser.kill()
+  await server.close()
+}

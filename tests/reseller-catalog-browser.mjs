@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createServer } from 'vite'
+import react from '@vitejs/plugin-react'
+
+const products = [
+  { id: 'qa-camera', slug: 'camara-qa', name: 'Cámara QA', brand: 'Sate', category: 'Electrónica', main_image_url: '/demo-ecopower.png', available_stock_quantity: 4, suggested_price: 100000, wholesale_price: 70000, sort_priority: 1, long_description: 'Descripción de prueba', faqs: [{ question: '¿Trae cable?', answer: 'Sí.' }] },
+  { id: 'qa-speaker', slug: 'parlante-qa', name: 'Parlante QA', category: 'Audio', available_stock_quantity: 0, suggested_price: 45000, wholesale_price: 10000 }
+]
+const fixture = 'const products = ' + JSON.stringify(products) + ';' +
+  'export async function getProducts() { return products };' +
+  'export async function getProductBySlug(slug) { const product = products.find(p => p.slug === slug); return product ? {product, images: [{ image_url: "/placeholder.svg" }]} : null }'
+const scratch = await mkdtemp(join(tmpdir(), 'camaraza-catalog-'))
+const server = await createServer({ configFile: false, envDir: false, cacheDir: join(scratch, 'vite'), optimizeDeps: { entries: ['index.html'] },
+  define: { 'import.meta.env.VITE_SUPABASE_URL': '""', 'import.meta.env.VITE_SUPABASE_ANON_KEY': '""' },
+  plugins: [{ name: 'qa-catalog-data', enforce: 'pre',
+    resolveId(id, importer) { if (id === '../lib/api' && /\/(Catalogo|ProductDetail)\.jsx$/.test(importer || '')) return '\0catalog-fixture' },
+    load(id) { if (id === '\0catalog-fixture') return fixture }
+  }, react()], server: { host: '127.0.0.1', port: 0 } })
+await server.listen()
+const origin = 'http://127.0.0.1:' + server.httpServer.address().port
+const profile = join(scratch, 'browser')
+const browser = spawn(process.env.BROWSER_BIN || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  ['--headless=new', '--disable-gpu', '--disable-background-networking', '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'],
+  { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
+let ws
+try {
+  const endpoint = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('El navegador de prueba no inició.')), 20000)
+    let output = ''
+    browser.stderr.on('data', data => {
+      output += data
+      const match = output.match(/DevTools listening on (ws:\/\/\S+)/)
+      if (match) { clearTimeout(timer); resolve(new URL(match[1])) }
+    })
+    browser.on('error', error => { clearTimeout(timer); reject(error) })
+    browser.on('exit', code => { clearTimeout(timer); reject(new Error('Navegador cerrado: ' + code)) })
+  })
+  const pages = await (await fetch('http://' + endpoint.host + '/json/list')).json()
+  ws = new WebSocket(pages.find(page => page.type === 'page').webSocketDebuggerUrl)
+  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject })
+  let sequence = 0
+  const pending = new Map()
+  ws.onmessage = ({ data }) => {
+    const reply = JSON.parse(data)
+    const entry = pending.get(reply.id)
+    if (!entry) return
+    pending.delete(reply.id)
+    if (reply.error) entry.reject(new Error(reply.error.message))
+    else entry.resolve(reply.result)
+  }
+  const send = (method, params) => new Promise((resolve, reject) => {
+    const id = ++sequence
+    pending.set(id, { resolve, reject })
+    ws.send(JSON.stringify({ id, method, params }))
+  })
+  async function evaluate(expression) {
+    const result = await send('Runtime.evaluate', { expression, returnByValue: true })
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text)
+    return result.result.value
+  }
+  async function until(expression) {
+    const end = Date.now() + 10000
+    while (Date.now() < end) {
+      if (await evaluate('Boolean(' + expression + ')')) return
+      await new Promise(resolve => setTimeout(resolve, 90))
+    }
+    throw new Error('No se cumplió: ' + expression)
+  }
+  const click = selector => evaluate('document.querySelector(' + JSON.stringify(selector) + ').click()')
+  const open = path => send('Page.navigate', { url: origin + path })
+  for (const width of [320, 390, 768, 1366]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height: 845, deviceScaleFactor: 1, mobile: width < 700 })
+    await open('/catalogo')
+    await until("document.querySelectorAll('.cz-card').length === 2")
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), 'overflow en catálogo, ' + width)
+    await click('.cz-card-link')
+    await until("document.querySelector('.cz-item h1')?.textContent === 'Cámara QA'")
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), 'overflow en ficha, ' + width)
+  }
+  await click('.cz-thumbs button:nth-child(2)')
+  await until("document.querySelector('.cz-main-photo img').src.endsWith('/placeholder.svg')")
+  await click('.cz-item-save')
+  await until("document.querySelector('.cz-item-save').getAttribute('aria-pressed') === 'true'")
+  await open('/catalogo?guardados=1')
+  await until("document.querySelectorAll('.cz-card').length === 1 && document.querySelector('.cz-card h2').textContent === 'Cámara QA'")
+  await click('.cz-card-link')
+  await until("document.querySelector('.cz-item h1')")
+  await click('.cz-back')
+  await until("location.search === '?guardados=1' && document.querySelector('.cz-save')")
+  await click('.cz-save')
+  await until("document.querySelector('.cz-empty h2')?.textContent.includes('Todavía no guardaste')")
+  await open('/catalogo?q=camara&stock=available&categoria=Electr%C3%B3nica')
+  await until("document.querySelectorAll('.cz-card').length === 1 && document.querySelector('.cz-card h2').textContent === 'Cámara QA'")
+  await click('.cz-count button')
+  await until("document.querySelectorAll('.cz-card').length === 2")
+  await evaluate("const select = document.querySelector('.cz-order select'); select.value = 'profit_desc'; select.dispatchEvent(new Event('change', { bubbles: true }))")
+  await until("document.querySelector('.cz-card h2').textContent === 'Parlante QA'")
+  if (await evaluate("document.querySelector('#cz-filters').hidden")) await click('.cz-filter-button')
+  await until("!document.querySelector('#cz-filters').hidden")
+  await evaluate("const stock = document.querySelectorAll('#cz-filters select')[1]; stock.value = 'sold_out'; stock.dispatchEvent(new Event('change', { bubbles: true }))")
+  await until("document.querySelectorAll('.cz-card').length === 1 && document.querySelector('.cz-card h2').textContent === 'Parlante QA'")
+  console.log('Catálogo y ficha sin desborde a 320/390/768/1366 px. Galería, guardados persistentes, vuelta a la selección, eliminación, búsqueda, filtros y orden verificados.')
+} finally {
+  ws?.close()
+  browser.kill()
+  await server.close()
+}

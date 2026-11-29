@@ -44,7 +44,7 @@ export function PanelHome() {
         {error && <div className="error-box">{error} <button className="secondary-button" type="button" onClick={load}>Reintentar</button></div>}
         {loading && <div className="rx-skeleton-list"><span /><span /><span /></div>}
 
-        {!loading && (
+        {!loading && summary && !error && (
           <>
             <section className="rx-section">
               <div className="rx-section-head">
@@ -60,7 +60,7 @@ export function PanelHome() {
 
             <CommissionBalances balances={summary?.balances} />
             <section className="ov-period-grid">{summary?.weeks?.map((week, index) => <div key={week.start_date}><h3>{index === 0 ? 'Esta semana' : 'Semana anterior'}</h3><p>{week.orders} pedidos · {week.delivered} entregados</p><p>{week.out_for_delivery || 0} en camino</p><p>Ventas: {formatGs(week.sales)}</p><p>Comision: {formatGs(week.commission)}</p></div>)}</section>
-            <p>Comisiones: lunes a sabado. Pago: lunes de 10:00 a 17:00. Si es feriado, martes. Domingo no trabajamos.</p>
+            <p className="cz-payment-note">Las comisiones se calculan de lunes a sábado. El pago se realiza el lunes de 10:00 a 17:00, o el martes si el lunes es feriado.</p>
           </>
         )}
       </div>

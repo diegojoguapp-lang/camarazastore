@@ -11,6 +11,7 @@ const columns = [['confirmed', 'Coordinado', Check], ['out_for_delivery', 'En ca
 
 export function DailyOperations() {
   const [day, setDay] = useState(businessDate)
+  const [filter, setFilter] = useState('')
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -40,16 +41,29 @@ export function DailyOperations() {
     } catch (err) { setError(err.message) }
     finally { pending.current = false; setBusy('') }
   }
+  const normalize = value => value.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  const words = normalize(filter.trim()).split(/\s+/).filter(Boolean)
+  const visible = words.length ? rows.filter(sale => {
+    const value = normalize([orderCode(sale), sale.customer_name_snapshot || sale.customer?.full_name,
+      sale.customer_phone_snapshot || sale.customer?.phone, sale.reseller?.full_name, sale.delivery_city,
+      ...sale.items.map(item => item.product_name_snapshot)].filter(Boolean).join(' '))
+    return words.every(word => value.includes(word))
+  }) : rows
   return <div className="admin-page ax-page op-page">
-    <AdminPageHeader title="Operacion de hoy" actions={<Link className="primary-button" to="/admin/ventas/nueva"><Plus size={16} /> Nueva venta</Link>} />
-    <div className="op-toolbar"><label>Fecha<input type="date" required value={day} disabled={Boolean(busy)} onChange={(e) => e.target.value && setDay(e.target.value)} /></label><button className="icon-button" title="Actualizar" aria-label="Actualizar" disabled={loading} onClick={load}><RefreshCw size={18} /></button></div>
+    <AdminPageHeader title="Operación de hoy" actions={<Link className="primary-button" to="/admin/ventas/nueva"><Plus size={16} /> Nueva venta</Link>} />
+    <div className="op-toolbar">
+      <label>Fecha<input type="date" required value={day} disabled={Boolean(busy)} onChange={(e) => e.target.value && setDay(e.target.value)} /></label>
+      <label className="cz-op-filter">Filtrar pedidos<input type="search" value={filter} placeholder="N.º de pedido, cliente o producto" onChange={e => setFilter(e.target.value)} /></label>
+      <button className="icon-button" title="Actualizar" aria-label="Actualizar" disabled={loading} onClick={load}><RefreshCw size={18} /></button>
+    </div>
+    {words.length > 0 && <span className="cz-op-count" role="status">{visible.length} de {rows.length} pedidos</span>}
     {error && <div role="alert" className="error-box">{error}</div>}
     {message && <p role="status">{message}</p>}
     {loading && <p role="status">Cargando pedidos...</p>}
     <div className="op-board" aria-busy={loading}>
       {columns.map(([status, label, Icon]) => <section key={status} className={`op-column op-${status}`}>
-        <h2><Icon size={18} /> {label}<b>{rows.filter((sale) => sale.status === status).length}</b></h2>
-        {rows.filter((sale) => sale.status === status).map((sale) => {
+        <h2><Icon size={18} /> {label}<b>{visible.filter((sale) => sale.status === status).length}</b></h2>
+        {visible.filter((sale) => sale.status === status).map((sale) => {
           const items = [...sale.items].sort((a, b) => a.sort_order - b.sort_order)
           const phone = sale.customer_phone_snapshot || sale.customer?.phone
           const whatsapp = customerWhatsApp(phone)
@@ -66,7 +80,7 @@ export function DailyOperations() {
             {status !== 'delivered_paid' && <button className="primary-button op-next" disabled={Boolean(busy) || loading} onClick={() => act(sale, { p_next_status: status === 'confirmed' ? 'out_for_delivery' : 'delivered_paid' })}>{busy === sale.id ? 'Guardando...' : status === 'confirmed' ? 'En camino' : 'Entregado y cobrado'}<ArrowRight size={16} /></button>}
           </article>
         })}
-        {!loading && !rows.some((sale) => sale.status === status) && <p className="op-empty">Sin pedidos</p>}
+        {!loading && !visible.some((sale) => sale.status === status) && <p className="op-empty">{words.length ? 'Sin coincidencias' : 'Sin pedidos'}</p>}
       </section>)}
     </div>
   </div>

@@ -1,52 +1,33 @@
-import { Link, useNavigate } from 'react-router-dom'
-import { CheckCircle2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 
 const rules = [
-  'Siempre consultá stock antes de vender.',
-  'No prometas entrega sin confirmar.',
-  'El precio mayorista no incluye delivery.',
-  'El precio sugerido es una referencia.',
-  'Podés vender más caro o más barato.',
-  'No cambies las características reales del producto.',
-  'No uses información falsa para vender.',
-  'Si conseguís una venta, pasanos por WhatsApp: nombre del cliente, número de WhatsApp, producto y precio acordado.',
-  'Nosotros contactamos al cliente.',
-  'Nosotros coordinamos la entrega.',
-  'Nosotros cobramos al cliente.',
-  'Periodo de comisiones: lunes a sabado. Domingo no trabajamos.',
-  'Pago: lunes de 10:00 a 17:00. Si el lunes es feriado, se paga el martes en el mismo horario.',
-  'Si hay devolución o garantía pendiente, la comisión queda en revisión.'
+  ['Antes de publicar', [
+    'El precio sugerido es una referencia. Podés vender al precio que acuerdes con tu cliente.',
+    'El precio mayorista no incluye el delivery.',
+    'Al publicar, respetá las características reales del producto y usá información veraz.'
+  ]],
+  ['Al cerrar una venta', [
+    'Consultá el stock y confirmá la entrega antes de comprometerte con el cliente.',
+    'Envianos por WhatsApp el nombre y el número del cliente, el producto y el precio acordado.',
+    'Camaraza contacta al cliente, coordina la entrega y cobra el pedido.'
+  ]],
+  ['Comisiones y garantías', [
+    'El período de comisiones va de lunes a sábado. Los domingos no trabajamos.',
+    'El pago se realiza el lunes de 10:00 a 17:00. Si es feriado, se paga el martes en el mismo horario.',
+    'La garantía depende de cada producto. Si hay una devolución o una garantía pendiente, la comisión queda en revisión.'
+  ]]
 ]
 
 export function Reglas() {
-  const navigate = useNavigate()
-  const goBack = () => {
-    if (window.history.length > 1) navigate(-1)
-    else navigate('/')
-  }
-
   return (
-    <div className="page">
-      <section className="container narrow">
-        <button className="back-link plain-back" type="button" onClick={goBack}>← Volver</button>
-        <div className="simple-page-head">
-          <p className="eyebrow">Camaraza Store</p>
-          <h1>Reglas para revendedores</h1>
-        </div>
-        <div className="panel">
-          <div className="rule-list">
-            {rules.map((rule) => (
-              <p key={rule}>
-                <CheckCircle2 size={18} />
-                <span>{rule}</span>
-              </p>
-            ))}
-          </div>
-          <Link className="primary-button big full rules-accept" to="/catalogo">
-            Entiendo las reglas
-          </Link>
-        </div>
-      </section>
-    </div>
+    <article className="cz-wrap cz-rules">
+      <Link to="/reventa" className="cz-text-link"><ArrowLeft size={15} /> Cómo funciona</Link>
+      <h1>Reglas de reventa</h1>
+      <div className="cz-rule-list">{rules.map(([title, items]) => <section key={title}>
+        <h2>{title}</h2><ul>{items.map(item => <li key={item}>{item}</li>)}</ul>
+      </section>)}</div>
+      <Link className="cz-action" to="/catalogo">Entiendo, ir al catálogo <ArrowRight size={18} /></Link>
+    </article>
   )
 }

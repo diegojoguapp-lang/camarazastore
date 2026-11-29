@@ -1,41 +1,32 @@
-import { Link } from 'react-router-dom'
-import { calculateProfit, catalogStockLabel, formatGs, getDisplayImageUrl, imageFallback } from '../lib/utils'
+import { Link, useLocation } from 'react-router-dom'
+import { ArrowUpRight, Bookmark } from 'lucide-react'
+import { calculateProfit, formatGs, getDisplayImageUrl, imageFallback } from '../lib/utils'
+import { catalogAvailability } from '../lib/resellerCatalog'
+import { toggleSavedProduct } from '../lib/useSavedProducts'
 
-export function ProductCard({ product }) {
-  const profit = calculateProfit(product)
-
+export function ProductCard({ product, saved, priority }) {
+  const { search } = useLocation()
+  const availability = catalogAvailability(product)
   return (
-    <article className="product-card marketplace-card simple-product-card">
-      <Link className="marketplace-card-link" to={`/producto/${product.slug}`} aria-label={`Ver ${product.name}`}>
-        <div className="marketplace-image-frame">
-          <img
-            src={getDisplayImageUrl(product.main_image_url, { width: 420, height: 420, resize: 'contain' })}
-            alt={product.name}
-            className="product-image"
-            width="420"
-            height="420"
-            loading="lazy"
-            decoding="async"
-            onError={imageFallback}
-          />
-          <span className={`status-pill status-${product.public_stock_status || 'consultar_stock'}`}>
-            {catalogStockLabel(product)}
-          </span>
-          {product.is_featured && <span className="featured-pill">⭐ Destacado</span>}
+    <article className="cz-card">
+      <Link className="cz-card-link" to={'/producto/' + product.slug} state={{ catalogSearch: search }}>
+        <div className="cz-card-photo">
+          <img src={getDisplayImageUrl(product.main_image_url, { width: 700, height: 610, resize: 'contain' })}
+            alt="" width="700" height="610" loading={priority ? 'eager' : 'lazy'} decoding="async" onError={imageFallback} />
         </div>
-
-        <div className="marketplace-card-body">
-          <h3>{product.name}</h3>
-          <div className="profit-card-focus">
-            <span>Posible ganancia</span>
-            <strong>{formatGs(profit)}</strong>
+        <div className="cz-card-copy">
+          <span className={'cz-stock cz-stock-' + availability.state}>{availability.label}</span>
+          <h2>{product.name}</h2>
+          <div className="cz-card-prices">
+            <div><span>Posible ganancia</span><strong>{formatGs(calculateProfit(product))}</strong></div>
+            <div><span>Precio mayorista</span><b>{formatGs(product.wholesale_price)}</b></div>
           </div>
-          <div className="card-wholesale-price">
-            <span>Precio mayorista</span>
-            <strong>{formatGs(product.wholesale_price)}</strong>
-          </div>
+          <span className="cz-card-open">Ver producto <ArrowUpRight size={15} aria-hidden="true" /></span>
         </div>
       </Link>
+      <button type="button" className="cz-save" aria-label={'Guardar ' + product.name} title={saved ? 'Quitar de guardados' : 'Guardar producto'} aria-pressed={saved} onClick={() => toggleSavedProduct(product.id)}>
+        <Bookmark size={18} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
+      </button>
     </article>
   )
 }

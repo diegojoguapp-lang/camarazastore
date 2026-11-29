@@ -1,0 +1,54 @@
+.cz-panel-shell { grid-template-columns: 225px minmax(0, 1fr); background: var(--cz-paper); }
+.cz-panel-shell .reseller-sidebar { padding: 26px 18px 18px; background: var(--cz-ink); border: 0; color: var(--cz-paper); gap: 0; overflow-y: auto; }
+.cz-panel-shell .reseller-sidebar .cz-brand { padding: 0 6px 26px; border-bottom: 1px solid #52554e; }
+.cz-panel-shell .reseller-sidebar .cz-wordmark > span { color: #ff9b86; }
+.cz-panel-label { color: #d5d5c9; margin: 28px 8px 10px; font-size: 12px; font-weight: 650; }
+.cz-panel-shell .reseller-nav { display: grid; gap: 3px; }
+.cz-panel-shell .reseller-nav a, .cz-panel-tools a, .cz-panel-shell .reseller-logout {
+  min-height: 44px; padding: 10px 12px; display: flex; align-items: center; gap: 12px;
+  border: 0; border-radius: 0; background: transparent; color: var(--cz-paper); font: 550 14px/1.4 var(--cz-body);
+}
+.cz-panel-shell .reseller-nav a.active { color: var(--cz-ink); background: var(--cz-paper); box-shadow: inset 4px 0 var(--cz-red); }
+.cz-panel-shell .reseller-nav a:not(.active):hover, .cz-panel-tools a:hover, .cz-panel-shell .reseller-logout:hover { background: #353a34; }
+.cz-panel-tools { display: grid; border-top: 1px solid #52554e; margin-top: 24px; padding-top: 16px; }
+.cz-panel-tools a { font-size: 13px; }
+.cz-panel-shell .reseller-logout { margin-top: auto; }
+.cz-panel-mobile-head { display: none; }
+.cz-panel-shell .reseller-main { padding: clamp(20px, 3.5vw, 54px); }
+.cz-panel-shell :is(.rx-page, .reseller-dashboard-page) { width: min(1050px, 100%); margin: 0 auto; }
+.cz-panel-shell .rx-page { gap: 22px; }
+.cz-panel-shell :is(.rx-header, .reseller-dashboard-head) { border-bottom: 2px solid var(--cz-ink); padding-bottom: 18px; }
+.cz-panel-shell :is(.rx-header, .rx-simple-head, .reseller-dashboard-head) h1 { font: 700 clamp(37px, 5vw, 62px)/1 var(--cz-display); letter-spacing: -.02em; }
+.cz-panel-shell .rx-avatar { border-radius: 0; color: #fff; background: var(--cz-red); }
+.cz-panel-shell :is(.rx-filter-panel, .rx-settings-group, .rx-detail-hero, .rx-section, .rx-metric, .reseller-metric-card, .reseller-sale-mobile-card, .panel) { border: 1px solid var(--cz-line); border-radius: 2px; box-shadow: none; background: #fffdf8; }
+.cz-panel-shell .ov-home .rx-section { background: transparent; border: none; }
+.cz-panel-shell :is(.rx-section-head, .rx-settings-group) h2, .cz-panel-shell .ov-period-grid h3 { font: 700 26px/1.05 var(--cz-display); }
+.cz-panel-shell .ov-today-tabs { gap: 0; }
+.cz-panel-shell .ov-today-tabs button, .cz-panel-shell .ov-balances button { cursor: pointer; border-radius: 0; background: #fffdf8; border-color: var(--cz-line); color: var(--cz-ink); }
+.cz-panel-shell .ov-today-tabs button { min-height: 58px; }
+.cz-panel-shell .ov-today-tabs button.active, .cz-panel-shell .ov-balances button.selected { border-color: var(--cz-ink); background: var(--cz-ink); color: #fff; }
+.cz-panel-shell .ov-today-tabs b, .cz-panel-shell .ov-balances strong { font: 700 27px/1.15 var(--cz-display); }
+.cz-panel-shell .ov-period-grid > div { border-top: 2px solid var(--cz-ink); padding-top: 14px; }
+.cz-panel-shell .ov-period-grid p { margin-block: 5px; }
+.cz-panel-shell .cz-payment-note { font-size: 13px; max-width: 65ch; }
+.cz-panel-shell .rx-order-row { border-radius: 0; border: 1px solid var(--cz-line); border-left: 3px solid var(--cz-ink); background: #fffdf8; padding: 16px; }
+.cz-panel-shell .rx-order-row:hover { border-left-color: var(--cz-red); }
+.cz-panel-shell :is(.rx-empty, .rx-tabs, .rx-tabs button, input, select, textarea, .primary-button, .secondary-button, .rx-settings-row) { border-radius: 2px; }
+.cz-panel-shell .rx-tabs button.active, .cz-panel-shell .primary-button { background: var(--cz-ink); color: white; }
+.cz-panel-shell .rx-tabs button { min-height: 42px; }
+.cz-panel-shell .rx-metric.featured, .cz-panel-shell .reseller-metric-card.featured { background: #eee8dc; border-top: 3px solid var(--cz-red); color: var(--cz-ink); }
+.cz-panel-shell .rx-metric.featured :is(span, p, strong), .cz-panel-shell .reseller-metric-card.featured :is(span, p, strong) { color: inherit; }
+.cz-panel-shell .rx-empty { padding: 22px 14px; background: transparent; }
+@media (max-width: 850px) and (min-width: 721px) {
+  .cz-panel-shell { grid-template-columns: 190px minmax(0, 1fr); }
+  .cz-panel-shell .reseller-sidebar { padding-inline: 12px; }
+}
+@media (max-width: 720px) {
+  .cz-panel-shell .reseller-main { padding: 20px 16px 28px; }
+  .cz-panel-mobile-head { display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid var(--cz-line); }
+  .cz-panel-mobile-head > a { display: inline-flex; align-items: center; gap: 4px; min-height: 54px; font-size: 14px; font-weight: 650; }
+  .cz-panel-shell .reseller-mobile-nav { box-shadow: none; background: var(--cz-paper); border-color: var(--cz-line); }
+  .cz-panel-shell .reseller-mobile-nav a { border-radius: 0; color: var(--cz-muted); }
+  .cz-panel-shell .reseller-mobile-nav a.active { background: transparent; color: var(--cz-red); box-shadow: inset 0 2px var(--cz-red); }
+  .cz-panel-shell .rx-page { gap: 18px; }
+}

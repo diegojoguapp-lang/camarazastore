@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, Settings2, RefreshCw, Truck, XCircle, CalendarCheck } from 'lucide-react'
+import { ArrowUpRight, CheckCircle2, Plus, Settings2, RefreshCw, Truck, XCircle, CalendarCheck } from 'lucide-react'
 import { AdminDataTable, AdminMetric, AdminModal, AdminPageHeader, MoneyCell } from '../../components/AdminUX'
-import { SearchInput } from '../../components/design'
-import { adminGlobalSearch } from '../../lib/adminDashboardApi'
 import { closeBusinessDay, getBusinessDashboard, saveBusinessGoals } from '../../lib/adminBusinessApi'
 import { cancellationLabel, goalProgress } from '../../lib/businessOperations'
 import { formatDatePy } from '../../lib/dateUtils'
@@ -44,9 +42,6 @@ export function AdminDashboard() {
   const [closeOpen, setCloseOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [chartDays, setChartDays] = useState(14)
-  const [term, setTerm] = useState('')
-  const [results, setResults] = useState([])
-  const [searchError, setSearchError] = useState('')
   const request = useRef(0)
 
   async function load(selected = date) {
@@ -62,17 +57,6 @@ export function AdminDashboard() {
   }
 
   useEffect(() => { load(''); return () => { request.current += 1 } }, [])
-  useEffect(() => {
-    let active = true
-    setResults([])
-    setSearchError('')
-    if (term.trim().length < 2) return
-    const timer = setTimeout(() => {
-      adminGlobalSearch(term).then((rows) => { if (active) setResults(rows) })
-        .catch((err) => { if (active) setSearchError(err.message) })
-    }, 260)
-    return () => { active = false; clearTimeout(timer) }
-  }, [term])
 
   async function saveGoals(event) {
     event.preventDefault()
@@ -100,18 +84,16 @@ export function AdminDashboard() {
   const chart = data?.chart.slice(-chartDays) || []
   const chartMax = Math.max(goal || 1, ...chart.map((d) => Number(d.delivered_count)))
 
-  return <div className="admin-page ax-page business-page">
-    <AdminPageHeader title="Dashboard" actions={<>
-      <button type="button" className="secondary-button" onClick={() => load()} disabled={loading}><RefreshCw size={16} /> Actualizar</button>
-      <button type="button" className="secondary-button" onClick={() => setGoals({ ...data.settings })} disabled={!data || loading}><Settings2 size={16} /> Configurar metas</button>
-      <Link className="primary-button" to="/admin/ventas/nueva">Nueva venta</Link>
+  return <div className="admin-page ax-page business-page cz-business">
+    <AdminPageHeader title="Resumen comercial" actions={<>
+      <button type="button" className="secondary-button cz-dashboard-refresh" aria-label="Actualizar" title="Actualizar" onClick={() => load()} disabled={loading}><RefreshCw size={16} /><span>Actualizar</span></button>
+      <button type="button" className="secondary-button cz-dashboard-goals" aria-label="Configurar metas" onClick={() => setGoals({ ...data.settings })} disabled={!data || loading}><Settings2 size={16} /><span>Configurar metas</span></button>
+      <Link className="primary-button" to="/admin/ventas/nueva"><Plus size={16} /> Nueva venta</Link>
     </>} />
     <div className="business-toolbar">
-      <label>Dia del negocio<input type="date" value={date} onChange={(e) => { setDate(e.target.value); if (e.target.value) load(e.target.value) }} /></label>
-      <SearchInput value={term} onChange={setTerm} placeholder="Buscar en admin" />
+      <label>Fecha del resumen<input type="date" value={date} onChange={(e) => { if (e.target.value) { setDate(e.target.value); load(e.target.value) } }} /></label>
+      <Link to="/admin/operacion">Abrir operación de hoy <ArrowUpRight size={16} /></Link>
     </div>
-    {searchError && <div className="error-box">{searchError}</div>}
-    {results.length > 0 && <div className="admin-search-results">{results.map((r) => <Link key={`${r.result_type}-${r.result_id}`} to={r.path}><strong>{r.title}</strong><small>{r.subtitle}</small></Link>)}</div>}
     {error && <div className="error-box" role="alert">{error}</div>}
     {notice && <p role="status">{notice}</p>}
     {loading && <div className="business-loading" aria-busy="true">Cargando indicadores...</div>}
@@ -123,12 +105,12 @@ export function AdminDashboard() {
           <progress max="100" value={progress.bar} aria-label="Cumplimiento diario" />
           <p>{progress.message}</p>
         </article>
-        <AdminMetric label="Ganancia operativa del dia" value={<MoneyCell value={today.operating_profit} />} />
-        <AdminMetric label="Facturacion del dia" value={<MoneyCell value={today.revenue} />} />
+        <AdminMetric label="Ganancia operativa del día" value={<MoneyCell value={today.operating_profit} />} />
+        <AdminMetric label="Facturación del día" value={<MoneyCell value={today.revenue} />} />
         <AdminMetric label="Dinero actual" value={<MoneyCell value={data.finance.money_current} />} hint={<Link to="/admin/finanzas">Ver finanzas</Link>} />
       </div>
       <div className="business-operations">
-        {[[CalendarCheck,'Coordinados',today.coordinated_count],[Truck,'Pedido en camino',today.out_for_delivery_count],[CheckCircle2,'Entregados',today.delivered_count],[XCircle,'Cancelados',today.cancelled_count]].map(([Icon,label,value]) => <div key={label}><Icon size={18} /><span>{label}</span><strong>{value}</strong></div>)}
+        {[[CalendarCheck,'Coordinados',today.coordinated_count],[Truck,'En camino',today.out_for_delivery_count],[CheckCircle2,'Entregados',today.delivered_count],[XCircle,'Cancelados',today.cancelled_count]].map(([Icon,label,value]) => <div key={label}><Icon size={18} /><span>{label}</span><strong>{value}</strong></div>)}
         <div><span>Potencial actual</span><strong>{today.potential_count} pedidos</strong></div>
         <div><span>Pedidos creados</span><strong>{today.created_count}</strong></div>
       </div>

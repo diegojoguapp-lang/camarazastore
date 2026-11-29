@@ -99,11 +99,11 @@ export function UpdatePassword() {
     setMessage('')
 
     if (password.length < 8) {
-      setError('La nueva contrasena debe tener minimo 8 caracteres.')
+      setError('La nueva contraseña debe tener mínimo 8 caracteres.')
       return
     }
     if (password !== confirmPassword) {
-      setError('Las contrasenas no coinciden.')
+      setError('Las contraseñas no coinciden.')
       return
     }
 
@@ -112,34 +112,34 @@ export function UpdatePassword() {
       await updateCurrentPassword(password)
       setPassword('')
       setConfirmPassword('')
-      setMessage('Tu contrasena fue actualizada correctamente. Ya podes iniciar sesion.')
+      setMessage('Tu contraseña fue actualizada correctamente. Ya podés iniciar sesión.')
       await signOut()
       window.setTimeout(() => {
         navigate('/login', {
           replace: true,
-          state: { message: 'Tu contrasena fue actualizada correctamente. Ya podes iniciar sesion.' }
+          state: { message: 'Tu contraseña fue actualizada correctamente. Ya podés iniciar sesión.' }
         })
       }, 1200)
     } catch {
-      setError('No se pudo actualizar la contrasena. Solicita un nuevo enlace.')
+      setError('No se pudo actualizar la contraseña. Solicitá un nuevo enlace.')
     } finally {
       setSaving(false)
     }
   }
 
   if (!ready) {
-    return <div className="page auth-page"><div className="auth-card"><p>Cargando...</p></div></div>
+    return <div className="page auth-page"><div className="auth-card"><p>Cargando…</p></div></div>
   }
 
   if (invalidLink) {
     return (
       <div className="page auth-page">
         <div className="auth-card">
-          <p className="eyebrow">Recuperacion</p>
+          <p className="eyebrow">Recuperación</p>
           <h1>Enlace vencido</h1>
-          <p>Este enlace vencio o ya fue utilizado. Solicita uno nuevo.</p>
+          <p>Este enlace venció o ya fue utilizado. Solicitá uno nuevo.</p>
           <Link className="primary-button big full" to="/recuperar-contrasena">Solicitar un nuevo enlace</Link>
-          <Link className="secondary-button big full" to="/login">Volver al login</Link>
+          <Link className="secondary-button big full" to="/login">Volver al ingreso</Link>
         </div>
       </div>
     )
@@ -148,14 +148,14 @@ export function UpdatePassword() {
   return (
     <div className="page auth-page">
       <form className="auth-card" onSubmit={submit}>
-        <p className="eyebrow">Recuperacion</p>
-        <h1>Actualizar contrasena</h1>
-        <p>Escribi una nueva contrasena para tu cuenta.</p>
-        {message && <div className="toast">{message}</div>}
-        {error && <div className="error-box">{error}</div>}
+        <p className="eyebrow">Recuperación</p>
+        <h1>Actualizar contraseña</h1>
+        <p>Escribí una nueva contraseña para tu cuenta.</p>
+        {message && <div className="toast" role="status">{message}</div>}
+        {error && <div className="error-box" role="alert">{error}</div>}
 
         <label>
-          Nueva contrasena
+          Nueva contraseña
           <span className="password-field">
             <input
               type={showPassword ? 'text' : 'password'}
@@ -168,7 +168,7 @@ export function UpdatePassword() {
             <button
               type="button"
               onClick={() => setShowPassword((value) => !value)}
-              aria-label={showPassword ? 'Ocultar contrasena' : 'Mostrar contrasena'}
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
             >
               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
@@ -176,7 +176,7 @@ export function UpdatePassword() {
         </label>
 
         <label>
-          Confirmar nueva contrasena
+          Confirmar nueva contraseña
           <input
             type={showPassword ? 'text' : 'password'}
             value={confirmPassword}
@@ -188,7 +188,7 @@ export function UpdatePassword() {
         </label>
 
         <button className="primary-button big full" type="submit" disabled={!canSubmit}>
-          {saving ? 'Guardando...' : 'Guardar nueva contrasena'}
+          {saving ? 'Guardando…' : 'Guardar nueva contraseña'}
         </button>
       </form>
     </div>

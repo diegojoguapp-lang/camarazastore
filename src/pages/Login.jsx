@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import { getCurrentProfile, getCurrentSession, isActiveAdmin, isActiveReseller, signOut } from '../lib/roles'
-import { whatsappNumber } from '../lib/utils'
+import { contactLink } from '../lib/resellerContact'
 
 export function Login() {
   const navigate = useNavigate()
@@ -15,18 +15,18 @@ export function Login() {
   const [loading, setLoading] = useState(false)
   const [checking, setChecking] = useState(true)
   const [showPassword, setShowPassword] = useState(false)
-  const supportMessage = encodeURIComponent('Hola, no puedo ingresar a mi cuenta de Camaraza Store.')
+  const support = contactLink('Hola, no puedo ingresar a mi cuenta de Camaraza Store.')
 
   const routeByProfile = async () => {
     const profile = await getCurrentProfile()
     if (!profile) {
       await signOut()
-      setError('Tu usuario no tiene un perfil configurado. Contacta con soporte.')
+      setError('Tu usuario necesita un perfil. Contactá con soporte.')
       return false
     }
     if (!profile.is_active) {
       await signOut()
-      setError('Tu cuenta esta desactivada. Contacta con soporte.')
+      setError('Tu cuenta está desactivada. Contactá con soporte.')
       return false
     }
     if (isActiveAdmin(profile)) {
@@ -39,7 +39,7 @@ export function Login() {
     }
 
     await signOut()
-    setError('Tu usuario no tiene un rol valido. Contacta con soporte.')
+    setError('Tu usuario no tiene un rol válido. Contactá con soporte.')
     return false
   }
 
@@ -57,7 +57,7 @@ export function Login() {
         if (!active) return
         if (session) await routeByProfile()
       } catch {
-        if (active) setError('No se pudo validar tu sesion.')
+        if (active) setError('No se pudo validar tu sesión.')
       } finally {
         if (active) setChecking(false)
       }
@@ -72,7 +72,7 @@ export function Login() {
     setError('')
     setNotice('')
     if (!isSupabaseConfigured) {
-      setError('Primero configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env')
+      setError('El inicio de sesión no está disponible en esta vista de muestra.')
       return
     }
 
@@ -84,7 +84,7 @@ export function Login() {
 
     if (loginError) {
       setLoading(false)
-      setError('Correo o contrasena incorrectos.')
+      setError('El correo o la contraseña son incorrectos.')
       return
     }
 
@@ -102,7 +102,7 @@ export function Login() {
     return (
       <div className="page auth-page">
         <div className="auth-card">
-          <p>Cargando...</p>
+          <p>Cargando…</p>
         </div>
       </div>
     )
@@ -112,13 +112,13 @@ export function Login() {
     <div className="page auth-page">
       <form className="auth-card" onSubmit={login}>
         <p className="eyebrow">Panel privado</p>
-        <h1>Iniciar sesion</h1>
-        <p>Ingresa con el usuario configurado por Camaraza Store.</p>
-        {notice && <div className="toast">{notice}</div>}
-        {error && <div className="error-box">{error}</div>}
+        <h1>Iniciar sesión</h1>
+        <p>Ingresá con tu cuenta de Camaraza Store.</p>
+        {notice && <div className="toast" role="status">{notice}</div>}
+        {error && <div className="error-box" role="alert">{error}</div>}
 
         <label>
-          Correo electronico
+          Correo electrónico
           <input
             type="email"
             value={email}
@@ -130,7 +130,7 @@ export function Login() {
         </label>
 
         <label>
-          Contrasena
+          Contraseña
           <span className="password-field">
             <input
               type={showPassword ? 'text' : 'password'}
@@ -143,7 +143,7 @@ export function Login() {
             <button
               type="button"
               onClick={() => setShowPassword((value) => !value)}
-              aria-label={showPassword ? 'Ocultar contrasena' : 'Mostrar contrasena'}
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
             >
               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
@@ -151,13 +151,12 @@ export function Login() {
         </label>
 
         <button className="primary-button big full" disabled={loading}>
-          {loading ? 'Ingresando...' : 'Iniciar sesion'}
+          {loading ? 'Ingresando…' : 'Iniciar sesión'}
         </button>
 
-        <Link className="support-link" to="/recuperar-contrasena">Olvidaste tu contrasena?</Link>
-        <a className="support-link" href={`https://wa.me/${whatsappNumber}?text=${supportMessage}`} target="_blank" rel="noreferrer">
-          No podes ingresar? Contacta con soporte.
-        </a>
+        <Link className="support-link" to="/recuperar-contrasena">¿Olvidaste tu contraseña?</Link>
+        {support ? <a className="support-link" href={support} target="_blank" rel="noreferrer">Contactar con soporte</a> :
+          <Link className="support-link" to="/redes">Canales de contacto</Link>}
       </form>
     </div>
   )

@@ -80,7 +80,7 @@ export default function App() {
     <BrowserRouter>
       <Suspense fallback={<RouteFallback />}>
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Public><Home /></Public>} />
           <Route path="/reventa" element={<Public><Reventa /></Public>} />
           <Route path="/catalogo" element={<Public><Catalogo /></Public>} />
           <Route path="/producto/:slug" element={<Public><ProductDetail /></Public>} />
@@ -133,7 +133,7 @@ export default function App() {
           <Route path="/admin/redes" element={<Admin><SocialLinksAdmin /></Admin>} />
           <Route path="/admin/revendedores" element={<Admin><ResellersAdmin /></Admin>} />
           <Route path="/admin/seguridad" element={<Admin><AdminSecurity /></Admin>} />
-          <Route path="*" element={<Public><div className="page"><div className="container"><h1>Pagina no encontrada</h1></div></div></Public>} />
+          <Route path="*" element={<Public><div className="page"><div className="container"><h1>Página no encontrada</h1></div></div></Public>} />
         </Routes>
       </Suspense>
     </BrowserRouter>

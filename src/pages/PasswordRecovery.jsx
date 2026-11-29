@@ -16,10 +16,10 @@ export function PasswordRecovery() {
     try {
       setLoading(true)
       await requestPasswordRecovery(email)
-      setMessage('Si el correo esta registrado, recibiras un enlace para cambiar tu contrasena.')
+      setMessage('Si el correo está registrado, recibirás un enlace para cambiar tu contraseña.')
       setEmail('')
     } catch {
-      setMessage('Si el correo esta registrado, recibiras un enlace para cambiar tu contrasena.')
+      setMessage('Si el correo está registrado, recibirás un enlace para cambiar tu contraseña.')
     } finally {
       setLoading(false)
     }
@@ -29,13 +29,13 @@ export function PasswordRecovery() {
     <div className="page auth-page">
       <form className="auth-card" onSubmit={submit}>
         <p className="eyebrow">Camaraza Store</p>
-        <h1>Recuperar contrasena</h1>
-        <p>Escribi tu correo y te enviaremos un enlace seguro para cambiar tu contrasena.</p>
-        {message && <div className="toast">{message}</div>}
-        {error && <div className="error-box">{error}</div>}
+        <h1>Recuperar contraseña</h1>
+        <p>Escribí tu correo y te enviaremos un enlace seguro para cambiar tu contraseña.</p>
+        {message && <div className="toast" role="status">{message}</div>}
+        {error && <div className="error-box" role="alert">{error}</div>}
 
         <label>
-          Correo electronico
+          Correo electrónico
           <input
             type="email"
             value={email}
@@ -47,10 +47,10 @@ export function PasswordRecovery() {
         </label>
 
         <button className="primary-button big full" type="submit" disabled={loading}>
-          {loading ? 'Enviando...' : 'Enviar enlace de recuperacion'}
+          {loading ? 'Enviando…' : 'Enviar enlace de recuperación'}
         </button>
 
-        <Link className="support-link" to="/login">Volver a iniciar sesion</Link>
+        <Link className="support-link" to="/login">Volver a iniciar sesión</Link>
       </form>
     </div>
   )

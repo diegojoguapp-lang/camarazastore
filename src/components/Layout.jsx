@@ -1,173 +1,140 @@
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
-  BarChart3,
-  GalleryHorizontal,
-  Boxes,
-  Tags,
-  Building2,
-  ClipboardList,
-  CreditCard,
-  DollarSign,
-  Package,
-  Eye,
-  FileVideo,
-  LayoutDashboard,
-  LockKeyhole,
-  LogOut,
-  Menu,
-  ReceiptText,
-  Search,
-  Share2,
-  ShoppingCart,
-  Users,
-  UserRound,
-  X
+  ArrowUpRight, Banknote, BookOpen, Boxes, Building2, ChartNoAxesColumnIncreasing,
+  ChevronRight, CircleDollarSign, ClipboardList, CreditCard, GalleryHorizontal,
+  LayoutDashboard, LockKeyhole, LogOut, Menu, PackageSearch, ReceiptText, Search,
+  Share2, ShoppingBag, Store, Tags, Truck, UserRound, Users, Video, X
 } from 'lucide-react'
-import { useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { adminGlobalSearch } from '../lib/adminDashboardApi'
+import { AdminSearch } from '../pages/admin/AdminSearch'
+import '../pages/admin/adminWorkspace.css'
 
-export function Layout({ children }) {
-  const [open, setOpen] = useState(false)
-  const nav = [
-    ['/', 'Inicio'],
-    ['/reventa', 'Como funciona'],
-    ['/catalogo', 'Catalogo']
-  ]
+export { ResellerPublicLayout as Layout } from './ResellerPublicLayout'
 
-  return (
-    <div className="site-shell">
-      <header className="topbar">
-        <Link to="/" className="brand public-brand" onClick={() => setOpen(false)}>
-          <span className="public-wordmark">Camaraza <em>Store</em></span>
-        </Link>
-        <button className="icon-button menu-button" onClick={() => setOpen(!open)} aria-label="Abrir menu">
-          {open ? <X size={20} /> : <Menu size={20} />}
-        </button>
-        <nav className={`nav ${open ? 'nav-open' : ''}`}>
-          {nav.map(([to, label]) => (
-            <NavLink key={to} to={to} onClick={() => setOpen(false)} className={({ isActive }) => isActive ? 'active' : ''}>
-              {label}
-            </NavLink>
-          ))}
-        </nav>
-      </header>
-      <main>{children}</main>
-      <footer className="footer">
-        <div>
-          <strong>Camaraza Store</strong>
-          <p>Catalogo de reventa. Consultar stock antes de vender.</p>
-        </div>
-        <Link to="/reglas">Reglas para revendedores</Link>
-      </footer>
+const groups = [
+  ['Operación', [
+    ['/admin', 'Resumen', LayoutDashboard],
+    ['/admin/operacion', 'Operación de hoy', Truck],
+    ['/admin/ventas', 'Ventas', ReceiptText],
+    ['/admin/clientes', 'Clientes', Users],
+    ['/admin/revendedores', 'Revendedores', UserRound]
+  ]],
+  ['Mercadería', [
+    ['/admin/productos', 'Productos', Boxes],
+    ['/admin/inventario', 'Inventario', PackageSearch],
+    ['/admin/compras', 'Compras', ShoppingBag],
+    ['/admin/proveedores', 'Proveedores', Building2]
+  ]],
+  ['Finanzas', [
+    ['/admin/finanzas', 'Cuentas y movimientos', Banknote],
+    ['/admin/caja', 'Caja', CreditCard],
+    ['/admin/gastos', 'Gastos', BookOpen],
+    ['/admin/comisiones', 'Comisiones', CircleDollarSign],
+    ['/admin/reportes', 'Reportes', ChartNoAxesColumnIncreasing]
+  ]],
+  ['Tienda y ajustes', [
+    ['/admin/categorias-retail', 'Categorías', Tags],
+    ['/admin/banners-retail', 'Banners', GalleryHorizontal],
+    ['/admin/videos', 'Videos de ayuda', Video],
+    ['/admin/redes', 'Redes sociales', Share2],
+    ['/admin/seguridad', 'Seguridad', LockKeyhole]
+  ]]
+]
+const destinations = [
+  {path:'/admin/ventas/nueva', title:'Nueva venta', group:'Acciones', Icon:ReceiptText},
+  {path:'/admin/productos/nuevo', title:'Nuevo producto', group:'Acciones', Icon:Boxes},
+  {path:'/admin/compras/nueva', title:'Nueva compra', group:'Acciones', Icon:ShoppingBag},
+  {path:'/admin/comisiones/pagos', title:'Pagos de comisiones', group:'Finanzas', Icon:ClipboardList},
+  ...groups.flatMap(([group, items]) => items.map(([path,title,Icon]) => ({path,title,group,Icon})))
+]
+
+function AdminNavigation({ onNavigate, onLogout }) {
+  return <>
+    <nav className="cz-admin-nav" aria-label="Secciones administrativas">
+      {groups.map(([group,items]) => <section key={group}>
+        <h2>{group}</h2>
+        {items.map(([path,label,Icon]) =>
+          <NavLink key={path} to={path} end={path === '/admin'} onClick={onNavigate}>
+            <Icon size={17} aria-hidden="true" /><span>{label}</span>
+          </NavLink>
+        )}
+      </section>)}
+    </nav>
+    <div className="cz-admin-rail-foot">
+      <Link to="/catalogo" onClick={onNavigate}><Store size={17} /> Ver catálogo <ArrowUpRight size={14} /></Link>
+      <button type="button" onClick={onLogout}><LogOut size={17} /> Cerrar sesión</button>
     </div>
-  )
+  </>
 }
 
 export function AdminLayout({ children }) {
+  const [overlay, setOverlay] = useState(null)
+  const [logoutError, setLogoutError] = useState('')
   const navigate = useNavigate()
-  const [open, setOpen] = useState(false)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [searchResults, setSearchResults] = useState([])
-  const logout = async () => {
-    if (supabase) await supabase.auth.signOut()
-    navigate('/login')
-  }
+  const { pathname } = useLocation()
+  const menu = useRef(null)
+  const close = () => setOverlay(null)
+  const current = groups.flatMap(([group,items]) => items.map(([path,title]) => ({path,title,group})))
+    .find(({path}) => pathname === path || (path !== '/admin' && pathname.startsWith(path + '/')))
 
-  const runSearch = async (value) => {
-    setSearchTerm(value)
-    if (value.trim().length < 2) {
-      setSearchResults([])
-      return
+  useEffect(() => {
+    function shortcut(event) {
+      if ((!event.ctrlKey && !event.metaKey) || event.key.toLowerCase() !== 'k' || event.altKey) return
+      if (document.querySelector('[aria-modal="true"],dialog[open]') && overlay !== 'search') return
+      event.preventDefault()
+      setOverlay(visible => visible === 'search' ? null : 'search')
     }
+    window.addEventListener('keydown',shortcut)
+    return () => window.removeEventListener('keydown',shortcut)
+  }, [overlay])
+  useEffect(() => { setOverlay(null) }, [pathname])
+  useEffect(() => {
+    if (overlay !== 'menu') return
+    const dialog = menu.current
+    dialog.showModal()
+    return () => dialog.close()
+  }, [overlay])
+
+  async function logout() {
+    close()
+    setLogoutError('')
     try {
-      setSearchResults(await adminGlobalSearch(value))
+      if (supabase) {
+        const { error } = await supabase.auth.signOut()
+        if (error) throw error
+      }
+      navigate('/login')
     } catch {
-      setSearchResults([])
+      setLogoutError('No se pudo cerrar la sesión. Volvé a intentarlo.')
     }
   }
 
-  const navGroups = [
-    ['Operacion', [
-      ['/admin', 'Dashboard', LayoutDashboard],
-      ['/admin/operacion', 'Operacion de hoy', ShoppingCart],
-      ['/admin/ventas', 'Ventas', ShoppingCart],
-      ['/admin/clientes', 'Clientes', Users],
-      ['/admin/inventario', 'Inventario', Package]
-    ]],
-    ['Finanzas', [
-      ['/admin/finanzas', 'Finanzas', DollarSign],
-      ['/admin/caja', 'Caja', CreditCard],
-      ['/admin/gastos', 'Gastos', ReceiptText],
-      ['/admin/comisiones', 'Comisiones', ReceiptText]
-    ]],
-    ['Catalogo', [
-      ['/admin/productos', 'Productos', Boxes],
-      ['/admin/categorias-retail', 'Categorias tienda', Tags],
-      ['/admin/proveedores', 'Proveedores', Users],
-      ['/admin/compras', 'Compras', Building2]
-    ]],
-    ['Equipo', [
-      ['/admin/revendedores', 'Revendedores', UserRound]
-    ]],
-    ['Reportes', [
-      ['/admin/reportes', 'Reportes', ClipboardList]
-    ]],
-    ['Contenido', [
-      ['/admin/banners-retail', 'Banners tienda', GalleryHorizontal],
-      ['/admin/videos', 'Videos', FileVideo],
-      ['/admin/redes', 'Redes', Share2]
-    ]],
-    ['Sistema', [
-      ['/admin/seguridad', 'Seguridad', LockKeyhole],
-      ['/catalogo', 'Ver catalogo', Eye]
-    ]]
-  ]
-
-  return (
-    <div className="admin-shell ax-shell">
-      <aside className={`admin-sidebar ax-sidebar ${open ? 'admin-sidebar-open' : ''}`}>
-        <Link to="/admin" className="brand admin-brand ax-brand" onClick={() => setOpen(false)}>
-          <span className="brand-mark">CS</span>
-          <span>Operaciones</span>
-        </Link>
-        <nav className="admin-nav ax-nav">
-          {navGroups.map(([group, items]) => (
-            <div className="ax-nav-group" key={group}>
-              <small>{group}</small>
-              {items.map(([to, label, Icon]) => (
-                <NavLink key={to} to={to} onClick={() => setOpen(false)} className={({ isActive }) => isActive ? 'active' : ''}>
-                  <Icon size={16} /> {label}
-                </NavLink>
-              ))}
-            </div>
-          ))}
-        </nav>
-        <button className="secondary-button logout ax-logout" onClick={logout}><LogOut size={16} /> Cerrar sesion</button>
-      </aside>
-      <div className="admin-main ax-main">
-        <header className="ax-topbar">
-          <button className="icon-button admin-menu" onClick={() => setOpen(!open)} aria-label="Menu admin">
-            {open ? <X size={20} /> : <Menu size={20} />}
-          </button>
-          <label className="ax-top-search">
-            <Search size={16} />
-            <input placeholder="Buscar ventas, clientes, productos..." value={searchTerm} onChange={(event) => runSearch(event.target.value)} />
-            {!!searchResults.length && (
-              <div className="ax-top-search-results">
-                {searchResults.slice(0, 8).map((item) => (
-                  <Link key={`${item.result_type}-${item.result_id}`} to={item.path} onClick={() => { setSearchTerm(''); setSearchResults([]) }}>
-                    <span>{item.result_type}</span>
-                    <strong>{item.title}</strong>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </label>
-          <span><BarChart3 size={16} /> Admin</span>
-        </header>
-        {children}
-      </div>
+  return <div className="admin-shell ax-shell cz-admin">
+    <a className="cz-admin-skip" href="#cz-admin-content">Ir al contenido</a>
+    <aside className="cz-admin-rail">
+      <Link className="cz-admin-brand" to="/admin" aria-label="Camaraza Store · Resumen">
+        <span>Camaraza<span className="cz-brand-stop">.</span></span><small>Administración</small>
+      </Link>
+      <AdminNavigation onLogout={logout} />
+    </aside>
+    <div className="admin-main ax-main cz-admin-main">
+      <header className="cz-admin-bar">
+        <button className="cz-menu-button" type="button" aria-label="Abrir navegación" onClick={() => setOverlay('menu')}><Menu size={21} /></button>
+        <div className="cz-admin-crumb"><span>{current?.group || 'Administración'}</span><ChevronRight size={14} /><strong>{current?.title || 'Resumen'}</strong></div>
+        <button className="cz-admin-search-trigger" type="button" onClick={() => setOverlay('search')} aria-haspopup="dialog">
+          <Search size={17}/><span>Buscar en el panel</span><kbd>{/Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '') ? '⌘ K' : 'Ctrl K'}</kbd>
+        </button>
+      </header>
+      {logoutError && <div className="error-box" role="alert">{logoutError}</div>}
+      <main id="cz-admin-content" tabIndex="-1">{children}</main>
     </div>
-  )
+    {overlay === 'menu' && <dialog ref={menu} className="cz-admin-mobile-nav" aria-label="Navegación administrativa" onCancel={close} onClick={event => { if (event.target === event.currentTarget) close() }}>
+      <div className="cz-mobile-nav-inner">
+        <div className="cz-mobile-nav-heading"><strong>Administración</strong><button type="button" aria-label="Cerrar navegación" onClick={close}><X size={20}/></button></div>
+        <AdminNavigation onNavigate={close} onLogout={logout} />
+      </div>
+    </dialog>}
+    {overlay === 'search' && <AdminSearch destinations={destinations} onClose={close} />}
+  </div>
 }

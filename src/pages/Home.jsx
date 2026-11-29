@@ -1,53 +1,42 @@
+import { ArrowRight, Bookmark, Download, PlaySquare } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { BookOpen, HelpCircle, Instagram, MessageCircle, ShoppingBag, UserRound } from 'lucide-react'
-import { whatsappNumber } from '../lib/utils'
+import despachoSmall from '../assets/despacho-640.webp'
+import despachoLarge from '../assets/despacho-1280.webp'
+
+const resources = [
+  { to: '/catalogo?guardados=1', title: 'Mis guardados', detail: 'Volvé a los productos que elegiste.', icon: Bookmark },
+  { to: '/materiales', title: 'Material para publicar', detail: 'Encontrá fotos, videos y textos de venta.', icon: Download },
+  { to: '/ayuda', title: 'Videos de ayuda', detail: 'Seguí las guías de reventa paso a paso.', icon: PlaySquare }
+]
 
 export function Home() {
-  const message = encodeURIComponent('Hola, quiero informacion para ser revendedor de Camaraza Store.')
-  const links = [
-    { label: 'Ver catalogo', to: '/catalogo', icon: ShoppingBag, primary: true },
-    { label: 'Videos de ayuda', to: '/ayuda', icon: HelpCircle },
-    { label: 'Contactar por WhatsApp', href: `https://wa.me/${whatsappNumber}?text=${message}`, icon: MessageCircle },
-    { label: 'Redes sociales', to: '/redes', icon: Instagram },
-    { label: 'Panel del revendedor', to: '/login', icon: UserRound },
-    { label: 'Reglas para revendedores', to: '/reglas', icon: BookOpen, quiet: true }
-  ]
-
   return (
-    <main className="link-home">
-      <section className="link-home-card">
-        <p className="eyebrow">Plataforma de reventa</p>
-        <h1>RE-VENTA CAMARAZA STORE</h1>
-        <div className="link-button-list">
-          {links.map(({ label, to, href, icon: Icon, primary, quiet }) => (
-            href ? (
-              <a
-                key={label}
-                className={`link-button ${primary ? 'link-button-primary' : ''} ${quiet ? 'link-button-quiet' : ''}`}
-                href={href}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <Icon size={20} />
-                <span className="link-button-copy">
-                  <strong>{label}</strong>
-                </span>
-              </a>
-            ) : (
-              <Link
-                key={label}
-                className={`link-button ${primary ? 'link-button-primary' : ''} ${quiet ? 'link-button-quiet' : ''}`}
-                to={to}
-              >
-                <Icon size={20} />
-                <span className="link-button-copy">
-                  <strong>{label}</strong>
-                </span>
-              </Link>
-            )
+    <div className="cz-home cz-wrap">
+      <section className="cz-home-hero" aria-labelledby="titulo-inicio">
+        <div className="cz-hero-copy">
+          <h1 id="titulo-inicio">Revendé con<br /><em>Camaraza.</em></h1>
+          <p>Elegí qué vender, consultá tu ganancia y llevate las fotos para publicar. Todo desde el catálogo.</p>
+          <div className="cz-hero-actions">
+            <Link className="cz-action" to="/catalogo">Explorar catálogo <ArrowRight size={19} /></Link>
+            <Link className="cz-text-link" to="/reventa">Cómo empezar</Link>
+          </div>
+        </div>
+        <img className="cz-hero-photo" src={despachoLarge} srcSet={`${despachoSmall} 640w, ${despachoLarge} 1280w`}
+          sizes="(max-width: 640px) 92vw, (min-width: 1350px) 654px, 50vw"
+          alt="Cajas de cartón con la cinta roja de Camaraza sobre una mesa de despacho" width="1280" height="853" fetchpriority="high" />
+      </section>
+      <section className="cz-resources" aria-labelledby="herramientas">
+        <h2 id="herramientas">Herramientas de reventa</h2>
+        <div className="cz-resource-list">
+          {resources.map(({ to, title, detail, icon: Icon }) => (
+            <Link key={to} to={to} className="cz-resource">
+              <Icon className="cz-resource-icon" size={23} strokeWidth={1.5} aria-hidden="true" />
+              <span><strong>{title}</strong><small>{detail}</small></span>
+              <ArrowRight className="cz-resource-arrow" size={19} aria-hidden="true" />
+            </Link>
           ))}
         </div>
       </section>
-    </main>
+    </div>
   )
 }

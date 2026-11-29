@@ -1,194 +1,116 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, Copy, Download } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router-dom'
+import { ArrowLeft, Bookmark, Copy, Download, MessageCircle } from 'lucide-react'
 import { getProductBySlug } from '../lib/api'
-import { calculateProfit, catalogStockLabel, copyToClipboard, formatGs, getDisplayImageUrl, imageFallback } from '../lib/utils'
-
-const fallbackFaqs = [
-  {
-    question: '¿Cuánto dura la batería de este producto?',
-    answer: 'La batería de este producto dura aproximadamente 2 a 3 horas.'
-  },
-  {
-    question: '¿Este producto tiene garantía?',
-    answer: 'Sí, este producto cuenta con garantía de 48 horas por error de fábrica.'
-  }
-]
-
-function normalizeFaqs(product) {
-  if (Array.isArray(product?.faqs)) return product.faqs
-  if (Array.isArray(product?.faq_items)) return product.faq_items
-  if (typeof product?.reseller_group_text === 'string') {
-    try {
-      const parsed = JSON.parse(product.reseller_group_text)
-      if (Array.isArray(parsed)) return parsed
-    } catch {
-      // Older products can have plain reseller text here.
-    }
-  }
-  if (typeof product?.faq_items === 'string') {
-    try {
-      const parsed = JSON.parse(product.faq_items)
-      if (Array.isArray(parsed)) return parsed
-    } catch {
-      return fallbackFaqs
-    }
-  }
-  return fallbackFaqs
-}
+import { productFaqs, catalogAvailability } from '../lib/resellerCatalog'
+import { contactLink } from '../lib/resellerContact'
+import { toggleSavedProduct, useSavedProducts } from '../lib/useSavedProducts'
+import { calculateProfit, copyToClipboard, formatGs, getDisplayImageUrl, imageFallback } from '../lib/utils'
+import '../styles/reseller-catalog.css'
 
 export function ProductDetail() {
   const { slug } = useParams()
+  const location = useLocation()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [copied, setCopied] = useState('')
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [photo, setPhoto] = useState(0)
+  const [notice, setNotice] = useState('')
+  const saved = useSavedProducts()
+  const back = { pathname: '/catalogo', search: location.state?.catalogSearch || '' }
 
   useEffect(() => {
-    getProductBySlug(slug)
-      .then(setData)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false))
-  }, [slug])
+    let active = true
+    setLoading(true)
+    setFailed(false)
+    setPhoto(0)
+    setNotice('')
+    getProductBySlug(slug).then(result => { if (active) setData(result) })
+      .catch(() => { if (active) setFailed(true) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [slug, attempt])
 
-  const handleCopy = async (label, text) => {
-    const ok = await copyToClipboard(text)
-    setCopied(ok ? label : 'No se pudo copiar')
-    setTimeout(() => setCopied(''), 1800)
+  async function copy(text, message) {
+    try { setNotice(await copyToClipboard(text) ? message : 'No se pudo copiar.') }
+    catch { setNotice('No se pudo copiar. Podés seleccionar el texto y copiarlo manualmente.') }
   }
 
   const product = data?.product
-  const images = data?.images || []
-  const faqs = useMemo(() => normalizeFaqs(product), [product])
+  if (loading || failed || !product) return <div className="cz-catalog"><div className="cz-inner">
+    <Link className="cz-back" to={back}><ArrowLeft size={15} aria-hidden="true" /> Volver al catálogo</Link>
+    {loading ? <p role="status">Cargando producto…</p> : <div className="cz-empty">
+      <h1>{failed ? 'No se pudo cargar la ficha' : 'Producto no encontrado'}</h1>
+      {failed && <button className="cz-button" type="button" onClick={() => setAttempt(a => a + 1)}>Volver a intentar</button>}
+    </div>}
+  </div></div>
 
-  if (loading) return <div className="page"><div className="container"><p>Cargando producto...</p></div></div>
-  if (error || !data) return <div className="page"><div className="container"><div className="error-box">Producto no encontrado.</div><Link to="/catalogo">Volver al catálogo</Link></div></div>
+  const gallery = [...new Set([product.main_image_url, ...(data.images || []).map(image => image.image_url)].filter(Boolean))]
+  const materialUrl = /^https?:\/\//i.test(product.drive_link?.trim()) ? product.drive_link.trim() : ''
+  const description = product.long_description || product.short_description || ''
+  const faqs = productFaqs(product)
+  const details = [
+    ['Delivery', product.delivery_included ? 'Incluido' : (product.delivery_note || 'No incluido')],
+    ['Entrega', product.delivery_time], ['Garantía', product.warranty], ['Devoluciones', product.return_policy]
+  ].filter(([, value]) => value)
+  const savedHere = saved.has(product.id)
+  const stock = catalogAvailability(product)
+  const contact = contactLink('Hola, ¿me confirmás si hay stock de ' + product.name + (product.model ? ' (' + product.model + ')' : '') + '?')
 
-  const gallery = [product.main_image_url, ...images.map((image) => image.image_url)].filter(Boolean)
-  const profit = calculateProfit(product)
-  const mainDescription = product.long_description || ''
-  const materialLink = product.drive_link?.trim()
-  const quickDetails = [
-    product.delivery_included ? 'Delivery incluido' : 'No incluye delivery',
-    product.warranty ? `Garantía: ${product.warranty}` : 'Garantía de 48 horas',
-    'Consultar stock',
-    product.delivery_time ? `Tiempo de entrega: ${product.delivery_time}` : 'Tiempo de entrega: 24 horas'
-  ]
-
-  return (
-    <div className="page product-sale-page simple-detail-page">
-      <section className="container product-sale-layout simple-detail-layout">
-        <Link className="back-link" to="/catalogo">
-          <ArrowLeft size={17} />
-          Volver
-        </Link>
-
-        <div className="product-sale-media">
-          <img
-            src={getDisplayImageUrl(product.main_image_url, { width: 900, height: 700, resize: 'contain' })}
-            alt={product.name}
-            className="detail-main-image"
-            width="900"
-            height="700"
-            loading="eager"
-            decoding="async"
-            fetchPriority="high"
-            onError={imageFallback}
-          />
-          {gallery.length > 1 && (
-            <div className="thumb-row">
-              {gallery.map((url, index) => (
-                <img
-                  key={`${url}-${index}`}
-                  src={getDisplayImageUrl(url, { width: 220, height: 220, resize: 'contain' })}
-                  alt={`${product.name} ${index + 1}`}
-                  width="220"
-                  height="220"
-                  loading="lazy"
-                  decoding="async"
-                  onError={imageFallback}
-                />
-              ))}
-            </div>
-          )}
+  return <div className="cz-catalog cz-detail"><div className="cz-inner">
+    <Link className="cz-back" to={back}><ArrowLeft size={15} aria-hidden="true" /> Volver al catálogo</Link>
+    <div className="cz-item">
+      <div className="cz-item-media">
+        <div className="cz-main-photo">
+          <img src={getDisplayImageUrl(gallery[photo], { width: 1000, height: 900, resize: 'contain' })}
+            alt={product.name + (gallery.length > 1 ? ', foto ' + (photo + 1) + ' de ' + gallery.length : '')}
+            width="1000" height="900" decoding="async" fetchpriority="high" onError={imageFallback} />
         </div>
-
-        <div className="product-sale-info">
-          <h1>{product.name}</h1>
-          <span className={`stock-chip status-${product.public_stock_status || 'consultar_stock'}`}>
-            {catalogStockLabel(product)}
-          </span>
-
-          <div className="sale-price-list product-price-stack">
-            <div className="suggested-price-box">
-              <span>Precio sugerido</span>
-              <strong>{formatGs(product.suggested_price)}</strong>
-            </div>
-            <div className="wholesale-price-box">
-              <span>Precio mayorista</span>
-              <strong>{formatGs(product.wholesale_price)}</strong>
-            </div>
-            <div className="profit-highlight">
-              <span>Posible ganancia</span>
-              <strong>{formatGs(profit)}</strong>
-            </div>
-          </div>
-
-          <div className="sale-action-list two-actions-only">
-            {materialLink ? (
-              <a className="primary-button big full material-download-button" href={materialLink} target="_blank" rel="noreferrer">
-                <Download size={18} />
-                Descargar imágenes y videos
-              </a>
-            ) : (
-              <button className="primary-button big full material-download-button" type="button" disabled title="Este producto todavía no tiene link de materiales.">
-                <Download size={18} />
-                Descargar imágenes y videos
-              </button>
-            )}
-            <button className="secondary-button big full" type="button" onClick={() => handleCopy('Título copiado', product.name)}>
-              <Copy size={18} />
-              Copiar título
-            </button>
-            <button className="secondary-button big full" type="button" onClick={() => handleCopy('Descripción copiada', mainDescription)}>
-              <Copy size={18} />
-              Copiar descripción
-            </button>
-          </div>
-
-          <section className="quick-details">
-            <h2>Detalles rápidos</h2>
-            <div>
-              {quickDetails.map((detail) => <span key={detail}><Check size={15} />{detail}</span>)}
-            </div>
-          </section>
-
-          {mainDescription && (
-            <section className="product-description-block">
-              <h2>Descripción</h2>
-              <p>{mainDescription}</p>
-            </section>
-          )}
-
-          <section className="faq-section">
-            <h2>Preguntas frecuentes</h2>
-            <div className="faq-list">
-              {faqs.map((faq, index) => (
-                <article className="faq-item" key={`${faq.question}-${index}`}>
-                  <h3>{faq.question}</h3>
-                  <p>{faq.answer}</p>
-                  <button className="secondary-button" type="button" onClick={() => handleCopy('Respuesta copiada', faq.answer)}>
-                    <Copy size={16} />
-                    Copiar respuesta
-                  </button>
-                </article>
-              ))}
-            </div>
-          </section>
-
-          {copied && <div className="toast">{copied}</div>}
+        {gallery.length > 1 && <div className="cz-thumbs" role="group" aria-label="Fotos del producto">
+          {gallery.map((url, index) => <button type="button" key={url} onClick={() => setPhoto(index)}
+            aria-pressed={photo === index} aria-label={'Mostrar foto ' + (index + 1)}>
+            <img src={getDisplayImageUrl(url, { width: 140, height: 140, resize: 'contain' })} alt="" width="70" height="70"
+              loading="lazy" decoding="async" onError={imageFallback} />
+          </button>)}
+        </div>}
+      </div>
+      <div className="cz-item-info">
+        {product.category && <span className="cz-category">{product.category}</span>}
+        <h1>{product.name}</h1>
+        <div className="cz-meta">
+          <span className={'cz-stock cz-stock-' + stock.state}>{stock.label}</span>
+          <button className="cz-item-save" type="button" aria-pressed={savedHere} onClick={() => toggleSavedProduct(product.id)}>
+            <Bookmark aria-hidden="true" size={16} fill={savedHere ? 'currentColor' : 'none'} /> {savedHere ? 'Guardado' : 'Guardar producto'}
+          </button>
         </div>
+        <dl className="cz-amounts">
+          <div className="cz-main-amount"><dt>Posible ganancia</dt><dd>{formatGs(calculateProfit(product))}</dd></div>
+          <div><dt>Precio mayorista</dt><dd>{formatGs(product.wholesale_price)}</dd></div>
+          <div><dt>Precio sugerido</dt><dd>{formatGs(product.suggested_price)}</dd></div>
+        </dl>
+        <div className="cz-copy-actions">
+          {materialUrl ? <a className="cz-button cz-download" href={materialUrl} target="_blank" rel="noreferrer"><Download size={17} /> Descargar imágenes y videos</a> :
+            <span className="cz-missing">Este producto todavía no tiene material de descarga.</span>}
+          {contact && <a className="cz-button cz-secondary" href={contact} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden="true" /> Consultar stock</a>}
+          <button className="cz-button cz-secondary" type="button" onClick={() => copy(product.name, 'Título copiado.')}><Copy size={15} /> Copiar título</button>
+          {description && <button className="cz-button cz-secondary" type="button" onClick={() => copy(description, 'Descripción copiada.')}><Copy size={15} /> Copiar descripción</button>}
+        </div>
+      </div>
+    </div>
+    <div className="cz-info-columns">
+      {description && <section><h2>Descripción</h2><p className="cz-description">{description}</p></section>}
+      <section><h2>Entrega y condiciones</h2>
+        <dl className="cz-specs">{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       </section>
     </div>
-  )
+    {faqs.length > 0 && <section className="cz-faqs"><h2>Preguntas frecuentes</h2>
+      {faqs.map((faq, index) => <details key={index}><summary>{faq.question}</summary>
+        <p>{faq.answer}</p><button className="cz-button cz-secondary" type="button" onClick={() => copy(faq.answer, 'Respuesta copiada.')}><Copy size={15} /> Copiar respuesta</button>
+      </details>)}
+    </section>}
+    <div className={notice ? 'cz-notice' : ''} role="status">{notice &&
+      <><span>{notice}</span><button type="button" onClick={() => setNotice('')} aria-label="Cerrar aviso">×</button></>}
+    </div>
+  </div></div>
 }
