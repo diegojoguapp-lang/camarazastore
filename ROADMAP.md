@@ -45,4 +45,5 @@
 - [x] Carga administrativa positiva en ambos buckets y lectura pública del PNG ficticio.
 - [x] Retirar imagen retail guardada y comprobar borrado de su archivo.
 - [x] Cerrar limpieza del registro ficticio de categoría: borrado manual por propietario y ausencia verificada por SQL.
-- [ ] Corregir limpieza automática de archivos de productos; validar galerías y banners.
+- [x] Validar reemplazo y retiro de imágenes principales en Staging, incluido el uso compartido y la edición concurrente (2026-11-29).
+- [ ] Validar el ciclo completo de carga y limpieza de galerías y banners.

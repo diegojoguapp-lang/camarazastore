@@ -100,3 +100,8 @@ El detalle privado de hallazgos de seguridad, identificadores y datos de prueba 
 - [ ] Desplegar a Staging y probar el flujo positivo corregido cuando el diseño y los permisos estén validados.
 
 - [x] Regresión 65/65, 13 casos nuevos repetidos por revisor independiente, lint 0 errores/16 avisos previos y build administrativo aprobado.
+
+### Cierre de imagen principal · 2026-11-29
+
+- [x] Desplegar en Staging la protección de referencias compartidas y ediciones concurrentes.
+- [x] Verificar reemplazo y retiro desde Chrome y comprobar los objetos en Storage. Evidencia y límites en QA_REPORT.md, commit de aplicación `e5c0946`.

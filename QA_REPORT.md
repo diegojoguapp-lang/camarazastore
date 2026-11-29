@@ -214,3 +214,24 @@ Siguen fuera de alcance la limpieza general de galerías, archivos subidos cuand
 
 
 Validación final de esta corrección: **13/13 pruebas nuevas** del API con transporte simulado (cambio y retiro, fallo al guardar, campo omitido, candidatos ajenos/ambiguos, referencias compartidas y alias, paginación >500, límite del servidor de 100 filas, recuento ausente, fallos de lectura y respuesta vacía/error de borrado). `review_security` repitió estas 13 pruebas y aprobó el alcance de fuente; la ampliación de orígenes solo conserva más referencias, sin ampliar candidatos de borrado. **Regresión local 65/65**, lint **0 errores / 16 advertencias de hooks previas**, build administrativo aprobado (2,35 s; salida temporal fuera de Git). La tienda minorista no importa estos módulos; no se repitió su build. Diff sin errores de formato. Estas verificaciones locales no sustituyen el flujo desplegado.
+
+## Ciclo 02 · 29 de noviembre de 2026 · Borrado de imagen principal en Staging
+
+**Aprobado en Staging para reemplazar y quitar la imagen principal.** La rama QA partió de `d7cea05`. El despliegue manual del panel pasó de `fe9ef6c` a `e5c0946`. Se verificaron el proyecto de alojamiento, su dominio, el commit servido y el origen de Storage. La migración registrada es `20261129221252_qa_retire_product_main_images.sql`.
+
+El formulario guarda el cambio de imagen solo si la referencia que vio el administrador al abrir la ficha sigue vigente. PostgreSQL serializa por archivo las nuevas referencias y el retiro. Cuenta las referencias principales y de galería, categoría, ambas imágenes de banner, miniatura de ayuda y comprobante de comisión. La API de Storage elimina los bytes después del retiro confirmado en la base.
+
+| Prueba y entorno | Esperado | Observado |
+| --- | --- | --- |
+| Regresión local | Suite y compilaciones aprobadas | 67/67 pruebas. Compilaron admin y tienda. Lint con 0 errores y 16 advertencias previas. |
+| Instalación en Staging | Incorporar la imagen preexistente | Ensayo de migración y prueba SQL con ROLLBACK verificado. La instalación definitiva reconoció la foto con una referencia. Se repitió la regresión SQL reversible tras la instalación. |
+| Permisos, alias y reintentos, identidades SQL simuladas | Conservar archivos compartidos y restringir el retiro | Se protegió un alias transformado de galería; se rechazaron el retiro por revendedor y la reasignación de una clave retirada. Repetir la preparación fue seguro. Anónimo carecía de permiso para invocarla. |
+| PNG desde Chrome, verificado en SQL | Cargar y mostrar una foto, reemplazarla y retirar la anterior | Carga inicial con el formulario previo al despliegue. El panel corregido abrió esa imagen de 16 px y la reemplazó con una carga nueva. La lista mostró la nueva foto de 16 px. Quedaron 0 objetos con la clave anterior, 1 con la nueva y la referencia correcta en el producto. |
+| Dos editores web | Rechazar la edición atrasada | Tras el reemplazo desde la primera pestaña, la segunda intentó quitar la foto original. El formulario pidió recargar y la foto ganadora siguió asociada y presente en Storage. |
+| Archivo compartido por dos productos, Chrome + SQL | Conservarlo hasta que se quite la última referencia | Al quitarlo del primer producto desde el formulario, el segundo conservó su foto, con 1 referencia y 1 objeto. Tras quitarla del segundo producto, ambas referencias eran nulas y el bucket estaba vacío. |
+| Dos conexiones PostgreSQL simultáneas de Staging | Resolver correctamente ambos órdenes | Un bloqueo testigo confirmó que las transacciones se solapaban. La referencia de galería que llegó primero produjo `shared`. El retiro que llegó primero rechazó la asignación tardía. Clave sintética sin archivo físico. |
+| Limpieza en Staging | Restituir el producto inicial y retirar los fixtures | 1 producto original sin foto, stock físico/reservado/disponible 10/0/10, 0 ventas, 0 filas de galería y 0 objetos de Storage. Se retiraron el producto temporal, su SKU y la clave simulada. Permanecen las dos marcas de retiro de los PNG borrados, que impiden reutilizar sus claves. |
+
+**Responsables.** `frontend` implementó el guardado y las regresiones. `database` implementó la migración y probó los permisos y la concurrencia en PostgreSQL 17 local. `review` revisó independientemente el código y el SQL, repitió las 67 pruebas de Node y aprobó la instalación en Staging. El agente principal ejecutó las regresiones, los builds, el despliegue y las verificaciones de navegador, SQL y Storage en Staging.
+
+**Límites.** Una carga que pierde la carrera antes de asociarse al producto puede dejar un archivo nuevo sin referencia. Una interrupción entre el retiro y el borrado físico puede requerir reintentar la eliminación. El contrato reconoce rutas de Storage; una redirección externa que reescribe toda la ruta queda fuera de ese contrato. La limpieza general de galerías y banners y las demás pruebas del Ciclo 02 siguen pendientes.
