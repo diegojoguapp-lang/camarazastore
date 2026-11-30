@@ -16,6 +16,7 @@ const fixture = 'const products = ' + JSON.stringify(products) + ';' +
   'export async function getProductBySlug(slug) { const product = products.find(p => p.slug === slug); return product ? {product, images: [{ image_url: "/placeholder.svg" }]} : null }'
 const registerFixture = `
 if (name === 'cashier_register') {
+  if (sessionStorage.getItem('qa-occupied')) return {data:{account:'Caja de prueba',state:'busy'}}
   if (p.p_action === 'open') sessionStorage.setItem('qa-turn', p.p_session)
   if (p.p_action === 'close') sessionStorage.removeItem('qa-turn')
   const id = sessionStorage.getItem('qa-turn')
@@ -127,13 +128,20 @@ try {
   await open('/catalogo')
   await until("document.querySelector('h1')?.textContent==='Catálogo mayorista' && document.querySelector('.cz-card h2')?.textContent==='Mayorista QA'")
   assert.ok(!(await evaluate("document.body.innerText.includes('Base de reventa')")))
-  await evaluate("sessionStorage.setItem('qa-profile','cashier')")
+  await evaluate("sessionStorage.setItem('qa-profile','cashier');sessionStorage.setItem('qa-occupied','yes')")
   await open('/admin/caja')
   await until("document.querySelector('.cashier-workspace h1')?.textContent==='Caja' && document.querySelector('.cashier-workspace header small')?.textContent==='Caja de prueba'")
   await open('/ayuda')
   await until("location.pathname==='/admin/caja' && document.querySelector('.cashier-workspace h1')")
   assert.equal(await evaluate("document.querySelector('.cz-admin-nav')===null"),true)
   assert.ok(await evaluate("document.body.innerText.includes('Pantalla completa')"))
+  await until("document.querySelector('#occupied-register')?.textContent.includes('turno abierto')")
+  assert.equal(await evaluate("document.querySelector('.pos-scan')"),null)
+  await click('[aria-labelledby=occupied-register] button')
+  await until("!document.querySelector('[aria-labelledby=occupied-register] button')?.disabled")
+  assert.ok(await evaluate("!window.__calls.some(x => ['open','close'].includes(x.p?.p_action))"))
+  await evaluate("sessionStorage.removeItem('qa-occupied');document.dispatchEvent(new Event('visibilitychange'))")
+  await until("document.querySelector('.cashier-workspace h2')?.textContent==='Abrir turno'")
   await evaluate("document.querySelector('.cashier-workspace input[type=number]').focus()")
   await send('Input.insertText', { text: '500' })
   await click('.cashier-workspace form button.primary-button')
