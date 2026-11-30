@@ -171,6 +171,10 @@
 .pos-print {
   margin: 16px 0;
 }
+.pos-paper { display: none; }
+.pos-terminal .pos-print { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 18px; }
+.pos-ticket-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pos-terminal { min-height: 0; }
 @media (max-width: 820px) {
   .pos-columns {
     grid-template-columns: 1fr;
@@ -186,24 +190,14 @@
   @page {
     margin: 2mm;
   }
-  body:has(.pos-ticket) * {
-    visibility: hidden;
+  body:has(> .pos-paper) > :not(.pos-paper), .pos-print button {
+    display: none !important;
   }
-  body:has(.pos-ticket) .pos-ticket,
-  body:has(.pos-ticket) .pos-ticket * {
-    visibility: visible;
-  }
-  body:has(.pos-ticket) .pos-ticket {
-    position: absolute;
-    left: 0;
-    top: 0;
+  body:has(> .pos-paper) { margin: 0; min-width: 0; min-height: 0; background: white; }
+  .pos-paper { display: block; }
+  .pos-paper .pos-ticket {
     width: 100%;
     max-width: 76mm;
     padding: 0;
-  }
-  body:has(.pos-ticket) .cashier-workspace > :not(.pos-sale),
-  body:has(.pos-ticket) .pos-sale > :not(.pos-print),
-  body:has(.pos-ticket) .pos-print > button {
-    display: none;
   }
 }

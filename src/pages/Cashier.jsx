@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { signOut } from '../lib/roles'
 import { formatGs } from '../lib/utils'
-import { RegisterSales, ClosedReceipts } from './RegisterSales'
+import { RegisterTerminal, ClosedReceipts, hasRegisterDraft } from './RegisterSales'
 import { FullscreenButton } from '../components/FullscreenButton'
 
 async function register(action='view',params={}) {
@@ -15,7 +15,8 @@ async function register(action='view',params={}) {
 export function Cashier() {
   const [turn,setTurn]=useState(null)
   const [amount,setAmount]=useState('')
-  const [saleInProgress,setSaleInProgress]=useState(false)
+  const [params, setParams] = useSearchParams()
+  const openingAmount = useRef(null)
   const [note,setNote]=useState('')
   const [message,setMessage]=useState('')
   const [busy,setBusy]=useState(false)
@@ -61,12 +62,32 @@ export function Cashier() {
         setAmount('');setNote('')
         setMessage(action==='open'?'Turno abierto.':'Cierre registrado.')
       }
-      setTurn(await register())
+      const next = await register()
+      setTurn(next)
+      if (action === 'open' && next.state === 'open') setParams({ venta: next.id }, { replace: true })
+      if (action === 'close') setParams({}, { replace: true })
     } catch(e) {setMessage(e.message);try {setTurn(await register())}catch{/* conservar el aviso */}}
     finally {setBusy(false)}
   }
   const open=turn?.state==='open'
-  return <main className="cashier-workspace"><header><div><h1>Caja</h1><small>{turn?.account || 'Camaraza'}</small></div><div><FullscreenButton/> <button disabled={busy||saleInProgress} onClick={async()=>{await signOut();navigate('/admin/caja',{replace:true});window.location.reload()}}>Cerrar sesión</button></div></header>
+  if (open && params.get('venta') !== turn.id && hasRegisterDraft(turn.id)) {
+    return <Navigate replace to={'?venta=' + turn.id} />
+  }
+  if (open && params.get('venta') === turn.id) {
+    return <main><RegisterTerminal key={turn.id} turn={turn}
+      onRefresh={async () => setTurn(await register())}
+      onBack={() => setParams({}, { replace: true })} /></main>
+  }
+  function startSale() {
+    if (open) setParams({ venta: turn.id })
+    else {
+      setMessage('Ingresá el fondo inicial y abrí la caja para empezar la venta.')
+      openingAmount.current?.focus()
+    }
+  }
+  return <main className="cashier-workspace"><header><div><h1>Caja</h1><small>{turn?.account || 'Camaraza'}</small></div><div>
+    <button type="button" className="primary-button pos-new-sale" disabled={!turn || occupied || busy} onClick={startSale}>Nueva venta</button>
+    <FullscreenButton/> <button disabled={busy} onClick={async()=>{await signOut();navigate('/admin/caja',{replace:true});window.location.reload()}}>Cerrar sesión</button></div></header>
     {message&&<p role="status">{message}</p>}
     {!turn ? <button disabled={checking} onClick={() => setRefreshCount(count => count + 1)}>{checking ? 'Consultando caja…' : 'Actualizar'}</button> : occupied ? (
       <section aria-labelledby="occupied-register">
@@ -78,10 +99,9 @@ export function Cashier() {
         </button>
       </section>
     ) : <>
-    {open&&<RegisterSales key={turn.id} turn={turn} onLock={setSaleInProgress} onRefresh={async()=>setTurn(await register())}/>}
     <section><h2>{open?'Cerrar turno':'Abrir turno'}</h2>{open&&<p>Fondo inicial {formatGs(turn.opening)} · Movimientos netos {formatGs(turn.net)} · Esperado <strong>{formatGs(turn.expected)}</strong></p>}
-    <form onSubmit={e=>{e.preventDefault();act(open?'close':'open')}}><label>{open?'Efectivo contado al cierre':'Fondo inicial contado'} (Gs.)<input required type="number" min="0" step="1" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
+    <form onSubmit={e=>{e.preventDefault();act(open?'close':'open')}}><label>{open?'Efectivo contado al cierre':'Fondo inicial contado'} (Gs.)<input ref={openingAmount} required type="number" min="0" step="1" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
     {open&&amount!==''&&Number(amount)!==Number(turn.expected)&&<label>Diferencia {formatGs(Number(amount)-turn.expected)} · Motivo<input required value={note} onChange={e=>setNote(e.target.value)}/></label>}
-    <button className="primary-button" disabled={busy||saleInProgress}>{open?'Registrar cierre':'Abrir caja'}</button></form></section></>}
+    <button className="primary-button" disabled={busy}>{open?'Registrar cierre':'Abrir caja'}</button></form></section></>}
     {turn && !open && <ClosedReceipts/>}</main>
 }

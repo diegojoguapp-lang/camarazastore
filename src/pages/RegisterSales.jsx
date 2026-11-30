@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { FullscreenButton } from '../components/FullscreenButton'
 import { formatGs } from '../lib/utils'
 import { supabase } from '../lib/supabase'
 import './register.css'
@@ -74,6 +76,29 @@ function readStored(key) {
   }
 }
 
+export function hasRegisterDraft(sessionId) {
+  const saved = readStored('camaraza.pos.' + sessionId)
+  return Boolean(saved?.pending || saved?.draft?.items?.length || saved?.draft?.pickup)
+}
+
+function PrintableReceipt({ ticket }) {
+  return <>
+    <Receipt ticket={ticket} />
+    {createPortal(<div className="pos-paper"><Receipt ticket={ticket} /></div>, document.body)}
+  </>
+}
+
+export function RegisterTerminal({ turn, onRefresh, onBack }) {
+  const [locked, setLocked] = useState(false)
+  return <div className="cashier-workspace pos-terminal">
+    <header>
+      <div><h1>Nueva venta</h1><small>{turn.account}</small></div>
+      <div><FullscreenButton /><button type="button" disabled={locked} onClick={onBack}>Volver a Caja</button></div>
+    </header>
+    <RegisterSales key={turn.id} turn={turn} onRefresh={onRefresh} onLock={setLocked} />
+  </div>
+}
+
 export function ClosedReceipts() {
   const [number, setNumber] = useState(''),
     [rows, setRows] = useState([]),
@@ -115,7 +140,7 @@ export function ClosedReceipts() {
       </div>
       {ticket && (
         <div className="pos-print">
-          <Receipt ticket={ticket} />
+          <PrintableReceipt ticket={ticket} />
           <button onClick={() => window.print()}>Reimprimir ticket</button>
         </div>
       )}
@@ -210,8 +235,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     setBusy(true)
     setNotice('')
     try {
-      const data = await rpc('cashier_register', {
-        p_action: 'lookup',
+      const data = await rpc('pos_lookup_order', {
         p_session: turn.id,
         p_order: Number(draft.order.replace(/^PED-?/i, '')),
       })
@@ -283,7 +307,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
   return (
     <div className="pos-sale">
       <div className="pos-heading">
-        <h2>Venta en caja</h2>
+        <h2>Productos y cobro</h2>
         <button
           type="button"
           onClick={async () => {
@@ -302,6 +326,20 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
         <p role="status" className="pos-notice">
           {notice}
         </p>
+      )}
+      {ticket && (
+        <div className="pos-print">
+          <PrintableReceipt ticket={ticket} />
+          <div className="pos-ticket-actions">
+            <button type="button" className="primary-button" onClick={() => window.print()}>Imprimir ticket</button>
+            <button type="button" onClick={() => {
+              setTicket(null)
+              setHistory([])
+              setNotice('')
+              input.current?.focus()
+            }}>Seguir escaneando</button>
+          </div>
+        </div>
       )}
       {pending && (
         <button disabled={busy} type="button" className="primary-button" onClick={() => send(pending)}>
@@ -554,12 +592,6 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
               Ticket {r.number} · {formatGs(r.total)}
             </button>
           ))}
-        </div>
-      )}
-      {ticket && (
-        <div className="pos-print">
-          <Receipt ticket={ticket} />
-          <button onClick={() => window.print()}>Imprimir ticket</button>
         </div>
       )}
     </div>

@@ -135,7 +135,7 @@ export default function App() {
           <Route path="/admin/inventario/:productId" element={<Admin><InventoryHistory /></Admin>} />
           <Route path="/admin/proveedores" element={<Admin><SuppliersAdmin /></Admin>} />
           <Route path="/admin/finanzas" element={<Admin><FinanceAdmin /></Admin>} />
-          <Route path="/admin/caja" element={<RoleRoute role={registerRoles}>{profile => profile.role === 'admin' ? <AdminLayout><CashAdmin /></AdminLayout> : <Cashier />}</RoleRoute>} />
+          <Route path="/admin/caja" element={<RoleRoute role={registerRoles}>{profile => profile.role === 'admin' ? <AdminLayout><CashAdmin operatorId={profile.id} /></AdminLayout> : <Cashier />}</RoleRoute>} />
           <Route path="/admin/gastos" element={<Admin><ExpensesAdmin /></Admin>} />
           <Route path="/admin/compras" element={<Admin><PurchasesAdmin /></Admin>} />
           <Route path="/admin/compras/nueva" element={<Admin><PurchaseForm /></Admin>} />

@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { AdminDataTable, AdminMetric, AdminPageHeader, DateCell, MoneyCell } from '../../components/AdminUX'
 import { closeCashSession, getCashSessions, openCashSession } from '../../lib/adminFinanceApi'
 import { operationRpc } from '../../lib/operationApi'
 import { businessDate } from '../../lib/operationDates'
 import { formatDatePy } from '../../lib/dateUtils'
 import { FullscreenButton } from '../../components/FullscreenButton'
+import { hasRegisterDraft, RegisterTerminal } from '../RegisterSales'
 
 const emptyForm = { financial_account_id: '', counted_balance: '', register_difference: false, notes: '' }
 
-export function CashAdmin() {
+export function CashAdmin({ operatorId }) {
+  const [params, setParams] = useSearchParams()
+  const openingAccount = useRef(null)
   const [accounts, setAccounts] = useState([])
   const [sessions, setSessions] = useState([])
   const [dayAccounts, setDayAccounts] = useState([])
@@ -38,7 +41,12 @@ export function CashAdmin() {
 
   useEffect(() => { load() }, [])
 
-  const openSession = sessions.find((session) => session.status === 'open')
+  const openSessions = sessions.filter(session => session.status === 'open')
+  const selectedId = params.get('venta') || params.get('caja')
+  const openSession = openSessions.find(session => session.id === selectedId)
+    || openSessions.find(session => session.opened_by === operatorId)
+    || openSessions[0]
+  const ownTurn = Boolean(operatorId && openSession?.opened_by === operatorId)
   const selectedOpenAccount = accounts.find((account) => account.id === form.financial_account_id)
   const expectedOpenBalance = Number(selectedOpenAccount?.current_balance || 0)
   const countedOpenBalance = Number(form.counted_balance || 0)
@@ -63,6 +71,18 @@ export function CashAdmin() {
     }
   }
 
+  function startSale() {
+    if (ownTurn) {
+      setParams({ venta: openSession.id })
+    } else if (openSession) {
+      setMessage('Este turno pertenece a otro operador. Para vender, usá un turno abierto con tu usuario.')
+    } else {
+      setParams({ venta: 'nueva' })
+      setMessage('Elegí la caja e ingresá el efectivo inicial para empezar la venta.')
+      openingAccount.current?.focus()
+    }
+  }
+
   const submitClose = async (event) => {
     event.preventDefault()
     try {
@@ -84,9 +104,26 @@ export function CashAdmin() {
     { key: 'status', label: 'Estado', render: (row) => row.status }
   ]
 
+  if (ownTurn && params.get('venta') !== openSession.id && (params.get('venta') === 'nueva' || hasRegisterDraft(openSession.id))) {
+    return <Navigate replace to={'?venta=' + openSession.id} />
+  }
+  if (ownTurn && params.get('venta') === openSession.id) {
+    return <RegisterTerminal key={openSession.id} turn={{ id: openSession.id, account: openSession.account?.name }}
+      onRefresh={load} onBack={() => setParams({ caja: openSession.id }, { replace: true })} />
+  }
   return (
     <div className="admin-page ax-page">
-      <AdminPageHeader eyebrow="Finanzas" title={`Caja diaria · ${formatDatePy(businessDate())}`} actions={<FullscreenButton/>}/>
+      <AdminPageHeader eyebrow="Finanzas" title={`Caja diaria · ${formatDatePy(businessDate())}`} actions={<>
+        <button type="button" className="primary-button pos-new-sale" disabled={loading} onClick={startSale}>Nueva venta</button>
+        <FullscreenButton/>
+      </>}/>
+      {openSessions.length > 1 && <label>Turno de caja
+        <select value={openSession.id} onChange={event => {
+          setCloseForm({ counted_balance: '', register_difference: false, notes: '' })
+          setMessage('')
+          setParams({ caja: event.target.value })
+        }}>{openSessions.map(session => <option key={session.id} value={session.id}>{session.account?.name}</option>)}</select>
+      </label>}
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
 
@@ -108,7 +145,7 @@ export function CashAdmin() {
           </div>
         ) : !openSession ? (
           <form className="cash-session-card cash-session-card-pro" onSubmit={submitOpen}>
-            <label>Cuenta de caja<select value={form.financial_account_id} onChange={(e) => setForm((p) => ({ ...p, financial_account_id: e.target.value }))} required><option value="">Seleccionar</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
+            <label>Cuenta de caja<select ref={openingAccount} value={form.financial_account_id} onChange={(e) => setForm((p) => ({ ...p, financial_account_id: e.target.value }))} required><option value="">Seleccionar</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
             <div className="cash-readout"><span>Saldo esperado</span><strong><MoneyCell value={expectedOpenBalance} /></strong></div>
             <label>Efectivo contado<input type="number" min="0" value={form.counted_balance} onChange={(e) => setForm((p) => ({ ...p, counted_balance: e.target.value }))} required /></label>
             <div className={`cash-readout ${Number(openDifference || 0) < 0 ? 'negative' : ''}`}><span>Diferencia</span><strong>{openDifference === null ? '-' : <MoneyCell value={openDifference} />}</strong></div>
