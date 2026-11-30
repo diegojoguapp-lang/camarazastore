@@ -5,6 +5,7 @@ import { createProduct, getProductById, updateProduct } from '../../lib/api'
 import { createInventoryMovement, getProductAdminDetails, getSuppliers, saveProductAdminDetails, saveSupplier } from '../../lib/adminInventoryApi'
 import { getAdminRetailCategories, getRetailProductCategoryIds, saveRetailProductCategories } from '../../lib/adminRetailApi'
 import { calculateProfit, formatGs, imageFallback, slugify } from '../../lib/utils'
+import { eanBars, internalBarcode, printBarcode } from '../../lib/barcode'
 import { MAIN_IMAGE_CLEANUP_WARNING, MAIN_IMAGE_CONFLICT } from '../../lib/productMainImageCleanup'
 
 const initial = {
@@ -92,6 +93,7 @@ export function ProductForm() {
   const editing = Boolean(id)
   const navigate = useNavigate()
   const [form, setForm] = useState(initial)
+  const [savedBarcode, setSavedBarcode] = useState('')
   const [faqs, setFaqs] = useState([{ ...emptyFaq }])
   const [mainFile, setMainFile] = useState(null)
   const [loadedMainImage, setLoadedMainImage] = useState(null)
@@ -122,6 +124,7 @@ export function ProductForm() {
           getProductAdminDetails(id)
         ])
         setLoadedMainImage(data.product.main_image_url)
+        setSavedBarcode(data.product.barcode || '')
         setForm({
           ...initial,
           ...data.product,
@@ -261,6 +264,7 @@ export function ProductForm() {
       delete productFields.available_stock_quantity
       const payload = {
         ...productFields,
+        barcode: form.barcode?.trim() || null,
         category: null,
         cost_price: Number(form.cost_price || 0),
         trade_price: form.trade_price ? Number(form.trade_price) : null,
@@ -337,7 +341,8 @@ export function ProductForm() {
     } catch (err) {
       const fallbackMessage = editing ? 'Error al actualizar producto' : 'Error al guardar producto'
       const knownImageError = err.code === 'PRODUCT_GALLERY_PARTIAL_SAVE' || ['Error al reemplazar imagen', MAIN_IMAGE_CONFLICT].includes(err.message)
-      const message = knownImageError ? err.message : fallbackMessage
+      const duplicateBarcode = err.code === '23505' && err.message?.includes('products_barcode_unique')
+      const message = duplicateBarcode ? 'Otro producto ya tiene ese código de barras.' : knownImageError ? err.message : fallbackMessage
       setError(message)
       window.alert(message)
     } finally {
@@ -470,9 +475,19 @@ export function ProductForm() {
         <section className="form-section">
           <h2>Datos internos</h2>
           <div className="form-grid">
-            <label>Codigo de producto *
-              <input value={adminDetails.sku || ''} onChange={(event) => setAdminField('sku', event.target.value)} placeholder="Escanea o ingresa el codigo de barras" required />
+            <label>Código interno (SKU) *
+              <input value={adminDetails.sku || ''} onChange={(event) => setAdminField('sku', event.target.value)} required />
             </label>
+            <div>
+              <label>Código de barras
+                <input type="text" maxLength={80} autoComplete="off" value={form.barcode || ''} placeholder="Escaneá la etiqueta del producto" onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }} onChange={event => setField('barcode', event.target.value)} />
+                <small>Si queda vacío, Caja reconoce el SKU.</small>
+              </label>
+              {!form.barcode && <button type="button" className="secondary-button compact-button" onClick={() => setField('barcode', internalBarcode())}>Generar código interno</button>}
+              {eanBars(form.barcode || '') && <button type="button" className="secondary-button compact-button" disabled={!editing || savedBarcode !== form.barcode} title="Guardá el código antes de imprimir" onClick={() => {
+                try { printBarcode(form.name, form.barcode) } catch (err) { setError(err.message) }
+              }}>Imprimir etiqueta</button>}
+            </div>
             <label>Proveedor principal
               <select value={adminDetails.supplier_id || ''} onChange={(event) => setAdminField('supplier_id', event.target.value)}>
                 <option value="">Sin proveedor asignado</option>

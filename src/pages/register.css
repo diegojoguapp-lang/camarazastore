@@ -1,0 +1,209 @@
+.cashier-workspace {
+  width: 100%;
+  max-width: 1500px;
+  min-height: 100dvh;
+  margin: auto;
+  padding: 24px clamp(16px, 3vw, 46px);
+  color: #202321;
+  font-family: 'DM Sans Variable', 'Segoe UI', sans-serif;
+}
+.cashier-workspace > header {
+  padding-bottom: 16px;
+  border-bottom: 2px solid #292b27;
+  margin-bottom: 20px;
+}
+.cashier-workspace header small {
+  color: #5d6059;
+}
+.cashier-workspace header > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cashier-workspace input,
+.cashier-workspace select,
+.cashier-workspace button {
+  font: inherit;
+  border: 1px solid #c9c6bd;
+  border-radius: 5px;
+  background: #fff;
+  color: inherit;
+  min-height: 38px;
+  padding: 8px 12px;
+}
+.cashier-workspace label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.cashier-workspace :focus-visible {
+  outline: 3px solid #a8472f;
+  outline-offset: 2px;
+}
+.cashier-workspace form {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cashier-workspace .primary-button {
+  background: #a72f23;
+  border-color: #a72f23;
+  color: #fff;
+  font-weight: 700;
+}
+.cashier-workspace > section,
+.cashier-workspace .pos-columns > section {
+  border: 1px solid #d7d3ca;
+  background: #fffdfa;
+  border-radius: 7px;
+  padding: 18px;
+}
+.cashier-workspace > section {
+  margin: 20px 0;
+}
+.cashier-workspace h2 {
+  margin: 0 0 12px;
+  font-size: 1.35rem;
+}
+.cashier-workspace .pos-heading {
+  margin: 4px 0 12px;
+}
+.cashier-workspace .pos-heading h2 {
+  margin: 0;
+}
+.cashier-workspace header,
+.pos-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.cashier-workspace header h1 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.12;
+}
+.cashier-workspace button {
+  cursor: pointer;
+}
+.cashier-workspace button:disabled {
+  cursor: default;
+  opacity: 0.58;
+}
+.pos-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(275px, 32%);
+  gap: 16px;
+}
+.pos-columns section {
+  margin: 0;
+  padding: 18px;
+}
+.pos-columns table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.pos-columns th,
+.pos-columns td {
+  text-align: left;
+  border-bottom: 1px solid #ddd;
+  padding: 9px 4px;
+}
+.pos-columns td small,
+.pos-ticket small {
+  display: block;
+}
+.pos-columns td input {
+  width: 64px;
+}
+.pos-columns form.pos-payment {
+  display: grid;
+  gap: 14px;
+  align-items: stretch;
+}
+.pos-payment h2,
+.pos-ticket strong,
+.pos-columns td:nth-child(3) {
+  font-variant-numeric: tabular-nums;
+}
+.pos-payment h2 {
+  font-size: 1.65rem;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #d7d3ca;
+}
+.pos-scan {
+  margin: 18px 0;
+}
+.pos-scan label:nth-child(2) {
+  flex: 1;
+  min-width: 140px;
+}
+.pos-notice {
+  padding: 9px 12px;
+  background: #eef1e8;
+}
+.pos-ticket {
+  width: min(100%, 78mm);
+  padding: 4mm;
+  background: #fff;
+  color: #181818;
+  font: 13px/1.4 monospace;
+}
+.pos-ticket h2,
+.pos-ticket h3 {
+  margin: 4px 0;
+}
+.pos-ticket-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 0;
+  border-bottom: 1px dashed #888;
+}
+.pos-history {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.pos-print {
+  margin: 16px 0;
+}
+@media (max-width: 820px) {
+  .pos-columns {
+    grid-template-columns: 1fr;
+  }
+  .pos-columns section {
+    overflow: auto;
+  }
+  .cashier-workspace header {
+    flex-wrap: wrap;
+  }
+}
+@media print {
+  @page {
+    margin: 2mm;
+  }
+  body:has(.pos-ticket) * {
+    visibility: hidden;
+  }
+  body:has(.pos-ticket) .pos-ticket,
+  body:has(.pos-ticket) .pos-ticket * {
+    visibility: visible;
+  }
+  body:has(.pos-ticket) .pos-ticket {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: 76mm;
+    padding: 0;
+  }
+  body:has(.pos-ticket) .cashier-workspace > :not(.pos-sale),
+  body:has(.pos-ticket) .pos-sale > :not(.pos-print),
+  body:has(.pos-ticket) .pos-print > button {
+    display: none;
+  }
+}

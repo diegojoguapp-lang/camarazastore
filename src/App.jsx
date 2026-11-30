@@ -1,5 +1,6 @@
-import { Suspense, lazy } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { Suspense, lazy, useEffect, useState } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { getCurrentProfile, getCurrentSession } from './lib/roles'
 import { Layout, AdminLayout } from './components/Layout'
 import { AdminRoute, ResellerRoute, RoleRoute } from './components/ProtectedRoute'
 
@@ -67,7 +68,25 @@ const PanelAchievements = lazyNamed(() => import('./pages/panel/PanelAchievement
 const PanelProfile = lazyNamed(() => import('./pages/panel/PanelProfile'), 'PanelProfile')
 
 function Public({ children }) {
+  const [access,setAccess]=useState('loading')
+  useEffect(()=>{
+    let mounted=true
+    async function check(){
+      const session=await getCurrentSession()
+      const profile=session ? await getCurrentProfile() : null
+      if(mounted) setAccess(profile?.role==='cashier'?'cashier':'public')
+    }
+    check().catch(()=>{if(mounted)setAccess('error')})
+    return ()=>{mounted=false}
+  },[])
+  if(access==='loading')return <RouteFallback/>
+  if(access==='error')return <p>No se pudo verificar la sesión. <button onClick={()=>window.location.reload()}>Reintentar</button></p>
+  if(access==='cashier')return <Navigate to="/admin/caja" replace/>
   return <Layout>{children}</Layout>
+}
+function LoginPage(){
+  const {state}=useLocation()
+  return state?.from==='/admin/caja'||state?.requireAdmin ? <Login registerOnly/> : <Public><Login/></Public>
 }
 function Admin({ children }) {
   return <AdminRoute><AdminLayout>{children}</AdminLayout></AdminRoute>
@@ -93,7 +112,7 @@ export default function App() {
           <Route path="/ayuda" element={<Public><Ayuda /></Public>} />
           <Route path="/reglas" element={<Public><Reglas /></Public>} />
           <Route path="/redes" element={<Public><Redes /></Public>} />
-          <Route path="/login" element={<Public><Login /></Public>} />
+          <Route path="/login" element={<LoginPage/>} />
           <Route path="/recuperar-contrasena" element={<Public><PasswordRecovery /></Public>} />
           <Route path="/actualizar-contrasena" element={<Public><UpdatePassword /></Public>} />
           <Route path="/panel" element={<Panel><PanelHome /></Panel>} />

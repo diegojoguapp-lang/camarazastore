@@ -53,6 +53,7 @@ function monthStartISO() {
 }
 
 function saleTypeLabel(sale) {
+  if(sale.register_origin==='web') return 'Web'
   return sale.is_wholesale ? 'Mayorista' : sale.sale_type === 'direct' ? 'Cliente final' : 'Revendedor'
 }
 
@@ -214,7 +215,7 @@ export function SalesAdmin() {
         <div className="ax-quick-filters">
           {quickFilters.map(([key, label]) => <button type="button" key={key} onClick={() => applyQuick(key)}>{label}</button>)}
         </div>
-        <label>Canal <select value={channel} onChange={e=>setChannel(e.target.value)}><option value="">Todos los canales</option><option>Revendedor</option><option>Mayorista</option><option>Cliente final</option></select></label>
+        <label>Canal <select value={channel} onChange={e=>setChannel(e.target.value)}><option value="">Todos los canales</option><option>Revendedor</option><option>Mayorista</option><option>Cliente final</option><option>Web</option></select></label>
         <label className="ax-search-field"><Search size={15} /><input placeholder="Cliente, telefono o producto" value={filters.search} onChange={(e) => setFilter('search', e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') load(filters) }} /></label>
       </FilterToolbar>
 

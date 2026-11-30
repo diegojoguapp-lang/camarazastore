@@ -5,7 +5,7 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import { getCurrentProfile, getCurrentSession, isActiveAdmin, isActiveReseller, signOut } from '../lib/roles'
 import { contactLink } from '../lib/resellerContact'
 
-export function Login() {
+export function Login({registerOnly=false}) {
   const navigate = useNavigate()
   const location = useLocation()
   const [email, setEmail] = useState('')
@@ -119,9 +119,9 @@ export function Login() {
   return (
     <div className="page auth-page">
       <form className="auth-card" onSubmit={login}>
-        <p className="eyebrow">Panel privado</p>
+        <p className="eyebrow">{registerOnly && !location.state?.requireAdmin ? 'Caja · Camaraza' : 'Panel privado'}</p>
         <h1>Iniciar sesión</h1>
-        <p>Ingresá con tu cuenta de Camaraza Store.</p>
+        <p>{registerOnly && !location.state?.requireAdmin ? 'Ingresá con tu cuenta de cajero para abrir el turno.' : 'Ingresá con tu cuenta de Camaraza Store.'}</p>
         {notice && <div className="toast" role="status">{notice}</div>}
         {error && <div className="error-box" role="alert">{error}</div>}
 
@@ -162,9 +162,9 @@ export function Login() {
           {loading ? 'Ingresando…' : 'Iniciar sesión'}
         </button>
 
-        <Link className="support-link" to="/recuperar-contrasena">¿Olvidaste tu contraseña?</Link>
+        {!registerOnly && <><Link className="support-link" to="/recuperar-contrasena">¿Olvidaste tu contraseña?</Link>
         {support ? <a className="support-link" href={support} target="_blank" rel="noreferrer">Contactar con soporte</a> :
-          <Link className="support-link" to="/redes">Canales de contacto</Link>}
+          <Link className="support-link" to="/redes">Canales de contacto</Link>}</>}
       </form>
     </div>
   )

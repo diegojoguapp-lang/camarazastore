@@ -118,7 +118,7 @@ export function SaleDetail() {
           <section className="ax-panel">
             <h2>{sale.sale_type === 'direct' ? 'Tipo y productos' : 'Revendedor y productos'}</h2>
             <div className="ax-info-grid">
-              <DetailItem label="Tipo" value={sale.is_wholesale ? 'Mayorista' : sale.sale_type === 'direct' ? 'Cliente final' : 'Revendedor'} />
+              <DetailItem label="Tipo" value={sale.register_origin === 'web' ? 'Web' : sale.is_wholesale ? 'Mayorista' : sale.sale_type === 'direct' ? 'Cliente final' : 'Revendedor'} />
               {sale.sale_type !== 'direct' && <DetailItem label="Revendedor" value={`${sale.reseller?.reseller_code || ''} ${sale.reseller?.full_name || ''}`} />}
               <DetailItem label="Resumen" value={sale.product_name_snapshot} />
               <DetailItem label="Cantidad total" value={sale.quantity} />
@@ -154,7 +154,11 @@ export function SaleDetail() {
               <DetailItem label="Ciudad" value={sale.delivery_city || sale.customer?.city} />
               <DetailItem label="Tipo de envio" value={fulfillmentTypeLabel(sale.fulfillment_type)} />
               <DetailItem label="Horario" value={sale.delivery_schedule} />
-              <DetailItem label="Forma de pago" value={paymentMethodLabel(sale.payment_method)} />
+              <DetailItem label="Forma de pago" value={sale.payment_method === 'cash' && sale.register_transfer_amount > 0 ? 'Efectivo + transferencia' : paymentMethodLabel(sale.payment_method)} />
+              {sale.payment_method === 'cash' && sale.register_transfer_amount > 0 && <>
+                <DetailItem label="Efectivo aplicado" value={formatGs(sale.total_collected - sale.register_transfer_amount)} />
+                <DetailItem label="Transferencia acreditada" value={formatGs(sale.register_transfer_amount)} />
+              </>}
               <DetailItem label="Cuenta de cobro" value={sale.account?.name || accounts.find((account) => account.id === sale.financial_account_id)?.name} />
               <DetailItem label="Monto cobrado" value={formatGs(sale.total_collected)} />
               <DetailItem label="Momento del pago" value={paymentTimingLabel(sale.payment_timing)} />

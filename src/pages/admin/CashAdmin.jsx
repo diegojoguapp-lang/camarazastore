@@ -5,6 +5,7 @@ import { closeCashSession, getCashSessions, openCashSession } from '../../lib/ad
 import { operationRpc } from '../../lib/operationApi'
 import { businessDate } from '../../lib/operationDates'
 import { formatDatePy } from '../../lib/dateUtils'
+import { FullscreenButton } from '../../components/FullscreenButton'
 
 const emptyForm = { financial_account_id: '', counted_balance: '', register_difference: false, notes: '' }
 
@@ -85,7 +86,7 @@ export function CashAdmin() {
 
   return (
     <div className="admin-page ax-page">
-      <AdminPageHeader eyebrow="Finanzas" title={`Caja diaria · ${formatDatePy(businessDate())}`} />
+      <AdminPageHeader eyebrow="Finanzas" title={`Caja diaria · ${formatDatePy(businessDate())}`} actions={<FullscreenButton/>}/>
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
 

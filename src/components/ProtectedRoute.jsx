@@ -82,6 +82,7 @@ export function RoleRoute({ role, children }) {
   if (role === ROLES.admin && profile?.role === 'cashier') {
     return <Navigate to="/login" replace state={{ from: location.pathname, requireAdmin: true, message: 'Para abrir esta sección, ingresá con una cuenta administrativa.' }} />
   }
+  if(profile?.role==='cashier' && location.pathname!=='/admin/caja') return <Navigate to="/admin/caja" replace/>
   if (!(Array.isArray(role) ? role.some(item => hasActiveRole(profile, item)) : hasActiveRole(profile, role))) return <AccessDenied profile={profile} allowedRole={role} />
   return typeof children === 'function' ? children(profile) : children
 }
