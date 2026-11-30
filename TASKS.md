@@ -105,3 +105,11 @@ El detalle privado de hallazgos de seguridad, identificadores y datos de prueba 
 
 - [x] Desplegar en Staging la protección de referencias compartidas y ediciones concurrentes.
 - [x] Verificar reemplazo y retiro desde Chrome y comprobar los objetos en Storage. Evidencia y límites en QA_REPORT.md, commit de aplicación `e5c0946`.
+
+## Continuación 2026-11-30
+- [x] Reproducir y corregir entrega con todo el stock reservado en Staging; 7 grupos SQL reversibles aprobados.
+- [x] Corregir lectura anterior de ventas sin cliente vinculado; 7 grupos SQL de privacidad/aislamiento aprobados.
+- [x] Auth/API A/B con ventas y comisiones pobladas: 22 comprobaciones aprobadas; sesiones cerradas.
+- [x] Regresión Node 72/72 y lint sin errores; permisos preservados.
+- [ ] Recorridos web: reabrir este trabajo desde Chrome con la extensión conectada.
+- [ ] Concurrencia real, liquidaciones, carga representativa, limpieza de fixtures web anteriores y auditoría integral.

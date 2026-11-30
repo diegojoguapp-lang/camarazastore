@@ -47,3 +47,9 @@
 - [x] Cerrar limpieza del registro ficticio de categoría: borrado manual por propietario y ausencia verificada por SQL.
 - [x] Validar reemplazo y retiro de imágenes principales en Staging, incluido el uso compartido y la edición concurrente (2026-11-29).
 - [ ] Validar el ciclo completo de carga y limpieza de galerías y banners.
+
+## Avance 2026-11-30
+- [x] Entrega reservada corregida y lectura de ventas sin ficha de cliente verificada.
+- [x] Sesiones Auth/API A/B con ventas y comisiones presentes, aislamiento y permisos negativos.
+- [ ] Repetir los recorridos web y las entregas corregidas desde una sesión Chrome conectada.
+- [ ] Concurrencia real, liquidaciones y carga; no acreditadas por la regresión SQL secuencial.

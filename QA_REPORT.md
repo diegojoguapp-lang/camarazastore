@@ -290,3 +290,56 @@ Se desplegó manualmente el commit `a791f84` con el destino explícito `staging`
 | Entrada desde un navegador nuevo | Respetar el acceso protegido de Vercel | Aprobado. El navegador llegó al ingreso de Vercel. Para probar desde otro dispositivo se requiere una cuenta autorizada en el proyecto. |
 
 El agente principal ejecutó el despliegue y las pruebas. `review` corroboró de forma independiente el proyecto, la rama, el commit y el destino de Vercel. La publicación se limitó al proyecto y al dominio de Staging.
+
+
+## Ciclo 02 · 30 de noviembre de 2026 · Entregas reservadas y sesiones reales A/B
+
+**Dos correcciones aplicadas exclusivamente a la base de Staging; Auth/API real 22/22 aprobado.** Se recibió la rama QA en `0c28387`, posterior al último commit informado en esta conversación. El informe y el historial de Staging ya registraban el cierre de imágenes del día anterior; no se rehízo esa migración ni se volvió a atribuir su prueba de navegador a esta ejecución.
+
+El dominio de Staging servía `df46ba1`, una versión posterior de la interfaz. El JavaScript servido se comprobó contra el origen de la base autorizada. Esta pasada conserva ese despliegue: no reemplaza la interfaz por un commit anterior ni modifica main o los proyectos comerciales. La sesión de ejecución local no inició; las comprobaciones Node se ejecutaron en un sandbox temporal del proyecto dedicado de Staging.
+
+### Entrega cuando todo el stock está reservado
+
+Migración aplicada e historial alineado: `20261130071100_qa_consume_reserved_stock_before_delivery_decrement.sql`. Se cambia únicamente el orden del consumo de la reserva y el decremento físico, dentro de la misma transacción y conservando el bloqueo del producto. No se relajan restricciones ni se cambian permisos o cobros.
+
+| Comprobación | Esperado | Resultado |
+| --- | --- | --- |
+| Reproducción anterior con 3 físicas / 3 reservadas / 0 disponibles | Identificar el fallo observado en la web anterior | FALLA reproducida: SQLSTATE 23514 al descontar la unidad antes de liberar su reserva; transacción revertida |
+| Entrega A de 1 unidad | Preservar las 2 unidades de B y registrar un cobro | PASS SQL: 2/2/0; reserva A consumida, B activa; un ingreso de 150000 |
+| Entrega B de 2 unidades | Consumir exactamente las restantes | PASS SQL: 0/0/0; dos egresos de inventario, suma -3; dos ingresos, suma 490000 |
+| Reintentar ambas entregas | Conservar stock y los mismos movimientos y eventos | PASS SQL, comparados también sus identificadores dentro de la transacción |
+| Retiro manual de stock reservado, tercera reserva y operación por revendedor | Rechazar sin efectos parciales | PASS SQL |
+
+`tests/staging-reserved-delivery.sql`: **7/7 grupos aprobados**, ejecutados nuevamente desde el archivo final. Rol authenticated efectivo con identidades SQL simuladas; no se presenta como Auth o navegador. Todos los datos ficticios de este guion hicieron ROLLBACK. Las secuencias de ventas pueden avanzar.
+
+### Lectura de ventas sin ficha de cliente
+
+Se detectó mediante Auth real que `get_my_sales` devolvía cero filas para las dos ventas ficticias preexistentes, aunque sus propietarios y comisiones eran correctos. Ambas tenían customer_id nulo, permitido en una venta de retiro sin WhatsApp. La consulta anterior exigía un cliente mediante INNER JOIN.
+
+Migración aplicada: `20261130082532_qa_preserve_sales_without_customer_row.sql`. Se conserva la venta propia con LEFT JOIN y se usa el snapshot cuando falta el cliente. El teléfono permanece enmascarado o nulo. Se mantienen rol activo, propiedad, firma, filtros, límites y concesiones.
+
+`tests/staging-sales-without-customer.sql`: fallo anterior reproducido y **7/7 grupos SQL posteriores aprobados**. Cubren snapshot sin teléfono, snapshot con teléfono enmascarado, cliente vinculado, aislamiento A/B, rechazo de administrador y ausencia de identidad. Se reforzaron las expectativas nulas con IS DISTINCT FROM. El primer ensayo posterior intentaba invocar directamente un helper privado y recibió 42501; se corrigió el guion para comprobar los ítems proyectados y la ausencia de permiso directo, sin ampliar permisos del servidor.
+
+**Distinción de interfaz:** las pantallas recientes usan `get_my_operation_sales_v2`, que ya contempla clientes nulos. El fallo se atribuye al endpoint anterior; no se declara un fallo observado en esas pantallas.
+
+### Auth/API real con ventas pobladas
+
+`tests/staging-reseller-populated-api.mjs`: **22/22 comprobaciones aprobadas**, con clave publicable, credenciales por stdin, sesiones independientes en memoria y salida filtrada.
+
+- A y B iniciaron sesión y getUser validó identidades distintas y perfiles activos.
+- Cada uno recibió una sola venta propia: A de 1 unidad con comisión 50000; B de 2 unidades con comisión 140000.
+- Coincidieron la lista y el detalle del endpoint usado por la interfaz, la lista anterior corregida, el detalle de comisiones y el saldo disponible.
+- El detalle de una venta ajena devolvió cero filas; la consulta directa de esa venta quedó oculta. La comisión ajena y la operación administrativa se rechazaron con los errores esperados.
+- SignOut local completado; consulta posterior confirmó **0 sesiones QA**.
+
+Esto acredita Auth y API, no recorridos web autenticados ni pagos o liquidaciones de comisiones. Se preservaron las fechas sintéticas de los fixtures previos; no son entregas históricas ejecutadas por esta pasada.
+
+### Revisión, regresión y cierre
+
+`delivery_fix` preparó las dos migraciones y las regresiones. `delivery_review` revisó independientemente SQL, permisos, bloqueos y pruebas, y repitió **72/72 pruebas Node** de la rama QA. El agente principal reprodujo los fallos, aplicó las migraciones, ejecutó las regresiones SQL y las sesiones Auth/API. La revisión no observó un navegador. Los helpers conservaron su ACL y search_path; no se otorgaron permisos nuevos.
+
+Regresión Node del agente principal: **72/72**. Lint: **0 errores y 16 advertencias de hooks previas**. No hubo cambios de código de interfaz en esta pasada ni se requirió un despliegue de frontend. Los avisos previos del asesor y la auditoría integral permanecen pendientes. La instalación de dependencias informó 10 avisos de vulnerabilidad (1 moderado y 9 altos), aún sin clasificar para el uso de la aplicación; no se ejecutó una actualización automática.
+
+**Estado posterior:** cero productos y cuentas de los nuevos fixtures de esta pasada, cero clientes nuevos, cero objetos de Storage y cero sesiones QA. El producto original conserva 10/0/10. Se preservaron el producto ficticio previo C02 WEB AB (3/0/3) y sus dos ventas, preparados en la continuación anterior para los recorridos web; no se declara limpieza total de aquel ciclo.
+
+**Pendientes concretos:** Chrome no estuvo disponible desde el contexto actual de ChatGPT; no se repitieron recorridos web A/B ni las entregas corregidas desde la interfaz. La carrera de dos conexiones se preparó y revisó, pero no se ejecutó: el ensayo previo de limpieza no devolvió un resultado verificable y no se iniciaron sus fixtures persistentes. Siguen pendientes concurrencia real, liquidación por API/navegador, carga representativa, limpieza de los fixtures web previos y auditoría final. Main, producción y política de caja negativa sin cambios.

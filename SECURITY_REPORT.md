@@ -66,3 +66,10 @@ Estado: revisión parcial; no aprobación de producción.
 - Candidato limitado a URL pública canónica propia; referencias reconocidas comprobadas en ambas tablas con paginación y recuentos exactos. Sin borrar a partir de URLs externas o respuestas incompletas.
 - Los errores de limpieza y respuestas vacías de Storage producen una advertencia fija de producto ya guardado, sin detalles sensibles del backend.
 - No hay nueva política ni concesión activa. La propuesta conservadora queda fuera de migraciones y no se recomienda su aplicación automática: no serializa referencias concurrentes y sobrepreserva ante URLs desconocidas. No se acredita atomicidad ni resolución de alias/CDN arbitrarios.
+
+## Revisión 2026-11-30
+- Dos funciones existentes corregidas con CREATE OR REPLACE, manteniendo propietario, ACL, search_path y controles activos. El helper de inventario continúa privado; el endpoint de ventas limita los resultados al revendedor activo.
+- Los teléfonos snapshot se devuelven enmascarados o nulos; las pruebas verifican ausencia de números completos y aislamiento entre propietarios.
+- Revisión independiente de fuente por delivery_review y repetición de 72 pruebas Node. Auth/API real: 22 comprobaciones y cierre de sesiones; no acredita acceso web ni revocación global de tokens.
+- No se ejecutó una carrera real ni se creó su fixture persistente. No se ampliaron permisos para hacer pasar un guion que invocaba un helper privado.
+- Avisos del asesor y auditoría integral pendientes. npm ci informó 10 avisos de dependencias (1 moderado, 9 altos), pendientes de análisis; sin actualización automática.

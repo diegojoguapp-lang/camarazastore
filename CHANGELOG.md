@@ -65,3 +65,8 @@ Sin modificaciones a main ni producción. Los permisos aplicados en el entorno d
 - Documentada propuesta exploratoria de política y 20 casos de expresión SQL; sin aplicar permisos ni migraciones nuevas.
 
 - Regresión ampliada a 65 pruebas aprobadas; 13 casos de limpieza repetidos por revisor independiente. Lint 0 errores/16 advertencias existentes y build administrativo aprobado.
+
+## 2026-11-30 — entregas reservadas y ventas sin cliente
+- Aplicadas solo en Staging dos migraciones revisadas: consumo de la reserva antes del decremento físico y conservación de ventas propias sin fila de cliente.
+- Aprobados dos conjuntos de 7 grupos SQL reversibles, 22 comprobaciones Auth/API con datos poblados y 72 pruebas Node; lint 0 errores/16 avisos previos.
+- Sin cambios de permisos, interfaz, main, producción o política de caja negativa. Los fixtures web anteriores se preservan; navegación autenticada y concurrencia real siguen pendientes.
