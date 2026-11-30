@@ -24,41 +24,32 @@ const blank = {
   reference: '',
 }
 export function Receipt({ ticket }) {
-  const at = new Date(ticket.at).toLocaleString('es-PY', { timeZone: 'America/Asuncion' })
+  const date = new Date(ticket.at)
+  const zone = { timeZone: 'America/Asuncion' }
+  const clientCode = ticket.client_code || ({ counter: 'MI', web: 'MI', wholesale: 'MA' })[ticket.channel]
+  const units = ticket.lines.reduce((sum, line) => sum + Number(line.qty), 0)
   return (
     <article className="pos-ticket">
-      <h2>Camaraza Store</h2>
-      <strong>Ticket de venta · {ticket.number}</strong>
-      <p>
-        {at}
-        <br />
-        {ticket.register} · {ticket.cashier}
-      </p>
-      <p>
-        {channels[ticket.channel]}
-        {ticket.customer && ' · ' + ticket.customer}
-      </p>
-      {ticket.lines.map((line, i) => (
-        <div key={i} className="pos-ticket-line">
-          <span>
-            {line.name}
-            <small>
-              {line.qty} ud. {line.price != null && '× ' + formatGs(line.price)}
-            </small>
-          </span>
-          <b>{formatGs(line.subtotal)}</b>
+      <h2>CAMARAZA STORE</h2>
+      <div className="ticket-title">COMPROBANTE DE VENTA<br />N.º {ticket.number}</div>
+      <div className="ticket-row"><span>{date.toLocaleDateString('es-PY', zone)}</span><span>{date.toLocaleTimeString('es-PY', { ...zone, hour: '2-digit', minute: '2-digit', hour12: false })}</span></div>
+      <div className="ticket-row"><span>Caja: {ticket.register}</span>{clientCode && <span>Cliente: {clientCode}</span>}</div>
+      <div className="ticket-items">{ticket.lines.map((line, i) => (
+        <div key={i} className="ticket-item">
+          <div>{line.name.trim()}</div>
+          <div className="ticket-row"><span>{line.qty} {line.price != null ? '× ' + formatGs(line.price) : 'ud.'}</span><b>{formatGs(line.subtotal)}</b></div>
         </div>
-      ))}
-      {ticket.delivery > 0 && <p>Envío · {formatGs(ticket.delivery)}</p>}
-      <h3>Total {formatGs(ticket.total)}</h3>
-      {ticket.bank > 0 && <p>Transferencia · {formatGs(ticket.bank)}</p>}
-      {ticket.cash > 0 && (
-        <>
-          <p>Efectivo aplicado · {formatGs(ticket.cash)}</p>
-          <p>Recibido · {formatGs(ticket.tender)}</p>
-          <p>Vuelto · {formatGs(ticket.change)}</p>
-        </>
-      )}
+      ))}</div>
+      <div>Unidades: {units}</div>
+      {ticket.delivery > 0 && <div className="ticket-row"><span>Envío</span><b>{formatGs(ticket.delivery)}</b></div>}
+      <h3 className="ticket-row"><span>TOTAL</span><b>{formatGs(ticket.total)}</b></h3>
+      <div>Pago: {ticket.bank > 0 ? (ticket.cash > 0 ? 'Mixto' : 'Transferencia') : 'Efectivo'}</div>
+      {ticket.bank > 0 && <div className="ticket-row"><span>Transferencia</span><b>{formatGs(ticket.bank)}</b></div>}
+      {ticket.cash > 0 && <>
+        {ticket.bank > 0 && <div className="ticket-row"><span>Efectivo aplicado</span><b>{formatGs(ticket.cash)}</b></div>}
+        <div className="ticket-row"><span>Recibido</span><b>{formatGs(ticket.tender)}</b></div>
+        <h3 className="ticket-row"><span>Vuelto</span><b>{formatGs(ticket.change)}</b></h3>
+      </>}
     </article>
   )
 }

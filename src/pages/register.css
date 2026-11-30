@@ -148,9 +148,18 @@
   width: min(100%, 78mm);
   padding: 4mm;
   background: #fff;
-  color: #181818;
-  font: 13px/1.4 monospace;
+  color: #000;
+  font: 700 14px/1.35 Arial, sans-serif;
+  box-sizing: border-box;
 }
+.pos-ticket, .pos-ticket * { color: #000 !important; opacity: 1 !important; text-shadow: none; }
+.pos-ticket h2, .ticket-title { text-align: center; }
+.ticket-title { margin-bottom: 3mm; }
+.ticket-row { display: flex; justify-content: space-between; gap: 2mm; }
+.ticket-row > :last-child { white-space: nowrap; }
+.ticket-items { border-block: 1px solid black; margin-block: 2mm; }
+.ticket-item { margin-block: 2mm; overflow-wrap: anywhere; break-inside: avoid; }
+.pos-ticket h3 { font-size: 18px; }
 .pos-ticket h2,
 .pos-ticket h3 {
   margin: 4px 0;
@@ -197,7 +206,8 @@
   .pos-paper { display: block; }
   .pos-paper .pos-ticket {
     width: 100%;
-    max-width: 76mm;
+    max-width: 72mm;
+    print-color-adjust: exact;
     padding: 0;
   }
 }
