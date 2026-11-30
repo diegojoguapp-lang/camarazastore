@@ -1,3 +1,4 @@
+import { CommercialAccounts } from './CommercialAccounts'
 import { useState } from 'react'
 import { Eye, EyeOff, KeyRound } from 'lucide-react'
 import { AdminPageHeader } from '../../components/AdminUX'
@@ -42,10 +43,10 @@ export function AdminSecurity() {
     <div className="admin-page ax-page">
       <AdminPageHeader
         eyebrow="Sistema"
-        title="Seguridad"
-        description="Actualizacion de la contrasena del usuario administrador actual."
+        title="Cuentas y accesos"
       />
 
+      <CommercialAccounts />
       <form className="ax-panel ax-settings-panel security-form" onSubmit={submit}>
         <div className="ax-section-title">
           <KeyRound size={18} />

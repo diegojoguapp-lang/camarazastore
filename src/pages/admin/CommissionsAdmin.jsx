@@ -136,7 +136,7 @@ export function CommissionsAdmin() {
     { key: 'sales', label: 'Ventas del periodo', align: 'right', render: (row) => `${row.period_sales_count || 0} ventas` },
     { key: 'estimated', label: 'Por confirmar', align: 'right', render: (row) => <MoneyCell value={row.estimated} /> },
     { key: 'pending', label: 'Disponible', align: 'right', render: (row) => <MoneyCell value={row.available} /> },
-    { key: 'liquidating', label: 'En liquidacion', align: 'right', render: (row) => <MoneyCell value={row.liquidating} /> },
+    { key: 'liquidating', label: 'En liquidación', align: 'right', render: (row) => <MoneyCell value={row.liquidating} /> },
     { key: 'paid', label: 'Pagado', align: 'right', render: (row) => <MoneyCell value={row.paid} /> },
     { key: 'adjustments', label: 'Ajustes', align: 'right', render: (row) => <MoneyCell value={row.pending_adjustments} /> },
     { key: 'bank', label: 'Cuenta', render: (row) => row.has_bank_account ? `${row.bank_name || 'Banco'} ${maskAccount(row.bank_alias || row.bank_account_number)}` : <AdminStatusBadge tone="warning">Sin cuenta</AdminStatusBadge> },
@@ -151,12 +151,13 @@ export function CommissionsAdmin() {
     { key: 'status', label: 'Estado', render: (row) => row.paid ? <AdminStatusBadge tone="success">Pagado</AdminStatusBadge> : <AdminStatusBadge>Pendiente</AdminStatusBadge> }
   ]
 
+  const [search,setSearch] = useState('')
+  const visibleRows = rows.filter(row => [row.reseller_name,row.reseller_code].some(v => String(v || '').toLowerCase().includes(search.trim().toLowerCase())))
   return (
     <div className="admin-page ax-page ax-commissions-page">
       <AdminPageHeader
         eyebrow="Finanzas"
         title="Comisiones"
-        description="Control por revendedor, detalle por producto y pagos con los lotes existentes."
         actions={<button className="primary-button" type="button" onClick={createCurrentBatch} disabled={creating}><Plus size={16} /> {creating ? 'Creando...' : 'Crear lote actual'}</button>}
       />
       {error && <div className="error-box">{error}</div>}
@@ -165,7 +166,7 @@ export function CommissionsAdmin() {
 
       <div className="ax-metric-grid">
         <AdminMetric label="En liquidacion" value={<MoneyCell value={totals.today} />} />
-        <AdminMetric label="Por pagar · saldo global" value={<MoneyCell value={totals.pending} />} featured />
+        <AdminMetric label="Saldo pendiente total" value={<MoneyCell value={totals.pending} />} featured />
         <AdminMetric label="Comisiones pagadas este mes" value={<MoneyCell value={totals.paidMonth} />} />
         <AdminMetric label="Ajustes pendientes" value={<MoneyCell value={totals.adjustments} />} />
       </div>
@@ -192,12 +193,13 @@ export function CommissionsAdmin() {
       <section className="ax-panel">
         <div className="ax-panel-header">
           <div>
-            <h2>Comisiones de vendedores</h2>
+            <h2>Saldo por revendedor</h2>
             <p>Periodo oficial lunes a sabado. Domingo queda excluido.</p>
           </div>
           <span>{batches.length} lotes registrados</span>
         </div>
-        <AdminDataTable columns={columns} rows={rows} loading={loading} empty="No hay comisiones para este periodo." />
+        <label className="commission-filter">Buscar revendedor <input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nombre o código" /></label>
+        <AdminDataTable columns={columns} rows={visibleRows} loading={loading} empty="No hay comisiones para este periodo." />
       </section>
 
       <AdminModal

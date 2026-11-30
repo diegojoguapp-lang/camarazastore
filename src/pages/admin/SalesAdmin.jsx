@@ -182,24 +182,21 @@ export function SalesAdmin() {
     { key: 'number', label: 'Pedido', render: (sale) => <Link to={`/admin/ventas/${sale.id}`}>{saleCode(sale)}</Link> },
     { key: 'date', label: 'Fecha', render: (sale) => formatDatePy(sale.created_at) },
     { key: 'customer', label: 'Cliente', render: (sale) => sale.customer_display_name || '-' },
-    { key: 'type', label: 'Tipo', render: (sale) => saleTypeLabel(sale) },
-    { key: 'product', label: 'Productos', render: (sale) => <div><strong>{productsLabel(sale)}</strong><span>{unitsLabel(sale)}</span></div> },
-    { key: 'reseller', label: 'Revendedor', render: (sale) => sale.sale_type === 'direct' ? '-' : `${sale.reseller?.reseller_code || '-'} ${sale.reseller?.full_name || ''}` },
+    { key: 'type', label: 'Canal', render: (sale) => saleTypeLabel(sale) },
+    { key: 'product', label: 'Productos', render: (sale) => <div className="sale-product"><strong title={productsLabel(sale)}>{productsLabel(sale)}</strong><small>{unitsLabel(sale)}</small></div> },
     { key: 'status', label: 'Estado', render: (sale) => <span className={`sale-status status-${sale.status}`}>{saleStatusLabel(sale.status)}</span> },
     { key: 'price', label: 'Precio', align: 'right', render: (sale) => <MoneyCell value={sale.product_sale_price} /> },
-    { key: 'commission', label: 'Comision', align: 'right', render: (sale) => <MoneyCell value={sale.reseller_commission} /> },
-    { key: 'net', label: 'Ganancia', align: 'right', render: (sale) => <MoneyCell value={sale.camaraza_net_profit} /> },
     { key: 'actions', label: 'Acciones', render: (sale) => (
       <RowActions>
-        <Link className="icon-link" to={`/admin/ventas/${sale.id}`}><Eye size={14} /></Link>
-        <Link className="icon-link" to={`/admin/ventas/${sale.id}/editar`}><Pencil size={14} /></Link>
+        <Link aria-label="Ver detalle del pedido" className="icon-link" to={`/admin/ventas/${sale.id}`}><Eye size={14} /></Link>
+        <Link aria-label="Editar pedido" className="icon-link" to={`/admin/ventas/${sale.id}/editar`}><Pencil size={14} /></Link>
         <button type="button" onClick={() => openStatusModal(sale)}>Estado</button>
       </RowActions>
     ) }
   ]
 
   return (
-    <div className="admin-page ax-page">
+    <div className="admin-page ax-page sales-workspace">
       <AdminPageHeader
         title="Ventas"
         description="Operacion diaria de pedidos, estados y rentabilidad."

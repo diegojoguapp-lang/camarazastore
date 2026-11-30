@@ -1,13 +1,18 @@
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Layout, AdminLayout } from './components/Layout'
-import { AdminRoute, ResellerRoute } from './components/ProtectedRoute'
+import { AdminRoute, ResellerRoute, RoleRoute } from './components/ProtectedRoute'
 
 function lazyNamed(loader, exportName) {
   return lazy(() => loader().then((module) => ({ default: module[exportName] })))
 }
 
-const Home = lazyNamed(() => import('./pages/Home'), 'Home')
+const Home = lazyNamed(() => import('./pages/CommercialPortal'), 'PortalHome')
+const TradeCatalog = lazyNamed(() => import('./pages/CommercialPortal'), 'TradeCatalog')
+const Cashier = lazyNamed(() => import('./pages/Cashier'), 'Cashier')
+const catalogRoles = ['reseller','wholesaler','admin']
+const registerRoles = ['cashier','admin']
+const resellerRoles = ['reseller','admin']
 const Reventa = lazyNamed(() => import('./pages/Reventa'), 'Reventa')
 const Catalogo = lazyNamed(() => import('./pages/Catalogo'), 'Catalogo')
 const ProductDetail = lazyNamed(() => import('./pages/ProductDetail'), 'ProductDetail')
@@ -82,9 +87,9 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Public><Home /></Public>} />
           <Route path="/reventa" element={<Public><Reventa /></Public>} />
-          <Route path="/catalogo" element={<Public><Catalogo /></Public>} />
-          <Route path="/producto/:slug" element={<Public><ProductDetail /></Public>} />
-          <Route path="/materiales" element={<Public><Materiales /></Public>} />
+          <Route path="/catalogo" element={<RoleRoute role={catalogRoles}>{profile => <Public>{profile.role === 'wholesaler' ? <TradeCatalog /> : <Catalogo />}</Public>}</RoleRoute>} />
+          <Route path="/producto/:slug" element={<RoleRoute role={resellerRoles}><Public><ProductDetail /></Public></RoleRoute>} />
+          <Route path="/materiales" element={<RoleRoute role={resellerRoles}><Public><Materiales /></Public></RoleRoute>} />
           <Route path="/ayuda" element={<Public><Ayuda /></Public>} />
           <Route path="/reglas" element={<Public><Reglas /></Public>} />
           <Route path="/redes" element={<Public><Redes /></Public>} />
@@ -111,7 +116,7 @@ export default function App() {
           <Route path="/admin/inventario/:productId" element={<Admin><InventoryHistory /></Admin>} />
           <Route path="/admin/proveedores" element={<Admin><SuppliersAdmin /></Admin>} />
           <Route path="/admin/finanzas" element={<Admin><FinanceAdmin /></Admin>} />
-          <Route path="/admin/caja" element={<Admin><CashAdmin /></Admin>} />
+          <Route path="/admin/caja" element={<RoleRoute role={registerRoles}>{profile => profile.role === 'admin' ? <AdminLayout><CashAdmin /></AdminLayout> : <Cashier />}</RoleRoute>} />
           <Route path="/admin/gastos" element={<Admin><ExpensesAdmin /></Admin>} />
           <Route path="/admin/compras" element={<Admin><PurchasesAdmin /></Admin>} />
           <Route path="/admin/compras/nueva" element={<Admin><PurchaseForm /></Admin>} />

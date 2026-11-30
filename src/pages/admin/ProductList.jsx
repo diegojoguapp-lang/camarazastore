@@ -110,7 +110,8 @@ export function ProductList() {
             </div>
           ) },
           { key: 'category', label: 'Categoria', render: (product) => product.category || '-' },
-          { key: 'wholesale', label: 'Mayorista', align: 'right', render: (product) => <MoneyCell value={product.wholesale_price} /> },
+          { key: 'trade_price', label: 'Mayorista', align: 'right', render: p => p.trade_price ? <MoneyCell value={p.trade_price}/> : '—' },
+          { key: 'wholesale', label: 'Base de reventa', align: 'right', render: (product) => <MoneyCell value={product.wholesale_price} /> },
           { key: 'suggested', label: 'Sugerido', align: 'right', render: (product) => <MoneyCell value={product.suggested_price} /> },
           { key: 'profit', label: 'Ganancia', align: 'right', render: (product) => <MoneyCell value={calculateProfit(product)} /> },
           { key: 'channels', label: 'Canales', render: (product) => <span className="channel-pill">{channelLabel(product)}</span> },

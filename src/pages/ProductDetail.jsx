@@ -17,6 +17,7 @@ export function ProductDetail() {
   const [attempt, setAttempt] = useState(0)
   const [photo, setPhoto] = useState(0)
   const [notice, setNotice] = useState('')
+  const [salePrice, setSalePrice] = useState('')
   const saved = useSavedProducts()
   const back = { pathname: '/catalogo', search: location.state?.catalogSearch || '' }
 
@@ -25,6 +26,7 @@ export function ProductDetail() {
     setLoading(true)
     setFailed(false)
     setPhoto(0)
+    setSalePrice('')
     setNotice('')
     getProductBySlug(slug).then(result => { if (active) setData(result) })
       .catch(() => { if (active) setFailed(true) })
@@ -85,10 +87,12 @@ export function ProductDetail() {
           </button>
         </div>
         <dl className="cz-amounts">
-          <div className="cz-main-amount"><dt>Posible ganancia</dt><dd>{formatGs(calculateProfit(product))}</dd></div>
-          <div><dt>Precio mayorista</dt><dd>{formatGs(product.wholesale_price)}</dd></div>
+          <div className="cz-main-amount"><dt>Comisión sugerida</dt><dd>{formatGs(calculateProfit(product))}</dd></div>
+          <div><dt>Base de reventa</dt><dd>{formatGs(product.wholesale_price)}</dd></div>
           <div><dt>Precio sugerido</dt><dd>{formatGs(product.suggested_price)}</dd></div>
         </dl>
+        <label>Mi precio de venta (Gs.) <input type="number" step="1" min={product.wholesale_price} value={salePrice} placeholder={String(product.suggested_price)} onChange={e=>setSalePrice(e.target.value)} /></label>
+        {salePrice && <p role="status">{Number.isInteger(Number(salePrice)) && Number(salePrice)>=product.wholesale_price ? "Tu comisión por unidad · "+formatGs(Number(salePrice)-product.wholesale_price) : "Ingresá un importe entero igual o superior a la base."}</p>}
         <div className="cz-copy-actions">
           {materialUrl ? <a className="cz-button cz-download" href={materialUrl} target="_blank" rel="noreferrer"><Download size={17} /> Descargar imágenes y videos</a> :
             <span className="cz-missing">Este producto todavía no tiene material de descarga.</span>}

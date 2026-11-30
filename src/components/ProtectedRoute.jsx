@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { getCurrentProfile, getCurrentSession, hasActiveRole, ROLES, signOut } from '../lib/roles'
 
@@ -25,7 +25,7 @@ function AccessDenied({ profile, allowedRole }) {
         <div className="button-stack">
           {isAdmin && <Link className="primary-button big full" to="/admin">Ir al admin</Link>}
           {isReseller && <Link className="primary-button big full" to="/panel">Ir a mi panel</Link>}
-          <Link className="secondary-button big full" to="/login">Volver al login</Link>
+          <button className="secondary-button big full" onClick={async () => { await signOut(); window.location.assign('/login') }}>Ingresar con otra cuenta</button>
         </div>
       </div>
     </div>
@@ -33,6 +33,7 @@ function AccessDenied({ profile, allowedRole }) {
 }
 
 export function RoleRoute({ role, children }) {
+  const location = useLocation()
   const [loading, setLoading] = useState(true)
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
@@ -74,12 +75,12 @@ export function RoleRoute({ role, children }) {
     return () => { active = false }
   }, [role])
 
-  if (!isSupabaseConfigured) return <Navigate to="/login" replace />
+  if (!isSupabaseConfigured) return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />
   if (loading) return <div className="page"><div className="container"><p>Cargando...</p></div></div>
-  if (!session) return <Navigate to="/login" replace />
+  if (!session) return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />
   if (error) return <div className="page"><div className="container"><div className="error-box">{error}</div></div></div>
-  if (!hasActiveRole(profile, role)) return <AccessDenied profile={profile} allowedRole={role} />
-  return children
+  if (!(Array.isArray(role) ? role.some(item => hasActiveRole(profile, item)) : hasActiveRole(profile, role))) return <AccessDenied profile={profile} allowedRole={role} />
+  return typeof children === 'function' ? children(profile) : children
 }
 
 export function AdminRoute({ children }) {

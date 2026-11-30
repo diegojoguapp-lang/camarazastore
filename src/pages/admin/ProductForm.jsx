@@ -10,7 +10,7 @@ import { MAIN_IMAGE_CLEANUP_WARNING, MAIN_IMAGE_CONFLICT } from '../../lib/produ
 const initial = {
   name: '', slug: '', brand: '', model: '', category: '',
   internal_status: 'active', public_stock_status: 'consultar_stock',
-  cost_price: 0, wholesale_price: 0, suggested_price: 0, stock_quantity: '',
+  trade_price: '', cost_price: 0, wholesale_price: 0, suggested_price: 0, stock_quantity: '',
   delivery_time: '24 horas', delivery_included: false, delivery_note: '',
   warranty: '48 horas por falla de fábrica', return_policy: '',
   long_description: '', whatsapp_status_text: '', marketplace_text: '',
@@ -263,6 +263,7 @@ export function ProductForm() {
         ...productFields,
         category: null,
         cost_price: Number(form.cost_price || 0),
+        trade_price: form.trade_price ? Number(form.trade_price) : null,
         wholesale_price: Number(form.wholesale_price || 0),
         suggested_price: Number(form.suggested_price || 0),
         is_featured: Boolean(form.is_featured),
@@ -456,7 +457,9 @@ export function ProductForm() {
           <h2>Precios</h2>
           <div className="form-grid">
             <PriceInput label="Costo" value={form.cost_price} onChange={(value) => setField('cost_price', value)} />
-            <PriceInput label="Precio mayorista / Precio revendedor" value={form.wholesale_price} onChange={(value) => setField('wholesale_price', value)} required />
+            <PriceInput label="Base de reventa" value={form.wholesale_price} onChange={(value) => setField('wholesale_price', value)} required />
+            <OptionalPriceInput label="Precio mayorista de retiro" value={form.trade_price ?? ''} onChange={value => setField('trade_price', value)} />
+            <small>Un precio mayorista positivo publica el producto activo para retiro en el local.</small>
             <PriceInput label="Precio sugerido" value={form.suggested_price} onChange={(value) => setField('suggested_price', value)} required />
             <OptionalPriceInput label="Precio minorista" value={adminDetails.retail_price} onChange={(value) => setAdminField('retail_price', value)} />
             <div className="calculated-box"><span>Posible ganancia</span><strong>{formatGs(profit)}</strong></div>
@@ -618,7 +621,8 @@ export function ProductForm() {
           title="Resumen"
           items={[
             { label: 'Estado', value: selectedStatus === 'sold_out' ? 'Agotado' : selectedStatus === 'hidden' ? 'Oculto' : 'Hay stock' },
-            { label: 'Mayorista', value: <MoneyCell value={form.wholesale_price} /> },
+            { label: 'Base de reventa', value: <MoneyCell value={form.wholesale_price} /> },
+            { label: 'Mayorista', value: form.trade_price ? <MoneyCell value={form.trade_price} /> : 'Sin publicar' },
             { label: 'Sugerido', value: <MoneyCell value={form.suggested_price} /> },
             { label: 'Posible ganancia', value: <MoneyCell value={profit} /> },
             { label: 'Precio minorista', value: adminDetails.retail_price ? <MoneyCell value={adminDetails.retail_price} /> : '-' },

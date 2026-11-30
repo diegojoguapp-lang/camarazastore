@@ -18,8 +18,8 @@ export function ProductCard({ product, saved, priority }) {
           <span className={'cz-stock cz-stock-' + availability.state}>{availability.label}</span>
           <h2>{product.name}</h2>
           <div className="cz-card-prices">
-            <div><span>Posible ganancia</span><strong>{formatGs(calculateProfit(product))}</strong></div>
-            <div><span>Precio mayorista</span><b>{formatGs(product.wholesale_price)}</b></div>
+            <div><span>Comisión sugerida</span><strong>{formatGs(calculateProfit(product))}</strong></div>
+            <div><span>Base de reventa</span><b>{formatGs(product.wholesale_price)}</b></div>
           </div>
           <span className="cz-card-open">Ver producto <ArrowUpRight size={15} aria-hidden="true" /></span>
         </div>

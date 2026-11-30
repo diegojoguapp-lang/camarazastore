@@ -29,8 +29,12 @@ export function Login() {
       setError('Tu cuenta está desactivada. Contactá con soporte.')
       return false
     }
+    const target = location.state?.from || ''
+    if (profile.role === 'cashier') { navigate('/admin/caja', {replace:true}); return true }
+    if (profile.role === 'wholesaler') { navigate('/catalogo', {replace:true}); return true }
+    if ((isActiveAdmin(profile) || isActiveReseller(profile)) && /^\/(catalogo(?:\?|$)|producto\/|materiales$)/.test(target)) { navigate(target,{replace:true}); return true }
     if (isActiveAdmin(profile)) {
-      navigate('/admin')
+      navigate(target.startsWith('/admin/') ? target : '/admin', {replace:true})
       return true
     }
     if (isActiveReseller(profile)) {
