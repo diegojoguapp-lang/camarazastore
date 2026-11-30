@@ -60,7 +60,7 @@ function itemFromProduct(product, saleType) {
   const details = product.admin_details || {}
   const retailPrice = details.retail_price
   const wholesale = Number(product.wholesale_price || 0)
-  const unitSalePrice = saleType === 'direct' ? Number(retailPrice || product.suggested_price || 0) : Number(product.suggested_price || wholesale)
+  const unitSalePrice = saleType === 'wholesale' ? Number(product.trade_price || 0) : saleType === 'direct' ? Number(retailPrice || product.suggested_price || 0) : Number(product.suggested_price || wholesale)
   return {
     product_id: product.id,
     product_code_snapshot: productCode(product),
@@ -77,7 +77,7 @@ function itemTotals(item, saleType) {
   const quantity = numberValue(item.quantity)
   const subtotal = numberValue(item.unit_sale_price) * quantity
   const cost = numberValue(item.unit_cost_snapshot) * quantity
-  const unitCommission = saleType === 'direct' ? 0 : Math.max(numberValue(item.unit_sale_price) - numberValue(item.wholesale_price_snapshot), 0)
+  const unitCommission = saleType !== 'reseller' ? 0 : Math.max(numberValue(item.unit_sale_price) - numberValue(item.wholesale_price_snapshot), 0)
   return { subtotal, cost, unitCommission, commission: unitCommission * quantity }
 }
 
@@ -189,8 +189,8 @@ export function SaleForm() {
   const productResults = useMemo(() => {
     const query = productQuery.trim()
     if (query.length < 2 || searching) return []
-    return products.slice(0, 20)
-  }, [productQuery, products, searching])
+    return products.filter(item => saleForm.sale_type !== 'wholesale' || Number(item.trade_price)>0).slice(0,20)
+  }, [productQuery, products, searching, saleForm.sale_type])
   const totals = useMemo(() => saleForm.items.reduce((acc, item) => {
     const line = itemTotals(item, saleForm.sale_type)
     acc.subtotal += line.subtotal
@@ -227,7 +227,7 @@ export function SaleForm() {
             ...emptySale,
             ...sale,
             expected_status: sale.status,
-            sale_type: sale.sale_type || 'reseller',
+            sale_type: sale.is_wholesale ? 'wholesale' : sale.sale_type || 'reseller',
             reseller_id: sale.reseller_id || '',
             customer_id: sale.customer_id || '',
             items: saleItems,
@@ -287,10 +287,12 @@ export function SaleForm() {
   }
   const changeSaleType = (saleType) => {
     if (commercialLocked) return
+    if ((saleType === "wholesale" || saleForm.sale_type === "wholesale") && saleForm.items.length && saleForm.sale_type !== saleType) { setError("Para cambiar el canal mayorista, quitá primero los productos del pedido."); return }
     setSaleForm((prev) => ({
       ...prev,
       sale_type: saleType,
-      reseller_id: saleType === 'direct' ? '' : prev.reseller_id,
+      reseller_id: saleType === 'reseller' ? prev.reseller_id : '',
+      fulfillment_type: saleType === 'wholesale' ? 'pickup' : prev.fulfillment_type,
       items: prev.items.map((item) => {
         const product = products.find((productItem) => productItem.id === item.product_id)
         if (!product) return item
@@ -371,6 +373,7 @@ export function SaleForm() {
       if (!Number.isInteger(quantity) || quantity <= 0) return 'La cantidad debe ser un numero entero mayor a cero.'
       if (numberValue(item.unit_sale_price) < 0) return 'El precio no puede ser negativo.'
       if (saleForm.sale_type === 'reseller' && numberValue(item.unit_sale_price) < numberValue(item.wholesale_price_snapshot)) return `El precio de venta no puede ser menor al precio mayorista de ${formatGs(item.wholesale_price_snapshot)}.`
+      if (saleForm.sale_type === 'wholesale' && !Number(item.unit_sale_price)) return 'Cargá el precio mayorista del producto.'
       if (item.retail_missing) return 'Hay productos sin precio minorista interno. Carga un precio o revisa el producto.'
     }
     return ''
@@ -412,6 +415,7 @@ export function SaleForm() {
       const fulfillmentType = normalizeFulfillment(saleForm.fulfillment_type)
       const payload = {
         ...saleForm,
+        commercial_channel: saleForm.sale_type,
         customer_id: customerId,
         reseller_id: saleForm.sale_type === 'direct' ? null : saleForm.reseller_id,
         customer_name: customerForm.full_name,
@@ -455,6 +459,7 @@ export function SaleForm() {
             <h2>Tipo y revendedor</h2>
             <div className="ax-quick-filters">
               <button type="button" className={saleForm.sale_type === 'direct' ? 'active' : ''} disabled={commercialLocked} onClick={() => changeSaleType('direct')}>Cliente final</button>
+              <button type="button" className={saleForm.sale_type === 'wholesale' ? 'active' : ''} disabled={commercialLocked} onClick={() => changeSaleType('wholesale')}>Mayorista</button>
               <button type="button" className={saleForm.sale_type === 'reseller' ? 'active' : ''} disabled={commercialLocked} onClick={() => changeSaleType('reseller')}>Revendedor</button>
             </div>
           </div>
@@ -489,7 +494,7 @@ export function SaleForm() {
             <h2>Cliente y entrega</h2>
             <div className="ax-fulfillment-tabs">
               {[['delivery', 'Delivery'], ['shipping', 'Encomienda'], ['pickup', 'Pasa a buscar']].map(([value, label]) => (
-                <button key={value} type="button" className={saleForm.fulfillment_type === value ? 'active' : ''} onClick={() => setSale('fulfillment_type', value)}>{label}</button>
+                <button key={value} type="button" disabled={commercialLocked || (saleForm.sale_type === 'wholesale' && value !== 'pickup')} className={saleForm.fulfillment_type === value ? 'active' : ''} onClick={() => setSale('fulfillment_type', value)}>{label}</button>
               ))}
             </div>
           </div>
@@ -540,7 +545,7 @@ export function SaleForm() {
                     <img src={item.main_image_url || '/placeholder.svg'} alt="" width="56" height="56" loading="lazy" decoding="async" style={{ objectFit: 'contain' }} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/placeholder.svg' }} />
                     <strong>{productCode(item)}</strong>
                     <span>{item.name}</span>
-                    <small>{[item.brand, item.model].filter(Boolean).join(' - ') || 'Sin marca/modelo'} - Disponible: {productAvailable(item)} - {saleForm.sale_type === 'direct' ? formatGs(item.admin_details?.retail_price || item.suggested_price) : formatGs(item.wholesale_price)}</small>
+                    <small>{[item.brand, item.model].filter(Boolean).join(' - ') || 'Sin marca/modelo'} - Disponible: {productAvailable(item)} - {saleForm.sale_type === 'wholesale' ? formatGs(item.trade_price) : saleForm.sale_type === 'direct' ? formatGs(item.admin_details?.retail_price || item.suggested_price) : formatGs(item.wholesale_price)}</small>
                   </>
                 )}
               />
@@ -563,7 +568,7 @@ export function SaleForm() {
                   <div><strong>{item.product_name_snapshot}</strong><small>{item.product_model_snapshot || '-'}</small></div>
                   <span>{item.product_code_snapshot || '-'}</span>
                   <label><input type="number" min="1" step="1" value={item.quantity} onChange={(event) => updateItem(index, 'quantity', event.target.value)} disabled={commercialLocked} /></label>
-                  <MoneyInput value={item.unit_sale_price} onChange={(value) => updateItem(index, 'unit_sale_price', value)} disabled={commercialLocked} />
+                  <MoneyInput value={item.unit_sale_price} onChange={(value) => updateItem(index, 'unit_sale_price', value)} disabled={commercialLocked || saleForm.sale_type === 'wholesale'} />
                   <strong>{formatGs(item.wholesale_price_snapshot)}</strong>
                   <strong>{formatGs(line.commission)}</strong>
                   <strong>{formatGs(line.subtotal)}</strong>
@@ -621,7 +626,7 @@ export function SaleForm() {
         )}
       >
         <div className="ax-confirm-grid">
-          <div><span>Tipo</span><strong>{saleForm.sale_type === 'direct' ? 'Cliente final' : 'Revendedor'}</strong></div>
+          <div><span>Tipo</span><strong>{saleForm.sale_type === 'wholesale' ? 'Mayorista' : saleForm.sale_type === 'direct' ? 'Cliente final' : 'Revendedor'}</strong></div>
           {saleForm.sale_type === 'reseller' && <div><span>Revendedor</span><strong>{selectedReseller ? `${selectedReseller.reseller_code || 'REV'} - ${selectedReseller.full_name}` : '-'}</strong></div>}
           <div><span>Cliente</span><strong>{customerForm.full_name || '-'}</strong></div>
           <div><span>Tipo de entrega</span><strong>{saleForm.fulfillment_type === 'shipping' ? 'Encomienda' : saleForm.fulfillment_type === 'pickup' ? 'Pasa a buscar' : 'Delivery'}</strong></div>

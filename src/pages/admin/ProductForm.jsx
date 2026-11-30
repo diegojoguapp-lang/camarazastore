@@ -523,7 +523,7 @@ export function ProductForm() {
             </label>
             <label className="checkbox-label channel-toggle">
               <input type="checkbox" checked={adminDetails.publish_to_resellers !== false} onChange={(event) => setAdminField('publish_to_resellers', event.target.checked)} />
-              <span><strong>Revendedores</strong><small>Catalogo de reventa con mayorista y sugerido.</small></span>
+              <span><strong>Revendedores</strong><small>Catálogo con base de reventa y precio sugerido.</small></span>
             </label>
           </div>
           {!adminDetails.publish_to_retail && !adminDetails.publish_to_resellers && (

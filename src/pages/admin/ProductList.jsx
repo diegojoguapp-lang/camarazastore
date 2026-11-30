@@ -46,18 +46,15 @@ export function ProductList() {
     const resellers = product.admin_details?.publish_to_resellers !== false
     if (channelFilter === 'retail') return retail
     if (channelFilter === 'resellers') return resellers
-    if (channelFilter === 'both') return retail && resellers
-    if (channelFilter === 'none') return !retail && !resellers
+    if (channelFilter === 'wholesale') return product.internal_status === 'active' && Number(product.trade_price)>0
+    if (channelFilter === 'none') return !retail && !resellers && !(product.internal_status === 'active' && Number(product.trade_price)>0)
     return true
   })
 
   const channelLabel = (product) => {
     const retail = Boolean(product.admin_details?.publish_to_retail)
     const resellers = product.admin_details?.publish_to_resellers !== false
-    if (retail && resellers) return 'Cliente final + Revendedores'
-    if (retail) return 'Cliente final'
-    if (resellers) return 'Revendedores'
-    return 'No publicado'
+    return [retail && 'Cliente final', resellers && 'Revendedores', product.internal_status === 'active' && Number(product.trade_price)>0 && 'Mayoristas'].filter(Boolean).join(' + ') || 'No publicado'
   }
 
   const removeProduct = async (product) => {
@@ -89,7 +86,7 @@ export function ProductList() {
           ['all', 'Todos'],
           ['retail', 'Cliente final'],
           ['resellers', 'Revendedores'],
-          ['both', 'Ambos'],
+          ['wholesale', 'Mayoristas'],
           ['none', 'No publicados']
         ].map(([value, label]) => (
           <button key={value} type="button" className={channelFilter === value ? 'active' : ''} onClick={() => setChannelFilter(value)}>

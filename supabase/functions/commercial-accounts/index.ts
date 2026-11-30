@@ -40,12 +40,17 @@ Deno.serve(async req => {
   }
   if (data.action === 'edit') {
     if (typeof data.active !== 'boolean') return fail('Estado inválido.')
-    const { data: old } = await client.from('profiles').select('id,role,cash_account_id').eq('id',data.id).maybeSingle()
+    const { data: old } = await client.from('profiles').select('id,role,is_active,cash_account_id').eq('id',data.id).maybeSingle()
     if (!old || old.role !== data.role) return fail('El perfil debe coincidir con la cuenta.')
     if (old.id === user.id && !data.active) return fail('Tu cuenta debe permanecer activa.')
     if (old.role === 'cashier' && (!data.active || old.cash_account_id !== cash)) {
       const { count, error } = await client.from('cash_sessions').select('id',{count:'exact',head:true}).eq('opened_by',old.id).eq('status','open')
       if (error || count) return fail('Cerrá el turno antes de modificar el acceso.')
+    }
+    // Older reseller accounts may also carry a ban from the previous admin screen.
+    if (data.active && !old.is_active) {
+      const { error } = await client.auth.admin.updateUserById(old.id, { ban_duration: 'none' })
+      if (error) return fail('No se pudo reactivar el acceso.')
     }
     const { error } = await client.from('profiles').update({full_name:name,is_active:data.active,cash_account_id:cash}).eq('id',old.id)
     return error ? fail('No se pudo actualizar la cuenta.') : reply({ ok:true })

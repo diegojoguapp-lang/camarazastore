@@ -89,7 +89,7 @@ export function SaleDetail() {
       <AdminPageHeader
         eyebrow="Venta"
         title={`${saleCode(sale)} · ${sale.product_name_snapshot}`}
-        description={`${sale.customer_display_name || 'Cliente'} - ${sale.sale_type === 'direct' ? 'Cliente final' : sale.reseller?.full_name || 'Revendedor'}`}
+        description={`${sale.customer_display_name || 'Cliente'} - ${sale.is_wholesale ? 'Mayorista' : sale.sale_type === 'direct' ? 'Cliente final' : sale.reseller?.full_name || 'Revendedor'}`}
         actions={(
           <>
             <Link className="secondary-button" to="/admin/ventas"><ArrowLeft size={16} /> Volver</Link>
@@ -118,7 +118,7 @@ export function SaleDetail() {
           <section className="ax-panel">
             <h2>{sale.sale_type === 'direct' ? 'Tipo y productos' : 'Revendedor y productos'}</h2>
             <div className="ax-info-grid">
-              <DetailItem label="Tipo" value={sale.sale_type === 'direct' ? 'Cliente final' : 'Revendedor'} />
+              <DetailItem label="Tipo" value={sale.is_wholesale ? 'Mayorista' : sale.sale_type === 'direct' ? 'Cliente final' : 'Revendedor'} />
               {sale.sale_type !== 'direct' && <DetailItem label="Revendedor" value={`${sale.reseller?.reseller_code || ''} ${sale.reseller?.full_name || ''}`} />}
               <DetailItem label="Resumen" value={sale.product_name_snapshot} />
               <DetailItem label="Cantidad total" value={sale.quantity} />

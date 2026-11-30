@@ -70,7 +70,7 @@ export function DailyOperations() {
           let change = null
           try { change = changeDue(sale.total_collected, sale.cash_tendered_amount) } catch { /* Datos previos: no inventar vuelto. */ }
           return <article className="op-order" key={sale.id}>
-            <div className="op-order-top"><strong>{orderCode(sale)}</strong><span>{sale.sale_type === 'direct' ? 'Cliente final' : sale.reseller?.full_name || 'Revendedor'}</span></div>
+            <div className="op-order-top"><strong>{orderCode(sale)}</strong><span>{sale.is_wholesale ? 'Mayorista' : sale.sale_type === 'direct' ? 'Cliente final' : sale.reseller?.full_name || 'Revendedor'}</span></div>
             <div className="op-product"><img src={items[0]?.product?.main_image_url || '/placeholder.svg'} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/placeholder.svg' }} width="64" height="64" loading="lazy" decoding="async" alt="" /><div>{items.map((item) => <p key={item.id}>{item.quantity} x {item.product_name_snapshot}</p>)}{items.length > 1 && <small>+{items.length - 1} productos</small>}</div></div>
             <h3>{sale.customer_name_snapshot || sale.customer?.full_name || 'Cliente'}</h3><p>{phone || 'Sin telefono'}</p>
             <p>{({ delivery: 'Delivery', pickup: 'Retiro', shipping: 'Encomienda', transportadora: 'Encomienda' })[sale.fulfillment_type]} · {sale.delivery_city || 'Sin ciudad'}</p>

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'vite'
 import react from '@vitejs/plugin-react'
+import { transport } from './operations-ui-fixtures.js'
 
 const products = [
   { id: 'qa-camera', slug: 'camara-qa', name: 'Cámara QA', brand: 'Sate', category: 'Electrónica', main_image_url: '/demo-ecopower.png', available_stock_quantity: 4, suggested_price: 100000, wholesale_price: 70000, sort_priority: 1, long_description: 'Descripción de prueba', faqs: [{ question: '¿Trae cable?', answer: 'Sí.' }] },
@@ -17,8 +18,16 @@ const scratch = await mkdtemp(join(tmpdir(), 'camaraza-catalog-'))
 const server = await createServer({ configFile: false, envDir: false, cacheDir: join(scratch, 'vite'), optimizeDeps: { entries: ['index.html'] },
   define: { 'import.meta.env.VITE_SUPABASE_URL': '""', 'import.meta.env.VITE_SUPABASE_ANON_KEY': '""' },
   plugins: [{ name: 'qa-catalog-data', enforce: 'pre',
-    resolveId(id, importer) { if (id === '../lib/api' && /\/(Catalogo|ProductDetail)\.jsx$/.test(importer || '')) return '\0catalog-fixture' },
-    load(id) { if (id === '\0catalog-fixture') return fixture }
+    resolveId(id, importer) {
+      if (id.endsWith('/supabase')) return '\0commercial-session'
+      if (id === '../lib/api' && /\/(Catalogo|ProductDetail)\.jsx$/.test(importer || '')) return '\0catalog-fixture'
+    },
+    load(id) {
+      if (id === '\0catalog-fixture') return fixture
+      if (id === '\0commercial-session') return transport
+        .replace("role:'reseller'", "role:sessionStorage.getItem('qa-profile') || 'reseller'")
+        .replace("window.__calls.push({name,p});", "window.__calls.push({name,p}); if(name==='cashier_register')return {data:{account:'Caja de prueba',state:'closed'}}; if(name==='trade_catalog')return {data:[{id:'m1',name:'Mayorista QA',price:45000,available:2}]};")
+    }
   }, react()], server: { host: '127.0.0.1', port: 0 } })
 await server.listen()
 const origin = 'http://127.0.0.1:' + server.httpServer.address().port
@@ -103,6 +112,16 @@ try {
   await until("!document.querySelector('#cz-filters').hidden")
   await evaluate("const stock = document.querySelectorAll('#cz-filters select')[1]; stock.value = 'sold_out'; stock.dispatchEvent(new Event('change', { bubbles: true }))")
   await until("document.querySelectorAll('.cz-card').length === 1 && document.querySelector('.cz-card h2').textContent === 'Parlante QA'")
+  await evaluate("sessionStorage.setItem('qa-profile','wholesaler')")
+  await open('/catalogo')
+  await until("document.querySelector('h1')?.textContent==='Catálogo mayorista' && document.querySelector('.cz-card h2')?.textContent==='Mayorista QA'")
+  assert.ok(!(await evaluate("document.body.innerText.includes('Base de reventa')")))
+  await evaluate("sessionStorage.setItem('qa-profile','cashier')")
+  await open('/admin/caja')
+  await until("document.querySelector('.cashier-workspace h1')?.textContent==='Caja de prueba'")
+  assert.equal(await evaluate("document.querySelector('.cz-admin-nav')===null"),true)
+  await open('/admin/ventas')
+  await until("location.pathname==='/login' && document.querySelector('input[type=password]')")
   console.log('Catálogo y ficha sin desborde a 320/390/768/1366 px. Galería, guardados persistentes, vuelta a la selección, eliminación, búsqueda, filtros y orden verificados.')
 } finally {
   ws?.close()

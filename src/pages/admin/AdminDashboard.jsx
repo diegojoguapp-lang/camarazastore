@@ -10,7 +10,7 @@ import '../../styles/business.css'
 
 function Channels({ rows = [] }) {
   return <AdminDataTable rows={rows} columns={[
-    { key: 'kind', label: 'Canal', render: (r) => r.kind === 'direct' ? 'Cliente final' : 'Revendedores' },
+    { key: 'kind', label: 'Canal', render: (r) => r.kind === 'wholesale' ? 'Mayoristas' : r.kind === 'direct' ? 'Cliente final' : 'Revendedores' },
     { key: 'delivered_count', label: 'Entregados' },
     { key: 'revenue', label: 'Facturacion', render: (r) => <MoneyCell value={r.revenue} /> },
     { key: 'operating_profit', label: 'Ganancia operativa', render: (r) => <MoneyCell value={r.operating_profit} /> },

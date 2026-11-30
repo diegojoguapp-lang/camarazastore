@@ -30,6 +30,10 @@ export function Login() {
       return false
     }
     const target = location.state?.from || ''
+    if (location.state?.requireAdmin && !isActiveAdmin(profile)) {
+      setError('Esta sección requiere una cuenta administrativa.')
+      return false
+    }
     if (profile.role === 'cashier') { navigate('/admin/caja', {replace:true}); return true }
     if (profile.role === 'wholesaler') { navigate('/catalogo', {replace:true}); return true }
     if ((isActiveAdmin(profile) || isActiveReseller(profile)) && /^\/(catalogo(?:\?|$)|producto\/|materiales$)/.test(target)) { navigate(target,{replace:true}); return true }
@@ -51,7 +55,7 @@ export function Login() {
     let active = true
 
     async function checkExistingSession() {
-      if (!isSupabaseConfigured) {
+      if (!isSupabaseConfigured || location.state?.requireAdmin) {
         setChecking(false)
         return
       }

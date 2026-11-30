@@ -53,7 +53,7 @@ function monthStartISO() {
 }
 
 function saleTypeLabel(sale) {
-  return sale.sale_type === 'direct' ? 'Cliente final' : 'Revendedor'
+  return sale.is_wholesale ? 'Mayorista' : sale.sale_type === 'direct' ? 'Cliente final' : 'Revendedor'
 }
 
 function unitsLabel(sale) {
@@ -72,6 +72,8 @@ export function SalesAdmin() {
   const [sales, setSales] = useState([])
   const [resellers, setResellers] = useState([])
   const [products, setProducts] = useState([])
+  const [channel,setChannel] = useState('')
+  const visibleSales = useMemo(() => sales.filter(s => !channel || saleTypeLabel(s) === channel),[sales,channel])
   const [accounts, setAccounts] = useState([])
   const [filters, setFilters] = useState(emptyFilters)
   const [advancedOpen, setAdvancedOpen] = useState(false)
@@ -87,9 +89,9 @@ export function SalesAdmin() {
   const [statusSaving, setStatusSaving] = useState(false)
 
   const totals = useMemo(() => ({
-    commissions: sales.reduce((sum, sale) => sum + Number(sale.reseller_commission || 0), 0),
-    net: sales.reduce((sum, sale) => sum + Number(sale.camaraza_net_profit || 0), 0)
-  }), [sales])
+    commissions: visibleSales.reduce((sum, sale) => sum + Number(sale.reseller_commission || 0), 0),
+    net: visibleSales.reduce((sum, sale) => sum + Number(sale.camaraza_net_profit || 0), 0)
+  }), [visibleSales])
 
   const load = async (nextFilters = filters) => {
     try {
@@ -212,6 +214,7 @@ export function SalesAdmin() {
         <div className="ax-quick-filters">
           {quickFilters.map(([key, label]) => <button type="button" key={key} onClick={() => applyQuick(key)}>{label}</button>)}
         </div>
+        <label>Canal <select value={channel} onChange={e=>setChannel(e.target.value)}><option value="">Todos los canales</option><option>Revendedor</option><option>Mayorista</option><option>Cliente final</option></select></label>
         <label className="ax-search-field"><Search size={15} /><input placeholder="Cliente, telefono o producto" value={filters.search} onChange={(e) => setFilter('search', e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') load(filters) }} /></label>
       </FilterToolbar>
 
@@ -229,12 +232,12 @@ export function SalesAdmin() {
       )}
 
       <div className="ax-compact-summary">
-        <span>Ventas listadas <strong>{sales.length}</strong></span>
+        <span>Ventas listadas <strong>{visibleSales.length}</strong></span>
         <span>Comisiones <strong>{formatGs(totals.commissions)}</strong></span>
         <span>Ganancia neta <strong>{formatGs(totals.net)}</strong></span>
       </div>
 
-      <AdminDataTable columns={columns} rows={sales} loading={loading} empty="Todavia no hay ventas cargadas." />
+      <AdminDataTable columns={columns} rows={visibleSales} loading={loading} empty="Todavia no hay ventas cargadas." />
 
       {statusModalSale && (
         <div className="ax-modal-backdrop" role="presentation">

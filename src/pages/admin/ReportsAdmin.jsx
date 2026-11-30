@@ -46,8 +46,8 @@ export function ReportsAdmin() {
         <AdminMetric label="Ingresos flujo" value={<MoneyCell value={data.cash_income}/>}/>
         <AdminMetric label="Egresos flujo" value={<MoneyCell value={data.cash_expense}/>}/>
       </div>
-      <section className="business-section"><h2>Cliente final y revendedores</h2><AdminDataTable rows={data.channels} columns={[
-        {key:'kind',label:'Canal',render:r=>r.kind === 'direct' ? 'Cliente final' : 'Revendedores'},
+      <section className="business-section"><h2>Ventas por canal</h2><AdminDataTable rows={data.channels} columns={[
+        {key:'kind',label:'Canal',render:r=>r.kind === 'wholesale' ? 'Mayoristas' : r.kind === 'direct' ? 'Cliente final' : 'Revendedores'},
         {key:'delivered_count',label:'Entregados'},
         {key:'revenue',label:'Facturacion',render:r=><MoneyCell value={r.revenue}/>},
         {key:'operating_profit',label:'Ganancia',render:r=><MoneyCell value={r.operating_profit}/>},
