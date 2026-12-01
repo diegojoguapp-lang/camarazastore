@@ -118,7 +118,7 @@ export async function getAdminSales(filters = {}) {
   return (data || []).map(normalizeSale).filter((sale) => {
     if (productSaleIds && !productSaleIds.has(sale.id)) return false
     const haystack = [
-      saleCode(sale),
+      saleCode(sale), sale.web_request_id,
       sale.product_name_snapshot,
       ...(sale.items || []).map((item) => item.product_name_snapshot),
       sale.customer?.full_name,

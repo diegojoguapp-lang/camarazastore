@@ -42,34 +42,45 @@ export function eanBars(value) {
   return '101' + left + '01010' + Array.from(value.slice(7), (d) => invert(odd[d])).join('') + '101'
 }
 export function printBarcode(name, code) {
-  const bits = eanBars(code)
-  if (!bits) return
+  printBarcodeLabels([{ name, code, quantity: 1 }])
+}
+
+export function printBarcodeLabels(items) {
+  const count = items.reduce((total, item) => total + item.quantity, 0)
+  if (!items.length || items.some(item => !eanBars(item.code) || !Number.isInteger(item.quantity) || item.quantity < 1) || count > 1000) {
+    throw new Error('Elegí entre 1 y 1.000 etiquetas con código EAN-13 válido por impresión.')
+  }
   const popup = window.open('', '_blank', 'width=480,height=360')
   if (!popup) throw new Error('Permití la ventana de impresión de etiquetas.')
   popup.opener = null
   const doc = popup.document
-  doc.title = 'Etiqueta de producto'
-  const label = doc.createElement('section'),
-    title = doc.createElement('strong'),
-    value = doc.createElement('div'),
-    canvas = doc.createElement('canvas')
-  title.textContent = name
-  value.textContent = code
-  canvas.width = 117 * 4
-  canvas.height = 260
-  const ctx = canvas.getContext('2d')
-  ctx.fillStyle = '#fff'
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
-  ctx.fillStyle = '#000'
-  Array.from(bits).forEach((b, i) => {
-    if (b === '1') ctx.fillRect((i + 11) * 4, 0, 4, canvas.height)
-  })
+  doc.title = 'Etiquetas de productos'
   const css = doc.createElement('style')
   css.textContent =
-    '@page{margin:2mm}section{width:46mm;text-align:center;font:12px sans-serif}canvas{display:block;width:46mm;height:22mm;margin-top:2mm}body{margin:0}'
+    '@page{margin:2mm}section{width:46mm;text-align:center;font:12px sans-serif}canvas{display:block;width:46mm;height:22mm;margin-top:2mm}body{margin:0}section{break-after:page;break-inside:avoid}section:last-child{break-after:auto}'
   doc.head.append(css)
-  label.append(title, canvas, value)
-  doc.body.append(label)
+  for (const { name, code, quantity } of items) {
+    const bits = eanBars(code)
+    for (let i = 0; i < quantity; i++) {
+      const label = doc.createElement('section'),
+        title = doc.createElement('strong'),
+        value = doc.createElement('div'),
+        canvas = doc.createElement('canvas')
+      title.textContent = name
+      value.textContent = code
+      canvas.width = 117 * 4
+      canvas.height = 260
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.fillStyle = '#000'
+      Array.from(bits).forEach((b, i) => {
+        if (b === '1') ctx.fillRect((i + 11) * 4, 0, 4, canvas.height)
+      })
+      label.append(title, canvas, value)
+      doc.body.append(label)
+    }
+  }
   popup.focus()
   popup.print()
 }

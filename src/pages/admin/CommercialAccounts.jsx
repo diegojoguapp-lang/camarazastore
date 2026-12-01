@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createReseller } from '../../lib/resellerApi'
 import { supabase } from '../../lib/supabase'
 import { AdminDataTable, Drawer } from '../../components/AdminUX'
 
@@ -25,8 +26,12 @@ export function CommercialAccounts(){
   async function save(e){
     e.preventDefault();setBusy(true);setError('')
     try{
+      if(action==='create' && form.role==='reseller') {
+        await createReseller({fullName:form.name,email:form.email,temporaryPassword:form.password,phone:form.phone,city:form.city})
+      } else {
       const {error:failure}=await supabase.functions.invoke('commercial-accounts',{body:{...form,action}})
       if(failure){const body=await failure.context?.json?.().catch(()=>null);throw new Error(body?.error||'No se pudo guardar la cuenta.')}
+      }
       setAction('');setForm(blank);setMessage('Cambio guardado.');await load()
     }catch(err){setError(err.message)}finally{setBusy(false)}
   }
@@ -41,6 +46,8 @@ export function CommercialAccounts(){
       <label>Nombre completo<input required value={form.name} onChange={e=>change('name',e.target.value)}/></label>
       <label>Correo<input type="email" required disabled={action==='edit'} value={form.email} onChange={e=>change('email',e.target.value)}/></label>
       <label>Perfil<select disabled={action==='edit'} value={form.role} onChange={e=>change('role',e.target.value)}>{Object.entries(roles).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+      <p>{({cashier:'Solo Caja y sus tickets',admin:'Administración del negocio',reseller:'Catálogo, ventas y comisiones propias',wholesaler:'Catálogo mayorista para retiro'})[form.role]}</p>
+      {action==='create' && form.role==='reseller' && <><label>Teléfono<input type="tel" value={form.phone || ''} onChange={e=>change('phone',e.target.value)}/></label><label>Ciudad<input value={form.city || ''} onChange={e=>change('city',e.target.value)}/></label></>}
       {form.role==='cashier'&&<label>Caja asignada<select required value={form.account} onChange={e=>change('account',e.target.value)}><option value="">Seleccionar caja</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
       {action==='edit'&&<label>Estado<select value={String(form.active)} onChange={e=>change('active',e.target.value==='true')}><option value="true">Activa</option><option value="false">Desactivada</option></select></label>}</>}
     {action!=='edit'&&<label>Nueva contraseña<input required type="password" minLength="8" autoComplete="new-password" value={form.password} onChange={e=>change('password',e.target.value)}/></label>}

@@ -1,7 +1,8 @@
+import { webInquiryFooter } from '../lib/webInquiry'
 import { formatGs } from '../lib/utils'
 import { getPublicProductUrl } from './config'
 
-export function buildStoreOrderMessage(items, customer) {
+export function buildStoreOrderMessage(items, customer, reference) {
   const lines = ['Hola, quiero hacer este pedido en Camaraza Store:', '']
   items.forEach((item, index) => {
     lines.push(`${index + 1}. ${item.name}`)
@@ -18,6 +19,7 @@ export function buildStoreOrderMessage(items, customer) {
   if (customer.city?.trim()) lines.push(`Ciudad/Zona: ${customer.city.trim()}`)
   if (customer.note?.trim()) lines.push(`Nota: ${customer.note.trim()}`)
   lines.push('', 'Quiero coordinar la entrega.')
+  if (reference) lines.push('', ...webInquiryFooter(items, reference))
   return lines.join('\n')
 }
 

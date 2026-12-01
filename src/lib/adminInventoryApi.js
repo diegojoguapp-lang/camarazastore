@@ -99,7 +99,7 @@ export async function getInventoryProducts() {
   const [productsResult, detailsResult, suppliersResult] = await Promise.all([
     supabase
       .from('products')
-      .select('id,name,slug,brand,model,cost_price,wholesale_price,suggested_price,stock_quantity,reserved_stock_quantity,available_stock_quantity,internal_status,public_stock_status,main_image_url,created_at')
+      .select('id,name,slug,barcode,brand,model,cost_price,wholesale_price,suggested_price,stock_quantity,reserved_stock_quantity,available_stock_quantity,internal_status,public_stock_status,main_image_url,created_at')
       .order('name', { ascending: true }),
     supabase
       .from('product_admin_details')

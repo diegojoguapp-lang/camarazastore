@@ -14,6 +14,8 @@ import { supabase as operations } from 'qa-operations'
 import { supabase as business } from 'qa-business'
 export const isSupabaseConfigured = true
 export const supabase = { ...operations, async rpc(name,args) {
+  if(name === 'cashier_register') return {data:{state:'open',id:'turn-qa',account:'Caja de prueba'}}
+  if(name === 'pos_find_with_photo') return {data:[{product_id:'p1',name:'Producto de prueba',code:'123',price:50000,main_image_url:'/demo-ecopower.png'}]}
   if(name === 'get_admin_business_dashboard') return business.rpc(name,args)
   if(name === 'admin_commission_balances_v2') return {data:[{available:120000}]}
   if(name === 'admin_business_search') return {data: args.p_term === 'cliente externo' ?
@@ -29,7 +31,9 @@ const server = await createServer({configFile:false, envDir:false, cacheDir:'nod
   },
   load(id) {
     if (id==='\0qa-backend') return backend
-    if (id==='\0qa-operations') return operations.replace("role:'reseller'", "role:'admin'")
+    if (id==='\0qa-operations') return operations.replace("role:'reseller'", "role:sessionStorage.getItem('qa-role') || 'admin'")
+        .replace('const tables={sales:rows', "const tables={products:[{id:'bb000000-0000-0000-0000-000000000002',name:'Producto de prueba',internal_status:'active',admin_details:{publish_to_retail:true,retail_price:50000}}],sales:rows")
+        .replace('cash_sessions:[]', "cash_sessions:[{id:'turn-qa',status:'open',opened_by:'r1',account:{name:'Efectivo'}}]")
     if (id==='\0qa-business') return business
   }
 },react()],server:{host:'127.0.0.1',port:0}})
@@ -128,6 +132,38 @@ try {
   await until("document.querySelector('[role=option]')?.innerText.includes('Cliente de prueba')")
   await press('Escape')
   await until("!document.querySelector('.cz-admin-search[open]')")
+  const inquiryId = 'aa000000-0000-0000-0000-000000000001'
+  const productId = 'bb000000-0000-0000-0000-000000000002'
+  await open('/admin/ventas/nueva')
+  await until("document.querySelector('details textarea')")
+  await click('details summary')
+  const message = ['Nombre: Cliente de prueba','WhatsApp: 0981000000','Ciudad/Zona: Asunción','Consulta web: ' + inquiryId,'Artículos: ' + productId + '/2'].join('\n')
+  await evaluate(`(() => {const box=document.querySelector('details textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(box,${JSON.stringify(message)});box.dispatchEvent(new Event('input',{bubbles:true}))})()`)
+  await click('details button[type=submit]')
+  await until("document.querySelector('.ax-sale-item-line')?.innerText.includes('Producto de prueba')")
+  assert.equal(await evaluate("document.querySelector('.ax-sale-item-line input[type=number]').value"), '2')
+
+  for (const role of ['cashier','admin']) {
+    await evaluate("sessionStorage.setItem('qa-role'," + JSON.stringify(role) + ")")
+    await open('/admin/caja')
+    await until("document.querySelector('.pos-terminal .pos-scan input')")
+    assert.equal(await evaluate("Boolean(document.querySelector('.cz-admin-sidebar,.admin-sidebar'))"), false)
+    await type('.pos-scan input','123')
+    await click('.pos-scan button')
+    await until("document.querySelector('.register-photo img')?.naturalWidth > 0")
+    await press('F4')
+    await until("document.activeElement.matches('.pos-payment input[inputmode=numeric]')")
+    await type('.pos-payment input[inputmode=numeric]', '10000000')
+    assert.equal(await evaluate("document.activeElement.value"), '10.000.000')
+    const registerShot = await send('Page.captureScreenshot',{format:'png'})
+    await writeFile(join(profile,'caja-' + role + '.png'), Buffer.from(registerShot.data,'base64'))
+    if (role === 'cashier') {
+      await open('/admin/productos')
+      await until("location.pathname === '/login'")
+      await evaluate("localStorage.removeItem('camaraza.pos.turn-qa')")
+    }
+  }
+  console.log('Caja para cajero y administrador, acceso restringido, foto, efectivo y consulta web verificados.');
   console.log('Admin: dashboard, datos, teclado, menú móvil y filtro verificados a 320/390/768/1366 px. Capturas: '+profile)
 } finally {
   ws?.close()

@@ -56,6 +56,7 @@ export async function getFinancialMovements(filters = {}) {
     .limit(200)
   if (filters.account_id) query = query.eq('account_id', filters.account_id)
   if (filters.direction) query = query.eq('direction', filters.direction)
+  if (filters.expenseId) query = query.eq('source_type','expense').eq('source_id',filters.expenseId)
   if (filters.movement_type) query = query.eq('movement_type', filters.movement_type)
   if (filters.date_from) query = query.gte('occurred_at', `${filters.date_from}T00:00:00`)
   if (filters.date_to) query = query.lt('occurred_at', `${filters.date_to}T23:59:59`)

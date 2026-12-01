@@ -195,13 +195,22 @@
   .cz-admin .ax-page .money-cell { white-space:nowrap; font-variant-numeric:tabular-nums; }
 }
 .commission-filter { display:flex; align-items:center; gap:12px; margin:12px 0; }
-.cashier-workspace { max-width:960px; padding:32px 20px; margin:auto; }
-.cashier-workspace header,.cashier-workspace form { display:flex; align-items:end; gap:16px; flex-wrap:wrap; }
-.cashier-workspace header { align-items:center; justify-content:space-between; }
-.cashier-workspace section { background:white; border:1px solid #d6d2ca; padding:24px; margin:20px 0; border-radius:6px; }
-.cashier-workspace label { display:grid; gap:6px; }
-.cashier-workspace input,.cashier-workspace button { padding:10px 14px; }
 .commercial-hub { width:min(100% - 32px,480px); margin:clamp(32px,7vh,80px) auto; }
 .commercial-hub h1 { font-size:40px; margin:0; }
 .commercial-hub p { margin:4px 0 24px; }
 .commercial-hub a { display:flex; align-items:center; justify-content:space-between; background:#fffdf8; border:1px solid #ccc6bb; border-radius:6px; padding:14px 18px; margin:9px 0; font-weight:600; }
+
+.cz-admin .form-grid .checkbox-label,.cz-admin .channel-toggle { display:flex; align-items:center; justify-content:flex-start; gap:.65rem; }
+.cz-admin .checkbox-label input[type=checkbox] { flex:none; width:18px; height:18px; min-height:0; margin:0; }
+.cz-admin .form-section,.cz-admin .ax-panel { border-radius:12px; }
+.cz-admin .ax-page input:not([type=checkbox]):not([type=radio]),.cz-admin .ax-page select { max-width:100%; }
+.price-channels,.price-reference,.product-cost-row { margin-block:14px; }
+.product-cost-row { max-width:300px; }
+.purchase-labels { margin-top:16px; }
+.purchase-labels summary { cursor:pointer; font-weight:600; }
+.purchase-labels label { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-block:8px; }
+.purchase-labels input { width:6em; }
+
+.dashboard-compact-goal .business-goal{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:none;color:inherit;padding:12px 0}.dashboard-compact-goal .business-goal strong{font:inherit;font-weight:700}.dashboard-compact-goal progress{max-width:180px}.dashboard-compact-goal .business-goal p{margin:0}
+
+.catalog-previews summary,.form-section summary,.banner-sizes summary{cursor:pointer;font-weight:600}.catalog-previews summary{padding:9px}.banner-sizes figure{max-width:250px}.banner-sizes figure img{width:100%;height:auto}.banner-sizes figure:last-child{max-width:120px}

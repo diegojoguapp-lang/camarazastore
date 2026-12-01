@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowDownLeft, ArrowUpRight, Landmark, Plus, Repeat, Search } from 'lucide-react'
 import { AdminDataTable, AdminMetric, AdminModal, AdminPageHeader, DateCell, FilterToolbar, MoneyCell } from '../../components/AdminUX'
 import { createAccountTransfer, createManualMovement, getFinancialAccounts, getFinancialDashboard, getFinancialMovements, saveFinancialAccount } from '../../lib/adminFinanceApi'
@@ -9,7 +10,16 @@ const emptyAccount = { name: '', account_type: 'cash', bank_name: '', account_nu
 const emptyMovement = { account_id: '', direction: 'income', amount: '', description: '', movement_type: '', reference: '' }
 const emptyTransfer = { from_account_id: '', to_account_id: '', amount: '', description: '' }
 
+const movementNames = {opening_balance:'Saldo inicial',sale_income:'Cobro de venta',commission_payment:'Pago de comisión',expense:'Gasto',cash_adjustment:'Ajuste de caja',manual_income:'Ingreso manual',manual_expense:'Egreso manual',purchase_payment:'Pago de compra',transfer_in:'Transferencia recibida',transfer_out:'Transferencia enviada',reversal:'Reversión'}
+function pairTransfers(rows) {
+  const incoming = new Map(rows.filter(row => row.transfer_id && row.movement_type === 'transfer_in').map(row => [row.transfer_id,row]))
+  const paired = new Set(rows.filter(row => row.movement_type === 'transfer_out' && incoming.has(row.transfer_id)).map(row => row.transfer_id))
+  return rows.filter(row => !(row.movement_type === 'transfer_in' && paired.has(row.transfer_id))).map(row => row.movement_type === 'transfer_out' && paired.has(row.transfer_id) ? {...row, destination:incoming.get(row.transfer_id)} : row)
+}
+
 export function FinanceAdmin() {
+  const [params] = useSearchParams()
+  const expenseId = params.get('gasto')
   const [dashboard, setDashboard] = useState({})
   const [accounts, setAccounts] = useState([])
   const [movements, setMovements] = useState([])
@@ -32,7 +42,7 @@ export function FinanceAdmin() {
       const [dashboardData, accountRows, movementRows, settings] = await Promise.all([
         getFinancialDashboard().catch(() => ({})),
         getFinancialAccounts(),
-        getFinancialMovements(filters), getCollectionSettings()
+        getFinancialMovements({...filters, expenseId}), getCollectionSettings()
       ])
       setDashboard(dashboardData || {})
       setAccounts(accountRows)
@@ -45,7 +55,7 @@ export function FinanceAdmin() {
     }
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [expenseId])
 
   const activeAccounts = accounts.filter((account) => account.is_active)
   const totals = useMemo(() => ({
@@ -98,17 +108,17 @@ export function FinanceAdmin() {
 
   const movementColumns = [
     { key: 'date', label: 'Fecha', render: (row) => <DateCell value={row.occurred_at} /> },
-    { key: 'type', label: 'Tipo', render: (row) => row.movement_type },
+    { key: 'type', label: 'Tipo', render: (row) => row.destination ? 'Transferencia interna' : movementNames[row.movement_type] || row.movement_type },
     { key: 'description', label: 'Descripcion' },
-    { key: 'account', label: 'Cuenta', render: (row) => row.account?.name || '-' },
-    { key: 'income', label: 'Entrada', align: 'right', render: (row) => row.direction === 'income' ? <MoneyCell value={row.amount} /> : '-' },
+    { key: 'account', label: 'Cuenta', render: (row) => row.destination ? row.account.name + ' → ' + row.destination.account.name : row.account?.name || '-' },
+    { key: 'income', label: 'Entrada', align: 'right', render: (row) => (row.direction === 'income' || row.destination) ? <MoneyCell value={row.amount} /> : '-' },
     { key: 'expense', label: 'Salida', align: 'right', render: (row) => row.direction === 'expense' ? <MoneyCell value={row.amount} /> : '-' },
-    { key: 'source', label: 'Origen', render: (row) => row.source_type }
+    { key: 'source', label: 'Origen', render: (row) => ({manual:'Manual',sale:'Venta',transfer:'Entre cuentas',expense:'Gasto',purchase:'Compra',cash_session:'Turno de caja',commission_payment:'Comisiones'})[row.source_type] || row.source_type }
   ]
 
   return (
     <div className="admin-page ax-page">
-      <AdminPageHeader eyebrow="Finanzas" title="Centro financiero" description="Cuentas, ledger y flujo de caja real." />
+      <AdminPageHeader eyebrow="Finanzas" title="Cuentas y movimientos" />
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
 
@@ -139,8 +149,7 @@ export function FinanceAdmin() {
         </div>
       </section>
 
-      <section className="ax-panel">
-        <h2>Cuentas predeterminadas de cobro</h2>
+      <details className="ax-panel"><summary>Cuentas predeterminadas de cobro</summary>
         <form className="form-grid" onSubmit={async (event) => {
           event.preventDefault(); setBusy(true); setError('')
           try { await operationRpc('admin_set_collection_defaults', { p_cash_id: defaults.default_cash_account_id || null, p_transfer_id: defaults.default_transfer_account_id || null }); setMessage('Cuentas predeterminadas guardadas.') }
@@ -149,7 +158,7 @@ export function FinanceAdmin() {
           {[['default_cash_account_id', 'Efectivo', 'cash'], ['default_transfer_account_id', 'Transferencia', 'bank']].map(([field, label, type]) => <label key={field}>{label}<select value={defaults[field] || ''} onChange={(e) => setDefaults((prev) => ({ ...prev, [field]: e.target.value }))}><option value="">Sin predeterminada</option>{activeAccounts.filter((a) => a.account_type === type).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>)}
           <button className="primary-button" disabled={busy}>Guardar predeterminadas</button>
         </form>
-      </section>
+      </details>
       <AdminModal open={Boolean(accountAction)} title={accountAction ? `${({ archive: 'Archivar', restore: 'Restaurar', delete: 'Eliminar' })[accountAction.action]} cuenta` : ''} onClose={() => !busy && setAccountAction(null)} footer={<button className="primary-button" disabled={busy} onClick={async () => {
         setBusy(true); setError('')
         try { await operationRpc('admin_manage_account_v2', { p_id: accountAction.account.id, p_action: accountAction.action }); setAccountAction(null); setMessage('Cuenta actualizada.'); await load() }
@@ -164,7 +173,6 @@ export function FinanceAdmin() {
         <div className="ax-panel-header">
           <div>
             <h2>Operaciones</h2>
-            <p>Registra movimientos solo cuando los necesites.</p>
           </div>
           <div className="ax-actions">
             <button className="primary-button" type="button" onClick={() => setModal('movement')}><Plus size={14} /> Movimiento</button>
@@ -181,7 +189,8 @@ export function FinanceAdmin() {
         <button className="secondary-button" type="button" onClick={load}>Filtrar</button>
       </FilterToolbar>
 
-      <AdminDataTable columns={movementColumns} rows={movements} loading={loading} empty="Todavia no hay movimientos financieros." />
+      {expenseId && <p>Movimiento del gasto seleccionado · <Link to="/admin/finanzas">Ver todos</Link></p>}
+      <AdminDataTable columns={movementColumns} rows={pairTransfers(movements)} loading={loading} empty="Todavia no hay movimientos financieros." />
 
       <AdminModal
         open={modal === 'movement'}

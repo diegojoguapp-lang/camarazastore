@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Edit2, Plus, Search } from 'lucide-react'
 import { AdminDataTable, AdminPageHeader, AdminStatusBadge, Drawer, FilterToolbar, RowActions } from '../../components/AdminUX'
 import { getSupplierProductCounts, getSuppliers, saveSupplier, setSupplierActive } from '../../lib/adminInventoryApi'
@@ -111,7 +112,7 @@ export function SuppliersAdmin() {
     { key: 'phone', label: 'Telefono', render: (supplier) => supplier.phone || '-' },
     { key: 'email', label: 'Correo', render: (supplier) => supplier.email || '-' },
     { key: 'city', label: 'Ciudad', render: (supplier) => supplier.city || '-' },
-    { key: 'products', label: 'Productos', align: 'right', render: (supplier) => counts[supplier.id] || 0 },
+    { key: 'products', label: 'Productos', align: 'right', render: (supplier) => <Link to={'/admin/inventario?proveedor=' + supplier.id}>{counts[supplier.id] || 0} productos</Link> },
     { key: 'status', label: 'Estado', render: (supplier) => supplier.is_active ? <AdminStatusBadge tone="success">Activo</AdminStatusBadge> : <AdminStatusBadge>Inactivo</AdminStatusBadge> },
     { key: 'actions', label: 'Acciones', render: (supplier) => (
       <RowActions>

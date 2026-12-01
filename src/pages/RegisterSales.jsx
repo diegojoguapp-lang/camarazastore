@@ -3,12 +3,14 @@ import { createPortal } from 'react-dom'
 import { FullscreenButton } from '../components/FullscreenButton'
 import { formatGs } from '../lib/utils'
 import { supabase } from '../lib/supabase'
+import { Banknote, Barcode, Image as PhotoIcon, Package, ShoppingBag, Trash2 } from 'lucide-react'
+import { GuaraniInput } from '../components/GuaraniInput'
 import './register.css'
 
 const channels = {
   counter: 'Cliente final · Minorista',
   wholesale: 'Mayorista',
-  web: 'Web',
+  web: 'Minorista · origen web',
   pickup: 'Cobrar pedido existente',
 }
 const blank = {
@@ -72,19 +74,26 @@ export function hasRegisterDraft(sessionId) {
   return Boolean(saved?.pending || saved?.draft?.items?.length || saved?.draft?.pickup)
 }
 
-function PrintableReceipt({ ticket }) {
+export function PrintableReceipt({ ticket }) {
   return <>
     <Receipt ticket={ticket} />
     {createPortal(<div className="pos-paper"><Receipt ticket={ticket} /></div>, document.body)}
   </>
 }
 
+function ProductPhoto({ item }) {
+  const [failed, setFailed] = useState('')
+  return <span className="register-photo">{item.main_image_url && failed !== item.main_image_url
+    ? <img src={item.main_image_url} alt="" loading="lazy" onError={() => setFailed(item.main_image_url)} />
+    : <PhotoIcon aria-hidden="true" size={21} />}</span>
+}
+
 export function RegisterTerminal({ turn, onRefresh, onBack }) {
   const [locked, setLocked] = useState(false)
   return <div className="cashier-workspace pos-terminal">
     <header>
-      <div><h1>Nueva venta</h1><small>{turn.account}</small></div>
-      <div><FullscreenButton /><button type="button" disabled={locked} onClick={onBack}>Volver a Caja</button></div>
+      <div className="register-brand"><span className="register-mark"><ShoppingBag size={24}/></span><div><h1>Caja</h1><small>{turn.account} · Turno abierto</small></div></div>
+      <div><FullscreenButton /><button type="button" disabled={locked} onClick={onBack}>Ver turno</button></div>
     </header>
     <RegisterSales key={turn.id} turn={turn} onRefresh={onRefresh} onLock={setLocked} />
   </div>
@@ -141,7 +150,12 @@ export function ClosedReceipts() {
 
 export function RegisterSales({ turn, onRefresh, onLock }) {
   const storageKey = 'camaraza.pos.' + turn.id
-  const [draft, setDraft] = useState(() => ({ ...blank, ...readStored(storageKey)?.draft }))
+  const [draft, setDraft] = useState(() => {
+    const saved = readStored(storageKey)
+    if (turn.order && !hasRegisterDraft(turn.id)) return { ...blank, channel: 'pickup', order: turn.order }
+    return { ...blank, ...saved?.draft }
+  })
+  const [lastAdded, setLastAdded] = useState(null)
   const [pending, setPending] = useState(() => readStored(storageKey)?.pending || null)
   const [term, setTerm] = useState(''),
     [results, setResults] = useState([]),
@@ -158,9 +172,23 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     draft.channel === 'pickup'
       ? Number(draft.pickup?.amount || 0)
       : draft.items.reduce((sum, l) => sum + l.qty * l.price, 0)
+  const units = draft.items.reduce((sum, item) => sum + item.qty, 0)
   const bank = draft.method === 'transfer' ? total : draft.method === 'mixed' ? Number(draft.bank) : 0
   const cash = total - bank
   const tender = cash > 0 ? Number(draft.tender) : 0
+  const tenderInput = useRef(null)
+  useEffect(() => {
+    function focusField(event) {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      const target = event.key === 'F2' ? input.current : event.key === 'F4' ? tenderInput.current : null
+      if (!target || target.disabled) return
+      event.preventDefault()
+      target.focus()
+      target.select()
+    }
+    window.addEventListener('keydown', focusField)
+    return () => window.removeEventListener('keydown', focusField)
+  }, [])
   const frozen = busy || Boolean(pending)
   useEffect(() => {
     onLock(Boolean(pending) || busy || reading > 0 || draft.items.length > 0 || Boolean(draft.pickup))
@@ -175,6 +203,31 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       }
     }
   }, [draft, pending, storageKey])
+  // Older drafts predate product thumbnails. Only enrich their display, keeping the quoted prices.
+  useEffect(() => {
+    let active = true
+    const saved = readStored(storageKey)?.draft
+    const missing = (saved?.items || []).filter(item => item.code && item.main_image_url === undefined)
+    async function loadPhotos() {
+      for (const item of missing) {
+        if (!active) return
+        try {
+          const rows = await rpc('pos_find_with_photo', {p_session:turn.id,p_channel:saved.channel,p_term:item.code,p_scan:true})
+          const match = rows.find(row => row.product_id === item.product_id)
+          if (active && match) setDraft(previous => ({ ...previous, items:previous.items.map(line => line.product_id === item.product_id ? {...line,main_image_url:match.main_image_url} : line) }))
+        } catch { /* The draft remains usable if the photo cannot be loaded. */ }
+      }
+    }
+    loadPhotos()
+    return () => { active = false }
+  }, [storageKey, turn.id])
+  function changeChannel(channel) {
+    setDraft({ ...blank, channel })
+    setResults([])
+    setTerm('')
+    setNotice('')
+    setTicket(null)
+  }
   function field(k, v) {
     setDraft((d) => ({ ...d, [k]: v }))
   }
@@ -188,6 +241,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
           : [...d.items, { ...product, qty: 1 }],
       }
     })
+    setLastAdded(product.product_id)
     setTicket(null)
     setResults([])
     input.current?.focus()
@@ -201,7 +255,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     setNotice('')
     queue.current = queue.current
       .then(async () => {
-        const rows = await rpc('pos_find', {
+        const rows = await rpc('pos_find_with_photo', {
           p_session: turn.id,
           p_channel: draft.channel,
           p_term: value,
@@ -209,7 +263,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
         })
         if (!rows.length) {
           setResults([])
-          setNotice('Sin producto disponible con ese código o nombre para este canal.')
+          setNotice('Sin coincidencias para «' + value + '». Probá buscar por nombre o SKU.')
           return
         }
         if (rows.length === 1) {
@@ -274,7 +328,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
   }
   function checkout(e) {
     e.preventDefault()
-    if (frozen || reading || !total) return
+    if (frozen || reading || !valid) return
     const body = {
       channel: draft.channel,
       customer: draft.customer,
@@ -298,7 +352,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
   return (
     <div className="pos-sale">
       <div className="pos-heading">
-        <h2>Productos y cobro</h2>
+        <h2>{draft.items.length || draft.pickup ? 'Venta en curso' : 'Punto de venta'}</h2>
         <button
           type="button"
           onClick={async () => {
@@ -339,25 +393,25 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       )}
       <div className="pos-columns">
         <section>
-          <label>
-            Tipo de venta
+          <div className="register-switch" aria-label="Operación">
+            {[['counter','Vender en mostrador'],['pickup','Cobrar pedido']].map(([id,label]) => <button key={id} type="button" aria-pressed={id === 'pickup' ? draft.channel === id : draft.channel !== 'pickup'} disabled={frozen || reading > 0 || draft.items.length > 0 || Boolean(draft.pickup)} onClick={() => changeChannel(id)}>{label}</button>)}
+          </div>
+          {draft.channel !== 'pickup' && <label>
+            Tarifa de venta
             <select
               value={draft.channel}
               disabled={frozen || reading > 0 || draft.items.length > 0 || Boolean(draft.pickup)}
               onChange={(e) => {
-                setDraft({ ...blank, channel: e.target.value })
-                setResults([])
-                setTerm('')
-                setNotice('')
+                changeChannel(e.target.value)
               }}
             >
-              {Object.entries(channels).map(([k, v]) => (
+              {Object.entries(channels).filter(([key]) => key !== 'pickup').map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
                 </option>
               ))}
             </select>
-          </label>
+          </label>}
           {draft.channel === 'pickup' ? (
             <>
               <form
@@ -410,7 +464,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                   </select>
                 </label>
                 <label>
-                  {mode === 'scan' ? 'Código de barras' : 'Producto'}
+                  <span>{mode === 'scan' ? 'Código de barras' : 'Producto'} <kbd aria-hidden="true" className="register-work-key">F2</kbd></span>
                   <input
                     autoFocus
                     autoComplete="off"
@@ -423,11 +477,15 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                 </label>
                 <button disabled={frozen}>Buscar</button>
               </form>
-              {results.map((p) => (
-                <button disabled={frozen} key={p.product_id} onClick={() => add(p)}>
-                  {p.name} · {formatGs(p.price)}
-                </button>
-              ))}
+              {results.length > 0 && <div className="register-results" aria-label="Productos encontrados">
+                {results.map(product => (
+                  <button type="button" disabled={frozen} key={product.product_id} onClick={() => add(product)}>
+                    <ProductPhoto item={product}/>
+                    <span><strong>{product.name}</strong><small>{product.code}</small></span>
+                    <b>{formatGs(product.price)}</b>
+                  </button>
+                ))}
+              </div>}
               <table>
                 <thead>
                   <tr>
@@ -439,10 +497,9 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                 </thead>
                 <tbody>
                   {draft.items.map((l) => (
-                    <tr key={l.product_id}>
-                      <td>
-                        {l.name}
-                        <small>{formatGs(l.price)} por unidad</small>
+                    <tr key={l.product_id} className={lastAdded === l.product_id ? 'register-last-added' : undefined}>
+                      <td><div className="register-product"><ProductPhoto item={l} /><div><b>{l.name}</b>
+                        <small>{formatGs(l.price)} por unidad</small></div></div>
                       </td>
                       <td>
                         <input
@@ -476,20 +533,20 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                             }))
                           }
                         >
-                          Quitar
+                          <Trash2 size={16} aria-hidden="true" />
                         </button>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {!draft.items.length && <p>Escaneá el primer producto.</p>}
+              {!draft.items.length && <div className="register-empty"><Barcode size={38} strokeWidth={1.4}/><strong>Escaneá el primer producto</strong><span>También podés buscar por nombre o SKU.</span></div>}
             </>
           )}
         </section>
         <section>
           <form onSubmit={checkout} className="pos-payment">
-            <h2>Total {formatGs(total)}</h2>
+            <div className="register-total"><span><Banknote size={20} /> Total a cobrar</span><h2>{formatGs(total)}</h2>{draft.channel !== 'pickup' && <small><Package size={14} /> {units} {units === 1 ? 'unidad' : 'unidades'}</small>}</div>
             {draft.channel === 'wholesale' ? (
               <label>
                 Correo de la cuenta mayorista
@@ -503,7 +560,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
               </label>
             ) : (
               draft.channel !== 'pickup' && (
-                <label>
+                <details className="register-customer"><summary>{draft.customer || 'Agregar nombre del cliente'}</summary><label>
                   Nombre del cliente (opcional)
                   <input
                     maxLength="180"
@@ -512,7 +569,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                     onChange={(e) => field('customer', e.target.value)}
                     placeholder="Consumidor final"
                   />
-                </label>
+                </label></details>
               )
             )}
             <label>
@@ -530,15 +587,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
             {draft.method === 'mixed' && (
               <label>
                 Importe por transferencia
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  required
-                  disabled={frozen}
-                  value={draft.bank}
-                  onChange={(e) => field('bank', e.target.value)}
-                />
+                <GuaraniInput required disabled={frozen} value={draft.bank} onAmount={value => field('bank', value)} />
               </label>
             )}
             {draft.method !== 'cash' && (
@@ -556,22 +605,15 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
             {draft.method !== 'transfer' && (
               <>
                 <label>
-                  Efectivo recibido
-                  <input
-                    type="number"
-                    step="1"
-                    min={Math.max(0, cash)}
-                    required
-                    disabled={frozen}
-                    value={draft.tender}
-                    onChange={(e) => field('tender', e.target.value)}
-                  />
+                  <span>Efectivo recibido <kbd aria-hidden="true" className="register-work-key">F4</kbd></span>
+                  <GuaraniInput ref={tenderInput} required placeholder="0" disabled={frozen} value={draft.tender} onAmount={value => field('tender', value)} />
                 </label>
-                <strong>Vuelto · {formatGs(Math.max(0, tender - cash))}</strong>
+                <div className="register-change"><span>{tender && tender < cash ? 'Falta recibir' : 'Vuelto'}</span><strong>{formatGs(tender && tender < cash ? cash - tender : Math.max(0, tender - cash))}</strong></div>
+                {cash > 0 && <button className="register-exact" type="button" disabled={frozen} onClick={() => field('tender', String(cash))}>Recibí el importe exacto</button>}
               </>
             )}
             <button className="primary-button" disabled={!valid || frozen || reading > 0}>
-              {busy ? 'Procesando…' : 'Confirmar cobro'}
+              {busy ? 'Procesando…' : 'Cobrar ' + formatGs(total)}
             </button>
           </form>
         </section>

@@ -30,5 +30,27 @@ export async function adminGlobalSearch(term) {
   if (clean.length < 2) return []
   const { data, error } = await supabase.rpc('admin_business_search', { p_term: clean })
   if (error) throw error
-  return data || []
+  const rows = data || []
+  const ticket = clean.match(/^ticket\s*#?\s*(\d{1,12})$/i)
+  if (ticket) {
+    const receipts = await supabase.rpc('pos_receipts', {p_number:Number(ticket[1])})
+    if (receipts.error) throw receipts.error
+    if (!receipts.data?.length) return rows
+    const sale = await supabase.from('sales').select('id,sale_number,product_name_snapshot').eq('sale_number', Number(ticket[1])).maybeSingle()
+    if (sale.error) throw sale.error
+    if (sale.data) return [{result_type:'venta', result_id:sale.data.id, title:'Ticket n.º ' + sale.data.sale_number, subtitle:sale.data.product_name_snapshot, path:'/admin/ventas/' + sale.data.id}, ...rows.filter(row => row.result_id !== sale.data.id)]
+  }
+  if (!/^[\w.-]{2,64}$/.test(clean)) return rows
+  const [barcodes, skus] = await Promise.all([
+    supabase.from('products').select('id,name,barcode').eq('barcode', clean).limit(4),
+    supabase.from('product_admin_details').select('sku,product:products(id,name)').eq('sku', clean).limit(4)
+  ])
+  const exact = [...(barcodes.data || []).map(item => ({...item,code:item.barcode})), ...(skus.data || []).filter(item=>item.product).map(item=>({...item.product,code:item.sku}))]
+  const seen = new Set()
+  return [...exact.map(item => ({result_type:'producto',result_id:item.id,title:item.name,subtitle:item.code,path:'/admin/productos/' + item.id + '/editar'})),...rows].filter(row => {
+    const key = row.result_type + row.result_id
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }

@@ -18,7 +18,14 @@ export function AdminSearch({ destinations, onClose }) {
     : destinations.slice(0,3)
   const current = response?.query === query ? response : null
   const records = current?.rows || []
-  const entries = [...matches,...records]
+  const labels = {producto:'Productos', cliente:'Clientes', venta:'Ventas', revendedor:'Revendedores', pago:'Pagos'}
+  const groups = new Map()
+  for (const record of records) {
+    const name = labels[String(record.type).toLowerCase()] || 'Otros registros'
+    if (!groups.has(name)) groups.set(name, [])
+    groups.get(name).push(record)
+  }
+  const entries = [...matches,...Array.from(groups.values()).flat()]
   const active = Math.min(selected,entries.length-1)
 
   useEffect(() => {
@@ -34,7 +41,7 @@ export function AdminSearch({ destinations, onClose }) {
       try {
         const found = await adminGlobalSearch(query)
         if (live) setResponse({query,rows:found.filter(row => row.path?.startsWith('/admin/')).slice(0,12).map(row => ({
-          path:row.path, title:row.title, group:row.subtitle || row.result_type, key:row.result_type + row.result_id
+          type:row.result_type, path:row.path, title:row.title, group:row.subtitle || row.result_type, key:row.result_type + row.result_id
         }))})
       } catch {
         if (live) setResponse({query,error:true,rows:[]})
@@ -79,7 +86,7 @@ export function AdminSearch({ destinations, onClose }) {
         <Search size={22} />
         <input ref={input} role="combobox" aria-label="Buscar módulos y registros" aria-autocomplete="list" aria-expanded="true"
           aria-controls="cz-search-results" aria-activedescendant={active < 0 ? undefined : 'cz-search-option-' + active}
-          value={term} autoComplete="off" placeholder="Buscar módulos, pedidos, clientes…"
+          value={term} autoComplete="off" placeholder="Sección, cliente, código o ticket…"
           onChange={event => { setTerm(event.target.value); setSelected(0); setResponse(null) }} onKeyDown={keys} />
         <button type="button" aria-label="Cerrar búsqueda" onClick={onClose}><X size={18} /></button>
       </div>
@@ -88,9 +95,9 @@ export function AdminSearch({ destinations, onClose }) {
           {!!matches.length && <div role="group" aria-label={query ? 'Secciones' : 'Acciones rápidas'}>
             <h2 aria-hidden="true">{query ? 'Secciones' : 'Acciones rápidas'}</h2>{matches.map(option)}
           </div>}
-          {!!records.length && <div role="group" aria-label="Registros">
-            <h2 aria-hidden="true">Registros</h2>{records.map((row,index) => option(row,matches.length+index))}
-          </div>}
+          {Array.from(groups, ([name, rows]) => <div key={name} role="group" aria-label={name}>
+            <h2 aria-hidden="true">{name}</h2>{rows.map(row => option(row,entries.indexOf(row)))}
+          </div>)}
         </div>
         <div className="cz-search-status" role="status">
           {query.length >= 2 && !current ? 'Buscando registros…' : current?.error

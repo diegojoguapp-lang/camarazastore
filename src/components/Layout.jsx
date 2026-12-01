@@ -42,7 +42,7 @@ const groups = [
   ]]
 ]
 const destinations = [
-  {path:'/admin/ventas/nueva', title:'Nueva venta', group:'Acciones', Icon:ReceiptText},
+  {path:'/admin/ventas/nueva', title:'Crear pedido', group:'Acciones', Icon:ReceiptText},
   {path:'/admin/productos/nuevo', title:'Nuevo producto', group:'Acciones', Icon:Boxes},
   {path:'/admin/compras/nueva', title:'Nueva compra', group:'Acciones', Icon:ShoppingBag},
   {path:'/admin/comisiones/pagos', title:'Pagos de comisiones', group:'Finanzas', Icon:ClipboardList},
@@ -62,7 +62,10 @@ function AdminNavigation({ onNavigate, onLogout }) {
       </section>)}
     </nav>
     <div className="cz-admin-rail-foot">
-      <Link to="/catalogo" onClick={onNavigate}><Store size={17} /> Ver catálogo <ArrowUpRight size={14} /></Link>
+      <details className="catalog-previews"><summary>Vista previa de catálogos</summary>
+      <Link to="/catalogo" onClick={onNavigate}><Store size={17} /> Catálogo de reventa <ArrowUpRight size={14} /></Link>
+      <a href="https://www.camarazastore.com" target="_blank" rel="noreferrer"><Store size={17}/> Tienda minorista <ArrowUpRight size={14}/></a>
+      <Link to="/admin/catalogo-mayorista" onClick={onNavigate}><Store size={17}/> Catálogo mayorista</Link></details>
       <button type="button" onClick={onLogout}><LogOut size={17} /> Cerrar sesión</button>
     </div>
   </>

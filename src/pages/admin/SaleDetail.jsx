@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { PrintableReceipt } from '../RegisterSales'
+import { supabase } from '../../lib/supabase'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Pencil } from 'lucide-react'
 import { AdminPageHeader, AdminStatusBadge, MoneyCell, StickySummary } from '../../components/AdminUX'
@@ -27,6 +29,18 @@ function itemTotals(item) {
 export function SaleDetail() {
   const { id } = useParams()
   const [sale, setSale] = useState(null)
+  const [receipt, setReceipt] = useState(null)
+  const [showReceipt, setShowReceipt] = useState(false)
+  useEffect(() => {
+    let active = true
+    setReceipt(null)
+    if (sale?.sale_number && sale.status === 'delivered_paid') {
+      Promise.resolve(supabase.rpc('pos_receipts', {p_number:sale.sale_number})).then(({data}) => {
+        if (active && data?.[0]) setReceipt(data[0])
+      }).catch(() => {})
+    }
+    return () => { active = false }
+  }, [sale?.sale_number, sale?.status])
   const [events, setEvents] = useState([])
   const [accounts, setAccounts] = useState([])
   const [status, setStatus] = useState('')
@@ -93,7 +107,8 @@ export function SaleDetail() {
         actions={(
           <>
             <Link className="secondary-button" to="/admin/ventas"><ArrowLeft size={16} /> Volver</Link>
-            <Link className="primary-button" to={`/admin/ventas/${sale.id}/editar`}><Pencil size={16} /> Editar</Link>
+            {sale.fulfillment_type === 'pickup' && ['confirmed','preparing'].includes(sale.status) && !sale.financial_income_movement_id && !Number(sale.amount_received) && sale.payment_timing !== 'prepaid' && <Link className="primary-button" to={'/admin/caja?pedido=' + sale.sale_number}>Cobrar pedido</Link>}
+            <Link className="secondary-button" to={`/admin/ventas/${sale.id}/editar`}><Pencil size={16} /> Editar</Link>
           </>
         )}
       />
@@ -101,6 +116,7 @@ export function SaleDetail() {
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
 
+      {receipt && <details className="ax-panel" onToggle={event => setShowReceipt(event.currentTarget.open)}><summary>Comprobante n.º {receipt.number}</summary>{showReceipt && <PrintableReceipt ticket={receipt}/>}<button type="button" onClick={() => window.print()}>Reimprimir ticket</button></details>}
       <div className="ax-detail-layout">
         <div className="ax-form-main">
           <section className="ax-panel">
@@ -160,7 +176,7 @@ export function SaleDetail() {
                 <DetailItem label="Transferencia acreditada" value={formatGs(sale.register_transfer_amount)} />
               </>}
               <DetailItem label="Cuenta de cobro" value={sale.account?.name || accounts.find((account) => account.id === sale.financial_account_id)?.name} />
-              <DetailItem label="Monto cobrado" value={formatGs(sale.total_collected)} />
+              <DetailItem label={sale.status === 'delivered_paid' ? 'Monto cobrado' : 'Total del pedido'} value={formatGs(sale.total_collected)} />
               <DetailItem label="Momento del pago" value={paymentTimingLabel(sale.payment_timing)} />
               <DetailItem label="Entregado" value={formatDateTimePy(sale.delivered_at)} />
               <DetailItem label="Coordinado" value={formatDateTimePy(sale.confirmed_at)} />
@@ -196,7 +212,7 @@ export function SaleDetail() {
             { label: 'Costo producto', value: <MoneyCell value={sale.product_cost} /> },
             { label: 'Envio cobrado', value: <MoneyCell value={sale.delivery_charged} /> },
             ...(sale.sale_type === 'direct' ? [] : [{ label: 'Comision', value: <MoneyCell value={sale.reseller_commission} /> }]),
-            { label: 'Total cobrado', value: <MoneyCell value={sale.total_collected} /> },
+            { label: sale.status === 'delivered_paid' ? 'Total cobrado' : 'Total del pedido', value: <MoneyCell value={sale.total_collected} /> },
             { label: 'Ganancia Camaraza', value: <span className={Number(sale.camaraza_net_profit || 0) < 0 ? 'ax-negative' : ''}>{formatGs(sale.camaraza_net_profit)}</span> }
           ]}
         >

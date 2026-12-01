@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Edit3, Eye, EyeOff, History, MoreHorizontal, Package, Plus, Save, Search, SlidersHorizontal, X } from 'lucide-react'
 import { AdminMetric, AdminModal, AdminPageHeader, AdminStatusBadge, Drawer, FilterToolbar, MoneyCell } from '../../components/AdminUX'
 import {
@@ -66,7 +66,8 @@ export function InventoryAdmin() {
   const [locations, setLocations] = useState([])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('all')
-  const [supplierId, setSupplierId] = useState('all')
+  const [params] = useSearchParams()
+  const [supplierId, setSupplierId] = useState(params.get('proveedor') || 'all')
   const [sort, setSort] = useState('name_asc')
   const [page, setPage] = useState(1)
   const [quickEdit, setQuickEdit] = useState(false)
@@ -134,7 +135,7 @@ export function InventoryAdmin() {
       const { available } = stockNumbers(product)
       const supplier = product.supplier || supplierMap.get(details.supplier_id)
       const haystack = [
-        details.sku,
+        details.sku, product.barcode,
         product.name,
         product.brand,
         product.model,

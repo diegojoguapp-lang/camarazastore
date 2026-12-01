@@ -188,7 +188,7 @@ export function SalesAdmin() {
     { key: 'type', label: 'Canal', render: (sale) => saleTypeLabel(sale) },
     { key: 'product', label: 'Productos', render: (sale) => <div className="sale-product"><strong title={productsLabel(sale)}>{productsLabel(sale)}</strong><small>{unitsLabel(sale)}</small></div> },
     { key: 'status', label: 'Estado', render: (sale) => <span className={`sale-status status-${sale.status}`}>{saleStatusLabel(sale.status)}</span> },
-    { key: 'price', label: 'Precio', align: 'right', render: (sale) => <MoneyCell value={sale.product_sale_price} /> },
+    { key: 'price', label: 'Total', align: 'right', render: (sale) => <MoneyCell value={sale.total_collected ?? sale.product_sale_price} /> },
     { key: 'actions', label: 'Acciones', render: (sale) => (
       <RowActions>
         <Link aria-label="Ver detalle del pedido" className="icon-link" to={`/admin/ventas/${sale.id}`}><Eye size={14} /></Link>
@@ -201,9 +201,9 @@ export function SalesAdmin() {
   return (
     <div className="admin-page ax-page sales-workspace">
       <AdminPageHeader
-        title="Ventas"
-        description="Operacion diaria de pedidos, estados y rentabilidad."
-        actions={<Link className="primary-button" to="/admin/ventas/nueva"><Plus size={16} /> Nueva venta</Link>}
+        title="Pedidos y ventas"
+
+        actions={<Link className="primary-button" to="/admin/ventas/nueva"><Plus size={16} /> Crear pedido</Link>}
       />
 
       {error && <div className="error-box">{error}</div>}

@@ -38,7 +38,7 @@ export async function getPurchase(id) {
   requireSupabase()
   const { data, error } = await supabase
     .from('purchases')
-    .select('*,supplier:suppliers(id,name),account:financial_accounts(id,name),items:purchase_items(*)')
+    .select('*,supplier:suppliers(id,name),account:financial_accounts(id,name),items:purchase_items(*,product:products(barcode))')
     .eq('id', id)
     .single()
   if (error) throw error

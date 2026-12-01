@@ -5,6 +5,7 @@ import { AdminDataTable, AdminMetric, AdminModal, AdminPageHeader, MoneyCell } f
 import { closeBusinessDay, getBusinessDashboard, saveBusinessGoals } from '../../lib/adminBusinessApi'
 import { cancellationLabel, goalProgress } from '../../lib/businessOperations'
 import { formatDatePy } from '../../lib/dateUtils'
+import { supabase } from '../../lib/supabase'
 import { formatGs } from '../../lib/utils'
 import '../../styles/business.css'
 
@@ -33,6 +34,7 @@ function PeriodSummary({ title, data, goal }) {
 }
 
 export function AdminDashboard() {
+  const [openCount,setOpenCount] = useState(null)
   const [data, setData] = useState(null)
   const [date, setDate] = useState('')
   const [loading, setLoading] = useState(true)
@@ -49,7 +51,8 @@ export function AdminDashboard() {
     setLoading(true)
     setError('')
     try {
-      const next = await getBusinessDashboard(selected || null)
+      const [next, cash] = await Promise.all([getBusinessDashboard(selected || null), Promise.resolve(supabase.from('cash_sessions').select('id', {head:true,count:'exact'}).eq('status','open')).catch(() => ({count:null}))])
+      if(version === request.current) setOpenCount(cash.count ?? null)
       if (version === request.current) { setData(next); setDate(next.business_date) }
     } catch (err) {
       if (version === request.current) { setError(err.message); setData(null) }
@@ -88,30 +91,32 @@ export function AdminDashboard() {
     <AdminPageHeader title="Resumen comercial" actions={<>
       <button type="button" className="secondary-button cz-dashboard-refresh" aria-label="Actualizar" title="Actualizar" onClick={() => load()} disabled={loading}><RefreshCw size={16} /><span>Actualizar</span></button>
       <button type="button" className="secondary-button cz-dashboard-goals" aria-label="Configurar metas" onClick={() => setGoals({ ...data.settings })} disabled={!data || loading}><Settings2 size={16} /><span>Configurar metas</span></button>
-      <Link className="primary-button" to="/admin/ventas/nueva"><Plus size={16} /> Nueva venta</Link>
+      <Link className="primary-button" to="/admin/caja"><Plus size={16} /> Ir a Caja</Link>
     </>} />
     <div className="business-toolbar">
       <label>Fecha del resumen<input type="date" value={date} onChange={(e) => { if (e.target.value) { setDate(e.target.value); load(e.target.value) } }} /></label>
-      <Link to="/admin/operacion">Abrir operación de hoy <ArrowUpRight size={16} /></Link>
+      <Link to={'/admin/operacion?fecha=' + date}>Ver operación de la fecha <ArrowUpRight size={16} /></Link>
     </div>
     {error && <div className="error-box" role="alert">{error}</div>}
     {notice && <p role="status">{notice}</p>}
     {loading && <div className="business-loading" aria-busy="true">Cargando indicadores...</div>}
     {!loading && data && <>
       <div className="business-kpis">
+        <AdminMetric label="Ventas del día" value={<MoneyCell value={today.revenue} />} />
+        <AdminMetric label="Pedidos pendientes" value={Number(today.coordinated_count || 0) + Number(today.out_for_delivery_count || 0)} hint={<Link to={'/admin/operacion?fecha=' + date}>Ver operación</Link>}/>
+        <AdminMetric label="Ganancia operativa del día" value={<MoneyCell value={today.operating_profit} />} />
+        <AdminMetric label="Caja ahora" value={openCount === null ? 'Sin información' : openCount ? openCount + (openCount === 1 ? ' turno abierto' : ' turnos abiertos') : 'Cerrada'} hint={<Link to="/admin/caja">Ver turnos</Link>} />
+      </div>
+      <div className="dashboard-compact-goal">
         <article className="business-goal">
           <span>Pedidos entregados · {formatDatePy(date)}</span>
           <strong>{today.delivered_count} <small>/ {goal}</small></strong>
           <progress max="100" value={progress.bar} aria-label="Cumplimiento diario" />
           <p>{progress.message}</p>
         </article>
-        <AdminMetric label="Ganancia operativa del día" value={<MoneyCell value={today.operating_profit} />} />
-        <AdminMetric label="Facturación del día" value={<MoneyCell value={today.revenue} />} />
-        <AdminMetric label="Dinero actual" value={<MoneyCell value={data.finance.money_current} />} hint={<Link to="/admin/finanzas">Ver finanzas</Link>} />
       </div>
       <div className="business-operations">
         {[[CalendarCheck,'Coordinados',today.coordinated_count],[Truck,'En camino',today.out_for_delivery_count],[CheckCircle2,'Entregados',today.delivered_count],[XCircle,'Cancelados',today.cancelled_count]].map(([Icon,label,value]) => <div key={label}><Icon size={18} /><span>{label}</span><strong>{value}</strong></div>)}
-        <div><span>Potencial actual</span><strong>{today.potential_count} pedidos</strong></div>
         <div><span>Pedidos creados</span><strong>{today.created_count}</strong></div>
       </div>
       <section className="business-section"><h2>Por canal · {formatDatePy(date)}</h2><Channels rows={today.channels} /></section>
@@ -133,7 +138,7 @@ export function AdminDashboard() {
         </div>
       </section>
       <section className="business-section">
-        <div className="business-inline"><h2>Cierre diario · {formatDatePy(date)}</h2>{closure ? <span>Cerrado {formatDatePy(closure.closed_at)}</span> : <button className="primary-button" onClick={() => setCloseOpen(true)}>Cerrar dia</button>}</div>
+        <div className="business-inline"><h2>Cierre diario · {formatDatePy(date)}</h2>{closure ? <span>Cerrado {formatDatePy(closure.closed_at)}</span> : <button className="primary-button" onClick={() => setCloseOpen(true)}>Guardar cierre comercial</button>}</div>
         <p>{closure ? 'Cierre guardado' : 'Resumen en vivo'}</p>
         <dl className="business-facts">
           {Object.entries({ Meta: closingGoal, Entregados: closing.delivered_count, Cumplimiento: `${goalProgress(closing.delivered_count,closingGoal).percent}%`, 'Coordinados pendientes': closing.coordinated_count, 'En camino': closing.out_for_delivery_count, Cancelados: closing.cancelled_count, Facturacion: formatGs(closing.revenue), 'Ganancia operativa': formatGs(closing.operating_profit), Gastos: formatGs(closing.expenses), 'Ganancia neta': formatGs(closing.net_profit), Comisiones: formatGs(closing.commissions_generated), 'Unidades vendidas': closing.units_sold }).map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
@@ -147,15 +152,9 @@ export function AdminDashboard() {
         {key:'revenue',label:'Facturacion',render:r=><MoneyCell value={r.snapshot.revenue}/>},
         {key:'profit',label:'Ganancia neta',render:r=><MoneyCell value={r.snapshot.net_profit}/>}
       ]} empty="Todavia no hay cierres guardados." /></section>
-      <section className="business-section"><div className="business-inline"><h2>Ranking del mes</h2><Link to="/admin/revendedores">Ver revendedores</Link></div><AdminDataTable rows={data.ranking.slice(0,10)} columns={[
-        {key:'name',label:'Revendedor'}, {key:'delivered_month',label:'Entregados'},
-        {key:'revenue_month',label:'Facturacion',render:r=><MoneyCell value={r.revenue_month}/>},
-        {key:'commission_month',label:'Comision generada',render:r=><MoneyCell value={r.commission_month}/>},
-        {key:'cancelled_month',label:'Cancelados'}
-      ]}/></section>
       <div className="business-columns">
         <section className="business-section"><h2>Cancelaciones del dia</h2><p>Tasa: {today.cancellation_rate || 0}%</p><AdminDataTable rows={today.cancellation_reasons} columns={[{key:'reason',label:'Motivo',render:r=>cancellationLabel(r.reason)},{key:'count',label:'Pedidos'}]} /></section>
-        <section className="business-section"><h2>Inventario y comisiones</h2><dl className="business-facts"><div><dt>Valor inventario</dt><dd>{formatGs(data.finance.inventory_value)}</dd></div><div><dt>Comisiones por pagar</dt><dd>{formatGs(data.finance.pending_commissions)}</dd></div></dl><div className="business-inline"><Link to="/admin/inventario">Inventario</Link><Link to="/admin/comisiones">Comisiones</Link><Link to="/admin/reportes">Reportes</Link></div></section>
+        <section className="business-section"><h2>Inventario y comisiones</h2><dl className="business-facts"><div><dt>Saldo actual de cuentas</dt><dd><Link to="/admin/finanzas">{formatGs(data.finance.money_current)}</Link></dd></div><div><dt>Valor inventario</dt><dd>{formatGs(data.finance.inventory_value)}</dd></div><div><dt>Comisiones por pagar</dt><dd>{formatGs(data.finance.pending_commissions)}</dd></div></dl><div className="business-inline"><Link to="/admin/inventario">Inventario</Link><Link to="/admin/comisiones">Comisiones</Link><Link to="/admin/reportes">Reportes</Link></div></section>
       </div>
     </>}
     <AdminModal open={Boolean(goals)} title="Configurar metas" onClose={saving ? undefined : () => setGoals(null)}>
@@ -165,7 +164,7 @@ export function AdminDashboard() {
         <button className="primary-button" disabled={saving}>{saving ? 'Guardando...' : 'Guardar metas'}</button>
       </form>}
     </AdminModal>
-    <AdminModal open={closeOpen} title="Cerrar dia" onClose={saving ? undefined : () => setCloseOpen(false)}>
+    <AdminModal open={closeOpen} title="Guardar cierre comercial" onClose={saving ? undefined : () => setCloseOpen(false)}>
       <p>Guardar el cierre de {formatDatePy(date)} con los importes actuales. El cierre se conserva aunque cambien operaciones posteriormente.</p>
       {error && <div role="alert" className="error-box">{error}</div>}
       <button className="primary-button" disabled={saving} onClick={closeDay}>{saving ? 'Guardando...' : 'Confirmar cierre'}</button>

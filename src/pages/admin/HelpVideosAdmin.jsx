@@ -72,6 +72,7 @@ export function HelpVideosAdmin() {
     { key: 'visible', label: 'Estado', render: (video) => video.is_visible === false ? <AdminStatusBadge tone="neutral">Oculto</AdminStatusBadge> : <AdminStatusBadge tone="success">Visible</AdminStatusBadge> },
     { key: 'actions', label: 'Acciones', render: (video) => (
       <RowActions>
+        {/^https?:\/\//i.test(video.video_url) && <a target="_blank" rel="noreferrer" href={video.video_url}>Ver video</a>}
         <button type="button" onClick={() => edit(video)}><Edit2 size={14} /> Editar</button>
         <button type="button" className="danger-action" onClick={() => remove(video)}><Trash2 size={14} /> Eliminar</button>
       </RowActions>

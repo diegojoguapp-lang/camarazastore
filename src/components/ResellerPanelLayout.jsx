@@ -8,7 +8,7 @@ const navItems = [
   { to: '/panel', label: 'Inicio', icon: Home },
   { to: '/panel/ventas', label: 'Ventas', icon: PackageSearch },
   { to: '/panel/pagos', label: 'Pagos', icon: Banknote },
-  { to: '/panel/progreso', label: 'Progreso', icon: TrendingUp },
+  { to: '/panel/progreso', label: 'Mi rendimiento', icon: TrendingUp },
   { to: '/panel/perfil', label: 'Perfil', icon: UserRound }
 ]
 

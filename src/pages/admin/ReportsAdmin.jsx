@@ -4,6 +4,27 @@ import { getBusinessReport } from '../../lib/adminBusinessApi'
 import { cancellationLabel } from '../../lib/businessOperations'
 import '../../styles/business.css'
 
+function exportReport(data) {
+  const sections = [
+    [['Canal','Entregados','Ingresos','Ganancia','Comisiones'], data.channels.map(r => [r.kind === 'direct' ? 'Minorista' : r.kind === 'wholesale' ? 'Mayorista' : 'Reventa', r.delivered_count, r.revenue, r.operating_profit, r.commissions_generated])],
+    [['Producto','Unidades','Ingresos','Ganancia','Disponible'], data.products.map(r => [r.name,r.units,r.revenue,r.profit,r.stock])],
+    [['Revendedor','Entregados','Ingresos','Comisiones'], (data.resellers || []).map(r => [r.name,r.delivered_count,r.revenue,r.commission])],
+    [['Motivo de cancelación','Pedidos'], (data.cancellation_reasons || []).map(r => [cancellationLabel(r.reason),r.count])]
+  ]
+  const quote = value => {
+    const raw = String(value ?? '')
+    const safe = typeof value === 'string' && /^\s*[=+@-]/.test(raw) ? "'" + raw : raw
+    return '"' + safe.replaceAll('"','""') + '"'
+  }
+  const csv = sections.map(([head,rows]) => [head,...rows].map(row => row.map(quote).join(';')).join('\r\n')).join('\r\n\r\n')
+  const url = URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'Camaraza-' + data.date_from + '-' + data.date_to + '.csv'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 export function ReportsAdmin() {
   const [filters, setFilters] = useState({ period: 'month', from: '', to: '' })
   const [data, setData] = useState(null)
@@ -24,7 +45,7 @@ export function ReportsAdmin() {
   }
   useEffect(() => { load(); return () => { request.current += 1 } }, [])
   return <div className="admin-page ax-page business-page">
-    <AdminPageHeader title="Reportes" />
+    <AdminPageHeader title="Reportes" actions={<button type="button" className="secondary-button" disabled={loading || !data} onClick={() => exportReport(data)}>Exportar período</button>} />
     <form className="business-toolbar" onSubmit={e => { e.preventDefault(); load() }}>
       <label>Periodo<select value={filters.period} onChange={e => {
         const next = { ...filters, period: e.target.value }; setFilters(next)
@@ -39,7 +60,7 @@ export function ReportsAdmin() {
         <AdminMetric label="Pedidos entregados" value={data.delivered_count}/>
         <AdminMetric label="Cancelados" value={data.cancelled_count}/>
         <AdminMetric label="Facturacion" value={<MoneyCell value={data.revenue}/>}/>
-        <AdminMetric label="Ticket promedio" value={<MoneyCell value={data.delivered_count ? data.revenue / data.delivered_count : 0}/>}/>
+        <AdminMetric label="Ticket promedio" value={<MoneyCell value={data.delivered_count ? Math.round(data.revenue / data.delivered_count) : 0}/>}/>
         <AdminMetric label="Ganancia operativa" value={<MoneyCell value={data.operating_profit}/>}/>
         <AdminMetric label="Gastos operativos" value={<MoneyCell value={data.expenses}/>}/>
         <AdminMetric label="Ganancia neta" value={<MoneyCell value={data.net_profit}/>}/>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Plus, Save, Trash2 } from 'lucide-react'
+import { ArrowLeft, Save, Trash2 } from 'lucide-react'
 import { AdminPageHeader, StickySummary } from '../../components/AdminUX'
 import { getInventoryProducts, getSuppliers } from '../../lib/adminInventoryApi'
 import { savePurchase } from '../../lib/adminPurchasesApi'
@@ -80,7 +80,6 @@ export function PurchaseForm() {
                 </div>
               ))}
             </div>
-            <button className="secondary-button" type="button" onClick={() => addProduct(products[0]?.id)} disabled={!products.length}><Plus size={16} /> Agregar producto</button>
           </section>
         </div>
         <StickySummary title="Resumen" items={[{ label: 'Items', value: form.items.length }, { label: 'Unidades', value: units }, { label: 'Total', value: formatGs(total) }]}>

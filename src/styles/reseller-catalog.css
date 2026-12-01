@@ -131,3 +131,7 @@
   .cz-products:not(.cz-products-single) { grid-template-columns: 1fr; }
   .cz-order span { display: none; }
 }
+
+.trade-order { margin:24px auto; padding:20px; border:1px solid #ddd; border-radius:14px; background:white; }
+.trade-order strong,.trade-order a { display:block; margin-top:10px; }
+.cz-card-copy input[type=number] { width:5rem; margin-left:8px; padding:5px; }

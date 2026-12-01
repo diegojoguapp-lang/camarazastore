@@ -11,7 +11,7 @@ import { MAIN_IMAGE_CLEANUP_WARNING, MAIN_IMAGE_CONFLICT } from '../../lib/produ
 const initial = {
   name: '', slug: '', brand: '', model: '', category: '',
   internal_status: 'active', public_stock_status: 'consultar_stock',
-  trade_price: '', cost_price: 0, wholesale_price: 0, suggested_price: 0, stock_quantity: '',
+  publish_to_trade: false, trade_price: '', cost_price: 0, wholesale_price: 0, suggested_price: 0, stock_quantity: '',
   delivery_time: '24 horas', delivery_included: false, delivery_note: '',
   warranty: '48 horas por falla de fábrica', return_policy: '',
   long_description: '', whatsapp_status_text: '', marketplace_text: '',
@@ -128,6 +128,8 @@ export function ProductForm() {
         setForm({
           ...initial,
           ...data.product,
+          trade_price: data.product.trade_price ?? data.product.draft_trade_price ?? '',
+          publish_to_trade: Number(data.product.trade_price) > 0,
           stock_quantity: data.product.stock_quantity ?? 0,
           reserved_stock_quantity: data.product.reserved_stock_quantity ?? 0,
           available_stock_quantity: data.product.available_stock_quantity ?? ((data.product.stock_quantity ?? 0) - (data.product.reserved_stock_quantity ?? 0))
@@ -195,6 +197,7 @@ export function ProductForm() {
   }
 
   const validateAdminDetails = () => {
+    if (form.publish_to_trade && !(Number(form.trade_price) > 0)) return 'Ingresá el precio mayorista antes de publicar para mayoristas.'
     if (!adminDetails.sku?.trim()) return 'El codigo de producto es obligatorio.'
     if (adminDetails.retail_price !== '' && adminDetails.retail_price !== null && adminDetails.retail_price !== undefined) {
       const retailPrice = Number(adminDetails.retail_price)
@@ -258,6 +261,7 @@ export function ProductForm() {
 
       const cleanFaqs = faqs.filter((faq) => faq.question.trim() && faq.answer.trim())
       const productFields = { ...form }
+      delete productFields.publish_to_trade
       delete productFields.short_description
       delete productFields.initial_stock
       delete productFields.reserved_stock_quantity
@@ -267,7 +271,8 @@ export function ProductForm() {
         barcode: form.barcode?.trim() || null,
         category: null,
         cost_price: Number(form.cost_price || 0),
-        trade_price: form.trade_price ? Number(form.trade_price) : null,
+        trade_price: form.publish_to_trade ? Number(form.trade_price) : null,
+        draft_trade_price: !form.publish_to_trade && form.trade_price ? Number(form.trade_price) : null,
         wholesale_price: Number(form.wholesale_price || 0),
         suggested_price: Number(form.suggested_price || 0),
         is_featured: Boolean(form.is_featured),
@@ -333,11 +338,7 @@ export function ProductForm() {
         navigate('/admin/productos')
         return
       }
-      const imageWasReplaced = editing && (Boolean(mainFile) || replacements.length > 0)
-      window.alert(editing
-        ? `Producto actualizado correctamente${imageWasReplaced ? '\nImagen reemplazada correctamente' : ''}`
-        : 'Producto guardado correctamente')
-      navigate('/admin/productos')
+      navigate('/admin/productos', { state: { savedProduct: { id:savedProduct.id, name:form.name, barcode:payload.barcode } } })
     } catch (err) {
       const fallbackMessage = editing ? 'Error al actualizar producto' : 'Error al guardar producto'
       const knownImageError = err.code === 'PRODUCT_GALLERY_PARTIAL_SAVE' || ['Error al reemplazar imagen', MAIN_IMAGE_CONFLICT].includes(err.message)
@@ -434,7 +435,7 @@ export function ProductForm() {
           <h2>Datos básicos</h2>
           <div className="form-grid">
             <label>Título del producto *<input value={form.name} onChange={(e) => setField('name', e.target.value)} required /></label>
-            <label>Slug *<input value={form.slug} onChange={(e) => setField('slug', e.target.value)} required /></label>
+            <details><summary>Dirección del producto en el catálogo</summary><label>Identificador de la URL<input value={form.slug} onChange={(e) => setField('slug', e.target.value)} /></label></details>
             <label>Marca<input value={form.brand || ''} onChange={(e) => setField('brand', e.target.value)} /></label>
             <label>Modelo<input value={form.model || ''} onChange={(e) => setField('model', e.target.value)} /></label>
             <label>Estado
@@ -459,21 +460,23 @@ export function ProductForm() {
         </section>
 
         <section className="form-section">
-          <h2>Precios</h2>
-          <div className="form-grid">
+          <h2>Precios por canal</h2>
+          <div className="product-cost-row">
             <PriceInput label="Costo" value={form.cost_price} onChange={(value) => setField('cost_price', value)} />
-            <PriceInput label="Base de reventa" value={form.wholesale_price} onChange={(value) => setField('wholesale_price', value)} required />
-            <OptionalPriceInput label="Precio mayorista de retiro" value={form.trade_price ?? ''} onChange={value => setField('trade_price', value)} />
-            <small>Un precio mayorista positivo publica el producto activo para retiro en el local.</small>
-            <PriceInput label="Precio sugerido" value={form.suggested_price} onChange={(value) => setField('suggested_price', value)} required />
-            <OptionalPriceInput label="Precio minorista" value={adminDetails.retail_price} onChange={(value) => setAdminField('retail_price', value)} />
-            <div className="calculated-box"><span>Posible ganancia</span><strong>{formatGs(profit)}</strong></div>
           </div>
-          <p className="ax-help-text">Precio mostrado en Camaraza Store para cliente final.</p>
+          <div className="form-grid price-channels">
+            <OptionalPriceInput label="Minorista · cliente final" value={adminDetails.retail_price} onChange={(value) => setAdminField('retail_price', value)} />
+            <OptionalPriceInput label="Precio mayorista de retiro" value={form.trade_price ?? ''} onChange={value => setField('trade_price', value)} />
+            <PriceInput label="Base de reventa" value={form.wholesale_price} onChange={(value) => setField('wholesale_price', value)} required />
+          </div>
+          <div className="form-grid price-reference">
+            <PriceInput label="Precio sugerido de reventa" value={form.suggested_price} onChange={(value) => setField('suggested_price', value)} required />
+            <div className="calculated-box"><span>Comisión estimada de reventa</span><strong>{formatGs(profit)}</strong></div>
+          </div>
         </section>
 
         <section className="form-section">
-          <h2>Datos internos</h2>
+          <h2>Inventario y etiquetas</h2>
           <div className="form-grid">
             <label>Código interno (SKU) *
               <input value={adminDetails.sku || ''} onChange={(event) => setAdminField('sku', event.target.value)} required />
@@ -529,9 +532,10 @@ export function ProductForm() {
         </section>
 
         <section className="form-section">
-          <h2>Publicacion</h2>
+          <h2>Publicación por canal</h2>
           <p className="ax-help-text">Elegi en que catalogos aparece este producto. El cliente final necesita precio minorista.</p>
           <div className="channel-toggle-grid">
+            <label className="checkbox-label channel-toggle"><input type="checkbox" checked={Boolean(form.publish_to_trade)} onChange={event => setField('publish_to_trade', event.target.checked)} /><span><strong>Mayoristas</strong><small>Precio por unidad para retiro.</small></span></label>
             <label className="checkbox-label channel-toggle">
               <input type="checkbox" checked={Boolean(adminDetails.publish_to_retail)} onChange={(event) => setAdminField('publish_to_retail', event.target.checked)} />
               <span><strong>Cliente final</strong><small>Camaraza Store con precio minorista.</small></span>
@@ -541,7 +545,7 @@ export function ProductForm() {
               <span><strong>Revendedores</strong><small>Catálogo con base de reventa y precio sugerido.</small></span>
             </label>
           </div>
-          {!adminDetails.publish_to_retail && !adminDetails.publish_to_resellers && (
+          {!adminDetails.publish_to_retail && !adminDetails.publish_to_resellers && !form.publish_to_trade && (
             <div className="warning-box compact-notice">Este producto no se vera en ningun catalogo publico.</div>
           )}
           <div className="form-grid retail-product-settings">
@@ -564,23 +568,23 @@ export function ProductForm() {
         </section>
 
         <section className="form-section">
-          <h2>Descripcion del producto</h2>
+          <h2>Descripción</h2>
           <div className="form-grid single product-description-wide">
             <label>Descripción<textarea className="product-description-input" rows="10" value={form.long_description || ''} onChange={(e) => setField('long_description', e.target.value)} /></label>
           </div>
         </section>
 
-        <section className="form-section">
-          <h2>Entrega</h2>
+        <details className="form-section">
+          <summary>Entrega y garantía</summary>
           <div className="form-grid">
             <label className="checkbox-label"><input type="checkbox" checked={Boolean(form.delivery_included)} onChange={(e) => setField('delivery_included', e.target.checked)} /> Delivery incluido</label>
             <label>Tiempo de entrega<input value={form.delivery_time || ''} onChange={(e) => setField('delivery_time', e.target.value)} /></label>
             <label>Garantía<input value={form.warranty || ''} onChange={(e) => setField('warranty', e.target.value)} /></label>
           </div>
-        </section>
+        </details>
 
         <section className="form-section">
-          <h2>Material</h2>
+          <h2>Fotos y material de venta</h2>
           {editing && (
             <div className="main-image-editor">
               <h3>Imagen principal actual</h3>
@@ -616,8 +620,8 @@ export function ProductForm() {
           )}
         </section>
 
-        <section className="form-section">
-          <h2>Preguntas frecuentes</h2>
+        <details className="form-section">
+          <summary>Preguntas frecuentes</summary>
           <div className="faq-admin-list">
             {faqs.map((faq, index) => (
               <div className="faq-admin-row" key={index}>
@@ -628,7 +632,7 @@ export function ProductForm() {
             ))}
           </div>
           <button className="secondary-button" type="button" onClick={addFaq}>Agregar pregunta</button>
-        </section>
+        </details>
 
         </div>
 
@@ -639,7 +643,7 @@ export function ProductForm() {
             { label: 'Base de reventa', value: <MoneyCell value={form.wholesale_price} /> },
             { label: 'Mayorista', value: form.trade_price ? <MoneyCell value={form.trade_price} /> : 'Sin publicar' },
             { label: 'Sugerido', value: <MoneyCell value={form.suggested_price} /> },
-            { label: 'Posible ganancia', value: <MoneyCell value={profit} /> },
+            { label: 'Comisión estimada de reventa', value: <MoneyCell value={profit} /> },
             { label: 'Precio minorista', value: adminDetails.retail_price ? <MoneyCell value={adminDetails.retail_price} /> : '-' },
             { label: 'Cliente final', value: adminDetails.publish_to_retail ? 'Publicado' : 'Oculto' },
             { label: 'Revendedores', value: adminDetails.publish_to_resellers !== false ? 'Publicado' : 'Oculto' },

@@ -151,18 +151,18 @@ export function CommissionsAdmin() {
     { key: 'status', label: 'Estado', render: (row) => row.paid ? <AdminStatusBadge tone="success">Pagado</AdminStatusBadge> : <AdminStatusBadge>Pendiente</AdminStatusBadge> }
   ]
 
-  const [search,setSearch] = useState('')
-  const visibleRows = rows.filter(row => [row.reseller_name,row.reseller_code].some(v => String(v || '').toLowerCase().includes(search.trim().toLowerCase())))
+  const [search,setSearch] = useState(() => new URLSearchParams(window.location.search).get('revendedor') || '')
+  const visibleRows = [...rows].sort((a,b) => Number(b.available) - Number(a.available)).filter(row => [row.reseller_name,row.reseller_code].some(v => String(v || '').toLowerCase().includes(search.trim().toLowerCase())))
   return (
     <div className="admin-page ax-page ax-commissions-page">
       <AdminPageHeader
         eyebrow="Finanzas"
         title="Comisiones"
-        actions={<button className="primary-button" type="button" onClick={createCurrentBatch} disabled={creating}><Plus size={16} /> {creating ? 'Creando...' : 'Crear lote actual'}</button>}
+        actions={<button className="primary-button" type="button" onClick={createCurrentBatch} disabled={creating}><Plus size={16} /> {creating ? 'Creando...' : 'Preparar liquidación del período'}</button>}
       />
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
-      {warnings.length > 0 && <div className="warning-box">Hay {warnings.length} venta(s) entregadas en domingo. Domingo no pertenece a ningun periodo de comisiones.</div>}
+      {warnings.length > 0 && <details className="warning-box"><summary>Revisar ventas sin período ({warnings.length})</summary>{warnings.map(w => <p key={w.sale_id}><Link to={'/admin/ventas/' + w.sale_id}>{w.reseller_name} · {w.product_name}</Link> · <MoneyCell value={w.reseller_commission}/></p>)}</details>}
 
       <div className="ax-metric-grid">
         <AdminMetric label="En liquidacion" value={<MoneyCell value={totals.today} />} />

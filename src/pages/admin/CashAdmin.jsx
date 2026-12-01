@@ -5,8 +5,9 @@ import { closeCashSession, getCashSessions, openCashSession } from '../../lib/ad
 import { operationRpc } from '../../lib/operationApi'
 import { businessDate } from '../../lib/operationDates'
 import { formatDatePy } from '../../lib/dateUtils'
+import { GuaraniInput } from '../../components/GuaraniInput'
 import { FullscreenButton } from '../../components/FullscreenButton'
-import { hasRegisterDraft, RegisterTerminal } from '../RegisterSales'
+import { RegisterTerminal } from '../RegisterSales'
 
 const emptyForm = { financial_account_id: '', counted_balance: '', register_difference: false, notes: '' }
 
@@ -77,7 +78,7 @@ export function CashAdmin({ operatorId }) {
     } else if (openSession) {
       setMessage('Este turno pertenece a otro operador. Para vender, usá un turno abierto con tu usuario.')
     } else {
-      setParams({ venta: 'nueva' })
+      setParams({ venta: 'nueva', ...(params.has('pedido') ? { pedido:params.get('pedido') } : {}) })
       setMessage('Elegí la caja e ingresá el efectivo inicial para empezar la venta.')
       openingAccount.current?.focus()
     }
@@ -101,21 +102,21 @@ export function CashAdmin({ operatorId }) {
     { key: 'account', label: 'Cuenta', render: (row) => row.account?.name || '-' },
     { key: 'opening', label: 'Diferencia apertura', align: 'right', render: (row) => <MoneyCell value={row.opening_difference} /> },
     { key: 'closing', label: 'Diferencia cierre', align: 'right', render: (row) => row.status === 'closed' ? <MoneyCell value={row.closing_difference} /> : '-' },
-    { key: 'status', label: 'Estado', render: (row) => row.status }
+    { key: 'status', label: 'Estado', render: (row) => row.status === 'open' ? 'Abierto' : 'Cerrado' }
   ]
 
-  if (ownTurn && params.get('venta') !== openSession.id && (params.get('venta') === 'nueva' || hasRegisterDraft(openSession.id))) {
+  if (ownTurn && !params.has('pedido') && !params.has('caja') && params.get('venta') !== openSession.id) {
     return <Navigate replace to={'?venta=' + openSession.id} />
   }
-  if (ownTurn && params.get('venta') === openSession.id) {
-    return <RegisterTerminal key={openSession.id} turn={{ id: openSession.id, account: openSession.account?.name }}
+  if (ownTurn && (params.get('venta') === openSession.id || params.get('pedido'))) {
+    return <RegisterTerminal key={openSession.id} turn={{ id: openSession.id, account: openSession.account?.name, order: params.get('pedido') }}
       onRefresh={load} onBack={() => setParams({ caja: openSession.id }, { replace: true })} />
   }
   return (
     <div className="admin-page ax-page">
-      <AdminPageHeader eyebrow="Finanzas" title={`Caja diaria · ${formatDatePy(businessDate())}`} actions={<>
-        <button type="button" className="primary-button pos-new-sale" disabled={loading} onClick={startSale}>Nueva venta</button>
-        <FullscreenButton/>
+      <AdminPageHeader eyebrow="Finanzas" title={`Turnos de caja · ${formatDatePy(businessDate())}`} actions={<>
+        <button type="button" className="primary-button pos-new-sale" disabled={loading} onClick={startSale}>Vender en mostrador</button>
+        <FullscreenButton/><Link className="secondary-button" to="/admin">Volver al panel</Link>
       </>}/>
       {openSessions.length > 1 && <label>Turno de caja
         <select value={openSession.id} onChange={event => {
@@ -136,7 +137,7 @@ export function CashAdmin({ operatorId }) {
       </div>
 
       <section className="ax-panel">
-        <h2>{openSession ? 'Cerrar caja' : 'Abrir caja'}</h2>
+        <h2>{openSession ? 'Cerrar turno' : 'Abrir caja'}</h2>
         {!accounts.length && !openSession ? (
           <div className="ax-empty-state-pro">
             <strong>Todavia no configuraste una cuenta de efectivo.</strong>
@@ -147,7 +148,7 @@ export function CashAdmin({ operatorId }) {
           <form className="cash-session-card cash-session-card-pro" onSubmit={submitOpen}>
             <label>Cuenta de caja<select ref={openingAccount} value={form.financial_account_id} onChange={(e) => setForm((p) => ({ ...p, financial_account_id: e.target.value }))} required><option value="">Seleccionar</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
             <div className="cash-readout"><span>Saldo esperado</span><strong><MoneyCell value={expectedOpenBalance} /></strong></div>
-            <label>Efectivo contado<input type="number" min="0" value={form.counted_balance} onChange={(e) => setForm((p) => ({ ...p, counted_balance: e.target.value }))} required /></label>
+            <label>Efectivo contado<GuaraniInput value={form.counted_balance} onAmount={value => setForm(previous => ({...previous, counted_balance:value}))} required /></label>
             <div className={`cash-readout ${Number(openDifference || 0) < 0 ? 'negative' : ''}`}><span>Diferencia</span><strong>{openDifference === null ? '-' : <MoneyCell value={openDifference} />}</strong></div>
             <label className="checkbox-label"><input type="checkbox" checked={form.register_difference} onChange={(e) => setForm((p) => ({ ...p, register_difference: e.target.checked }))} /> Registrar diferencia como ajuste</label>
             <button className="primary-button" type="submit">Abrir caja</button>
@@ -156,18 +157,15 @@ export function CashAdmin({ operatorId }) {
           <form className="cash-session-card cash-session-card-pro" onSubmit={submitClose}>
             <div className="ax-readonly-field"><span>Cuenta abierta</span><strong>{openSession.account?.name}</strong></div>
             <div className="cash-readout"><span>Saldo esperado</span><strong><MoneyCell value={expectedCloseBalance} /></strong></div>
-            <label>Efectivo contado<input type="number" min="0" value={closeForm.counted_balance} onChange={(e) => setCloseForm((p) => ({ ...p, counted_balance: e.target.value }))} required /></label>
+            <label>Efectivo contado<GuaraniInput value={closeForm.counted_balance} onAmount={value => setCloseForm(previous => ({...previous, counted_balance:value}))} required /></label>
             <div className={`cash-readout ${Number(closeDifference || 0) < 0 ? 'negative' : ''}`}><span>Diferencia</span><strong>{closeDifference === null ? '-' : <MoneyCell value={closeDifference} />}</strong></div>
             <label className="checkbox-label"><input type="checkbox" checked={closeForm.register_difference} onChange={(e) => setCloseForm((p) => ({ ...p, register_difference: e.target.checked }))} /> Registrar diferencia como ajuste</label>
-            <button className="primary-button" type="submit">Cerrar caja</button>
+            <button className="primary-button" type="submit">Cerrar turno</button>
           </form>
         )}
       </section>
 
-      <section className="ax-panel"><h2>Bancos · saldo continuo</h2>
-        <div className="ax-account-grid">{dayAccounts.filter((a) => a.account_type === 'bank').map((a) => <article className="ax-account-card" key={a.id}><h3>{a.name}</h3><strong>Saldo actual: <MoneyCell value={a.current_balance} /></strong><span>Recibido hoy: <MoneyCell value={a.day_income} /></span><span>Egresos hoy: <MoneyCell value={a.day_expense} /></span></article>)}</div>
-        {!loading && !dayAccounts.some((a) => a.account_type === 'bank') && <p>Sin cuentas bancarias activas.</p>}
-      </section>
+
       <AdminDataTable columns={columns} rows={sessions} loading={loading} empty="Todavia no hay sesiones de caja." />
     </div>
   )

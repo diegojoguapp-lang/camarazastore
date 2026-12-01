@@ -77,7 +77,7 @@ export function CartDrawer({ cart, setCart, open, onClose }) {
       const phone = await getStorefrontWhatsapp()
       if (!phone) throw new Error('No hay WhatsApp comercial configurado.')
       saveStoredCustomer(customer)
-      window.location.assign(buildWhatsappUrl(phone, buildStoreOrderMessage(adjusted, customer)))
+      window.location.assign(buildWhatsappUrl(phone, buildStoreOrderMessage(adjusted, customer, crypto.randomUUID())))
     } catch (error) {
       setMessage(error.message || 'No se pudo verificar el pedido. Intenta nuevamente.')
     } finally {
@@ -112,9 +112,10 @@ export function CartDrawer({ cart, setCart, open, onClose }) {
             <label>Nota (opcional)<textarea rows="2" maxLength="300" value={customer.note} onChange={(event) => setCustomer((value) => ({ ...value, note: event.target.value }))} /></label>
           </section>
           <footer>
-            <p><span>Subtotal</span><strong>{formatGs(total)}</strong></p>
+            <p><span>Unidades</span><strong>{cart.reduce((sum,item) => sum + item.quantity,0)}</strong></p>
+            <p><span>Subtotal de productos</span><strong>{formatGs(total)}</strong></p>
             <small>Delivery a coordinar por WhatsApp</small>
-            <p className="sf-cart-total"><span>Total</span><strong>{formatGs(total)}</strong></p>
+            <p className="sf-cart-total"><span>Total de productos</span><strong>{formatGs(total)}</strong></p>
             <button className="sf-whatsapp-button" type="button" disabled={checking} onClick={buy}>{checking ? 'Verificando pedido...' : 'Comprar por WhatsApp'}</button>
             <button className="sf-text-button" type="button" disabled={checking} onClick={() => setCart([])}>Vaciar carrito</button>
           </footer>

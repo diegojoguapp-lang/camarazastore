@@ -5,8 +5,11 @@ import { AdminDataTable, AdminPageHeader, DateCell, MoneyCell, StickySummary } f
 import { getFinancialAccounts } from '../../lib/adminFinanceApi'
 import { confirmPurchase, getPurchase } from '../../lib/adminPurchasesApi'
 
+import { eanBars, printBarcodeLabels } from '../../lib/barcode'
+
 export function PurchaseDetail() {
   const { id } = useParams()
+  const [labelCounts, setLabelCounts] = useState({})
   const navigate = useNavigate()
   const [purchase, setPurchase] = useState(null)
   const [accounts, setAccounts] = useState([])
@@ -71,8 +74,17 @@ export function PurchaseDetail() {
 
       <div className="ax-detail-layout">
         <section className="ax-panel">
-          <h2>Items</h2>
+          <h2>Artículos recibidos</h2>
           <AdminDataTable columns={columns} rows={purchase.items || []} loading={false} empty="Sin items." />
+          {purchase.status === 'confirmed' && <details className="purchase-labels"><summary>Imprimir etiquetas de esta compra</summary>
+            {(purchase.items || []).map(item => <label key={item.id}>{item.product_name_snapshot}
+              {eanBars(item.product?.barcode || '') ? <input type="number" min="0" max="1000" aria-label={'Etiquetas de ' + item.product_name_snapshot} value={labelCounts[item.id] ?? item.quantity} onChange={event => setLabelCounts(previous => ({ ...previous, [item.id]: event.target.value }))}/>
+                : <Link to={'/admin/productos/' + item.product_id + '/editar'}>Configurar código de barras</Link>}</label>)}
+            <button type="button" className="secondary-button" onClick={() => {
+              const items = purchase.items.filter(item => eanBars(item.product?.barcode || '')).map(item => ({ name:item.product_name_snapshot, code:item.product.barcode, quantity:Number(labelCounts[item.id] ?? item.quantity) })).filter(item => item.quantity !== 0)
+              try { printBarcodeLabels(items) } catch (reason) { setError(reason.message) }
+            }}>Preparar impresión para GG-D420</button>
+          </details>}
         </section>
         <StickySummary
           title="Resumen"
@@ -94,7 +106,7 @@ export function PurchaseDetail() {
                   </select>
                 </label>
               )}
-              <button className="primary-button" type="submit" disabled={saving}><CheckCircle2 size={16} /> {saving ? 'Confirmando...' : 'Confirmar compra'}</button>
+              <button className="primary-button" type="submit" disabled={saving}><CheckCircle2 size={16} /> {saving ? 'Confirmando...' : 'Confirmar ingreso de mercadería'}</button>
             </form>
           ) : (
             <button className="secondary-button" type="button" onClick={() => navigate('/admin/compras')}>Volver a compras</button>

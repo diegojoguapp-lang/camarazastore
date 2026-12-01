@@ -126,6 +126,7 @@ export default function App() {
           <Route path="/panel/logros" element={<Panel><PanelAchievements /></Panel>} />
           <Route path="/panel/perfil" element={<Panel><PanelProfile /></Panel>} />
           <Route path="/admin" element={<Admin><AdminDashboard /></Admin>} />
+          <Route path="/admin/catalogo-mayorista" element={<Admin><TradeCatalog preview /></Admin>} />
           <Route path="/admin/productos" element={<Admin><ProductList /></Admin>} />
           <Route path="/admin/productos/nuevo" element={<Admin><ProductForm /></Admin>} />
           <Route path="/admin/productos/:id/editar" element={<Admin><ProductForm /></Admin>} />
@@ -135,7 +136,7 @@ export default function App() {
           <Route path="/admin/inventario/:productId" element={<Admin><InventoryHistory /></Admin>} />
           <Route path="/admin/proveedores" element={<Admin><SuppliersAdmin /></Admin>} />
           <Route path="/admin/finanzas" element={<Admin><FinanceAdmin /></Admin>} />
-          <Route path="/admin/caja" element={<RoleRoute role={registerRoles}>{profile => profile.role === 'admin' ? <AdminLayout><CashAdmin operatorId={profile.id} /></AdminLayout> : <Cashier />}</RoleRoute>} />
+          <Route path="/admin/caja" element={<RoleRoute role={registerRoles}>{profile => profile.role === 'admin' ? <main className="register-admin"><CashAdmin operatorId={profile.id} /></main> : <Cashier />}</RoleRoute>} />
           <Route path="/admin/gastos" element={<Admin><ExpensesAdmin /></Admin>} />
           <Route path="/admin/compras" element={<Admin><PurchasesAdmin /></Admin>} />
           <Route path="/admin/compras/nueva" element={<Admin><PurchaseForm /></Admin>} />

@@ -1,8 +1,10 @@
+import { readWebInquiry } from '../../lib/webInquiry'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, Plus, Save, Trash2, X } from 'lucide-react'
 import { MoneyInput } from '../../components/MoneyInput'
 import { AdminModal, AdminPageHeader, AdminStatusBadge } from '../../components/AdminUX'
+import { supabase } from '../../lib/supabase'
 import { createCustomer, getCustomerByPhone } from '../../lib/customerApi'
 import { getAdminSaleById } from '../../lib/adminSalesApi'
 import { getFinancialAccounts } from '../../lib/adminFinanceApi'
@@ -179,6 +181,34 @@ export function SaleForm() {
   const [saving, setSaving] = useState(false)
   const [commercialLocked, setCommercialLocked] = useState(false)
 
+  const [webText,setWebText] = useState('')
+  const [webReference,setWebReference] = useState('')
+  const [importing,setImporting] = useState(false)
+  async function importWeb(event) {
+    event.preventDefault()
+    setImporting(true)
+    setError('')
+    try {
+      const {reference, lines} = readWebInquiry(webText)
+      const existing = await supabase.from('sales').select('id').eq('web_request_id',reference).maybeSingle()
+      if (existing.error) throw existing.error
+      if (existing.data) { navigate('/admin/ventas/' + existing.data.id); return }
+      const {data,error:readError} = await supabase.from('products').select('id,name,model,wholesale_price,cost_price,admin_details:product_admin_details(sku,retail_price,publish_to_retail)').in('id',lines.map(([id])=>id)).eq('internal_status','active')
+      if (readError) throw readError
+      const items = lines.map(([id,quantity]) => {
+        const product = data.find(row=>row.id===id)
+        const details = Array.isArray(product?.admin_details) ? product.admin_details[0] : product?.admin_details
+        if (!product || !details?.publish_to_retail || !(details.retail_price > 0)) throw new Error('Un artículo ya no está publicado con precio minorista. Revisá el pedido con el cliente.')
+        return {...itemFromProduct({...product,admin_details:details}, 'direct'),quantity:Number(quantity)}
+      })
+      setSaleForm(previous=>({...previous,sale_type:'direct',reseller_id:'',customer_id:'',items}))
+      const extract = key => webText.split(/\r?\n/).find(line=>line.startsWith(key))?.slice(key.length).trim() || ''
+      setCustomerForm({...emptyCustomer,full_name:extract('Nombre: '),phone:extract('WhatsApp: '),city:extract('Ciudad/Zona: ')})
+      setWebReference(reference)
+      setWebText('')
+      setMessage('Consulta importada. Revisá los precios actuales y la entrega antes de guardar.')
+    } catch(reason) { setError(reason.message) } finally { setImporting(false) }
+  }
   const selectedReseller = resellers.find((item) => item.id === saleForm.reseller_id)
   const selectedProduct = products.find((item) => item.id === selectedProductId)
   const resellerResults = useMemo(() => {
@@ -349,6 +379,7 @@ export function SaleForm() {
     setSaleForm((prev) => ({ ...prev, items: prev.items.filter((_, itemIndex) => itemIndex !== index) }))
   }
   const validate = () => {
+    if (importing) return 'Esperá a que termine la importación.'
     if (commercialLocked) return 'Esta venta ya esta finalizada o tiene comision pagada. No se pueden editar datos comerciales.'
     if (saleForm.sale_type === 'reseller' && !saleForm.reseller_id) return 'Selecciona un revendedor.'
     if (!customerForm.full_name.trim()) return 'Nombre del cliente es obligatorio.'
@@ -372,7 +403,7 @@ export function SaleForm() {
       const quantity = Number(item.quantity)
       if (!Number.isInteger(quantity) || quantity <= 0) return 'La cantidad debe ser un numero entero mayor a cero.'
       if (numberValue(item.unit_sale_price) < 0) return 'El precio no puede ser negativo.'
-      if (saleForm.sale_type === 'reseller' && numberValue(item.unit_sale_price) < numberValue(item.wholesale_price_snapshot)) return `El precio de venta no puede ser menor al precio mayorista de ${formatGs(item.wholesale_price_snapshot)}.`
+      if (saleForm.sale_type === 'reseller' && numberValue(item.unit_sale_price) < numberValue(item.wholesale_price_snapshot)) return `El precio de venta no puede ser menor a la base de reventa de ${formatGs(item.wholesale_price_snapshot)}.`
       if (saleForm.sale_type === 'wholesale' && !Number(item.unit_sale_price)) return 'Cargá el precio mayorista del producto.'
       if (item.retail_missing) return 'Hay productos sin precio minorista interno. Carga un precio o revisa el producto.'
     }
@@ -429,7 +460,7 @@ export function SaleForm() {
         fulfillment_type: fulfillmentType,
         items: saleForm.items.map((item) => ({ product_id: item.product_id, quantity: Number(item.quantity), unit_sale_price: Number(item.unit_sale_price || 0) }))
       }
-      const result = await saveOperationSale(editing ? id : null, payload)
+      const result = webReference ? { id:await operationRpc('admin_save_web_request', {p_reference:webReference,p_payload:payload}) } : await saveOperationSale(editing ? id : null, payload)
       setMessage(editing ? 'Venta actualizada.' : 'Venta creada correctamente.')
       navigate(`/admin/ventas/${result.id || id}`)
     } catch (err) {
@@ -445,7 +476,7 @@ export function SaleForm() {
   return (
     <div className="admin-page ax-page ax-sale-desktop-page">
       <AdminPageHeader
-        title={editing ? 'Editar venta' : 'Nueva venta'}
+        title={editing ? 'Editar pedido' : 'Crear pedido'}
         description="Carga de pedido multiproducto optimizada para administracion de escritorio."
         actions={<Link className="secondary-button" to="/admin/ventas"><ArrowLeft size={16} /> Volver</Link>}
       />
@@ -453,14 +484,15 @@ export function SaleForm() {
       {message && <div className="toast">{message}</div>}
       {commercialLocked && <div className="warning-box">Venta finalizada o con comision pagada. Los datos comerciales quedan solo lectura.</div>}
 
+      {!editing && !saleForm.items.length && !webReference && <details className="ax-panel"><summary>Importar consulta de la tienda web</summary><form onSubmit={importWeb}><label>Mensaje recibido por WhatsApp<textarea value={webText} onChange={e=>setWebText(e.target.value)} required /></label><button disabled={importing} type="submit">{importing ? 'Buscando artículos…' : 'Cargar consulta'}</button></form></details>}
       <form className="ax-sale-form ax-sale-form-full" onSubmit={requestConfirmation}>
         <section className="form-section ax-erp-section">
           <div className="ax-section-heading">
             <h2>Tipo y revendedor</h2>
             <div className="ax-quick-filters">
-              <button type="button" className={saleForm.sale_type === 'direct' ? 'active' : ''} disabled={commercialLocked} onClick={() => changeSaleType('direct')}>Cliente final</button>
-              <button type="button" className={saleForm.sale_type === 'wholesale' ? 'active' : ''} disabled={commercialLocked} onClick={() => changeSaleType('wholesale')}>Mayorista</button>
-              <button type="button" className={saleForm.sale_type === 'reseller' ? 'active' : ''} disabled={commercialLocked} onClick={() => changeSaleType('reseller')}>Revendedor</button>
+              <button type="button" className={saleForm.sale_type === 'direct' ? 'active' : ''} disabled={commercialLocked || Boolean(webReference)} onClick={() => changeSaleType('direct')}>Cliente final</button>
+              <button type="button" className={saleForm.sale_type === 'wholesale' ? 'active' : ''} disabled={commercialLocked || Boolean(webReference)} onClick={() => changeSaleType('wholesale')}>Mayorista</button>
+              <button type="button" className={saleForm.sale_type === 'reseller' ? 'active' : ''} disabled={commercialLocked || Boolean(webReference)} onClick={() => changeSaleType('reseller')}>Revendedor</button>
             </div>
           </div>
           {saleForm.sale_type === 'reseller' && (
@@ -586,7 +618,7 @@ export function SaleForm() {
             <label>Estado inicial<select value={saleForm.status} onChange={(event) => setSale('status', event.target.value)}>{visibleStatuses.map((status) => <option key={status} value={status}>{saleStatusLabel(status)}</option>)}</select></label>
             {saleForm.status === 'cancelled' && <><CancellationFields reason={saleForm.cancellation_reason} onChange={(value) => setSale('cancellation_reason', value)} /><label>Nota de cancelacion<textarea value={saleForm.cancellation_note} onChange={(event) => setSale('cancellation_note', event.target.value)} /></label></>}
             <label>Fecha de operacion<input type="date" value={saleForm.operation_date || ''} disabled={commercialLocked} onChange={(event) => setSale('operation_date', event.target.value)} required /></label>
-            <div className="ax-quick-filters">{[[businessDate(), 'Hoy'], [shiftDate(businessDate(), 1), 'Manana']].map(([date, label]) => <button key={date} type="button" disabled={commercialLocked} className={saleForm.operation_date === date ? 'active' : ''} onClick={() => setSale('operation_date', date)}>{label}</button>)}</div>
+            <div className="ax-quick-filters">{[[businessDate(), 'Hoy'], [shiftDate(businessDate(), 1), 'Mañana']].map(([date, label]) => <button key={date} type="button" disabled={commercialLocked} className={saleForm.operation_date === date ? 'active' : ''} onClick={() => setSale('operation_date', date)}>{label}</button>)}</div>
           </div>
           <label>Notas internas<textarea value={saleForm.admin_notes || ''} onChange={(event) => setSale('admin_notes', event.target.value)} /></label>
           <label>Notas visibles para revendedor<textarea value={saleForm.reseller_visible_notes || ''} onChange={(event) => setSale('reseller_visible_notes', event.target.value)} /></label>
@@ -609,7 +641,7 @@ export function SaleForm() {
 
         <div className="ax-form-footer">
           <Link className="secondary-button" to="/admin/ventas">Cancelar</Link>
-          <button className="primary-button" type="submit" disabled={saving || commercialLocked}><Save size={18} /> Guardar venta</button>
+          <button className="primary-button" type="submit" disabled={saving || commercialLocked}><Save size={18} /> Guardar pedido</button>
         </div>
       </form>
 

@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { Eye, Pencil, Plus, Trash2 } from 'lucide-react'
 import { AdminDataTable, AdminPageHeader, MoneyCell, RowActions } from '../../components/AdminUX'
 import { deleteProduct, getProducts, updateProductStatus } from '../../lib/api'
 import { getProductAdminDetailsList } from '../../lib/adminInventoryApi'
-import { calculateProfit, imageFallback, internalStatusLabel } from '../../lib/utils'
+import { printBarcode, eanBars } from '../../lib/barcode'
+import { imageFallback, internalStatusLabel } from '../../lib/utils'
 
 export function ProductList() {
+  const savedProduct = useLocation().state?.savedProduct
   const [products, setProducts] = useState([])
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -78,6 +80,7 @@ export function ProductList() {
         actions={<Link className="primary-button" to="/admin/productos/nuevo"><Plus size={16} /> Agregar producto</Link>}
       />
 
+      {savedProduct && <div className="ax-panel" role="status"><strong>{savedProduct.name} · Guardado</strong> {eanBars(savedProduct.barcode || '') && <button type="button" onClick={() => { try { printBarcode(savedProduct.name,savedProduct.barcode) } catch(reason) { setError(reason.message) } }}>Imprimir etiqueta</button>} <Link to="/admin/productos/nuevo">Agregar otro producto</Link></div>}
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
 
@@ -103,17 +106,13 @@ export function ProductList() {
           { key: 'product', label: 'Producto', render: (product) => (
             <div className="table-product">
               <img src={product.main_image_url || '/placeholder.svg'} alt={product.name} width="44" height="44" loading="lazy" decoding="async" onError={imageFallback} />
-              <div><strong>{product.name}</strong><span>{product.brand} {product.model}</span></div>
+              <div><strong>{product.name}</strong><span>{product.admin_details?.sku || product.model}</span></div>
             </div>
           ) },
-          { key: 'category', label: 'Categoria', render: (product) => product.category || '-' },
+          { key: 'retail', label: 'Minorista', align: 'right', render: p => p.admin_details?.retail_price ? <MoneyCell value={p.admin_details.retail_price}/> : '—' },
           { key: 'trade_price', label: 'Mayorista', align: 'right', render: p => p.trade_price ? <MoneyCell value={p.trade_price}/> : '—' },
           { key: 'wholesale', label: 'Base de reventa', align: 'right', render: (product) => <MoneyCell value={product.wholesale_price} /> },
-          { key: 'suggested', label: 'Sugerido', align: 'right', render: (product) => <MoneyCell value={product.suggested_price} /> },
-          { key: 'profit', label: 'Ganancia', align: 'right', render: (product) => <MoneyCell value={calculateProfit(product)} /> },
           { key: 'channels', label: 'Canales', render: (product) => <span className="channel-pill">{channelLabel(product)}</span> },
-          { key: 'featured', label: 'Destacado', render: (product) => product.is_featured ? 'Si' : 'No' },
-          { key: 'order', label: 'Orden', render: (product) => Number(product.sort_priority || 0) },
           { key: 'status', label: 'Estado', render: (product) => <span className="admin-status">{product.public_stock_status === 'agotado' ? 'Agotado' : internalStatusLabel(product.internal_status)}</span> },
           { key: 'actions', label: 'Acciones', render: (product) => (
             <RowActions>

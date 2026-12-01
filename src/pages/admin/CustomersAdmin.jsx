@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Eye, Search } from 'lucide-react'
-import { AdminDataTable, AdminMetric, AdminPageHeader, AdminStatusBadge, FilterToolbar, MoneyCell, RowActions } from '../../components/AdminUX'
+import { Search } from 'lucide-react'
+import { AdminDataTable, AdminMetric, AdminPageHeader, AdminStatusBadge, FilterToolbar, MoneyCell } from '../../components/AdminUX'
 import { getCustomers } from '../../lib/customerApi'
 import { getAdminSales } from '../../lib/adminSalesApi'
 import { formatDatePy } from '../../lib/dateUtils'
@@ -64,7 +64,6 @@ export function CustomersAdmin() {
     { key: 'last', label: 'Ultima compra', render: (customer) => formatDatePy(metrics.get(customer.id)?.last) },
     { key: 'failed', label: 'Fallidas', align: 'right', render: (customer) => metrics.get(customer.id)?.failed || 0 },
     { key: 'advance', label: 'Pago adelantado', render: (customer) => customer.requires_advance_payment ? <AdminStatusBadge tone="warning">Si</AdminStatusBadge> : <AdminStatusBadge>No</AdminStatusBadge> },
-    { key: 'actions', label: 'Acciones', render: (customer) => <RowActions><Link to={`/admin/clientes/${customer.id}`}><Eye size={14} /> Ver</Link></RowActions> }
   ]
 
   return (

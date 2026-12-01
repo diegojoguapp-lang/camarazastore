@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { businessDate } from '../../lib/operationDates'
 import { Search } from 'lucide-react'
-import { AdminDataTable, AdminMetric, AdminPageHeader, DateCell, FilterToolbar, MoneyCell, RowActions } from '../../components/AdminUX'
+import { AdminDataTable, AdminMetric, AdminPageHeader, DateCell, FilterToolbar, MoneyCell } from '../../components/AdminUX'
 import { getFinancialAccounts } from '../../lib/adminFinanceApi'
 import { createExpense, getExpenseCategories, getExpenses } from '../../lib/adminExpensesApi'
 
-const emptyForm = { category_id: '', account_id: '', description: '', amount: '', expense_date: new Date().toISOString().slice(0, 10), notes: '' }
+const emptyForm = { category_id: '', account_id: '', description: '', amount: '', expense_date: businessDate(), notes: '' }
 
 export function ExpensesAdmin() {
+  const [adding, setAdding] = useState(false)
   const [expenses, setExpenses] = useState([])
   const [categories, setCategories] = useState([])
   const [accounts, setAccounts] = useState([])
@@ -48,6 +51,7 @@ export function ExpensesAdmin() {
       setError('')
       await createExpense(form)
       setForm(emptyForm)
+      setAdding(false)
       setMessage('Gasto registrado correctamente.')
       await load()
     } catch (err) {
@@ -61,13 +65,13 @@ export function ExpensesAdmin() {
     { key: 'description', label: 'Descripcion' },
     { key: 'account', label: 'Cuenta', render: (row) => row.account?.name || '-' },
     { key: 'amount', label: 'Monto', align: 'right', render: (row) => <MoneyCell value={row.amount} /> },
-    { key: 'status', label: 'Estado', render: (row) => row.status },
-    { key: 'actions', label: 'Acciones', render: () => <RowActions><span>No borrar</span></RowActions> }
+    { key: 'movement', label: 'Movimiento', render: row => <Link to={'/admin/finanzas?gasto=' + row.id}>Ver movimiento</Link> },
+    { key: 'status', label: 'Estado', render: (row) => row.status === 'confirmed' ? 'Confirmado' : 'Anulado' },
   ]
 
   return (
     <div className="admin-page ax-page">
-      <AdminPageHeader eyebrow="Finanzas" title="Gastos" description="Gastos confirmados con movimiento financiero transaccional." />
+      <AdminPageHeader eyebrow="Finanzas" title="Gastos" actions={<button type="button" className="primary-button" onClick={() => setAdding(!adding)}>{adding ? 'Volver al historial' : 'Registrar gasto'}</button>} />
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
 
@@ -77,7 +81,7 @@ export function ExpensesAdmin() {
         <AdminMetric label="Anulados" value={summary.cancelled} />
       </div>
 
-      <section className="ax-panel">
+      {adding && <section className="ax-panel">
         <h2>Nuevo gasto</h2>
         <form className="expense-form-pro" onSubmit={submit}>
           <label>Categoria<select value={form.category_id} onChange={(e) => setForm((p) => ({ ...p, category_id: e.target.value }))} required><option value="">Seleccionar</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -88,7 +92,7 @@ export function ExpensesAdmin() {
           <label className="expense-note-field">Nota<textarea value={form.notes} onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))} rows="3" /></label>
           <div className="expense-actions"><button className="primary-button" type="submit">Guardar gasto</button></div>
         </form>
-      </section>
+      </section>}
 
       <FilterToolbar>
         <label className="ax-search-field"><Search size={15} /><input placeholder="Buscar gastos" value={filters.search} onChange={(e) => setFilters((p) => ({ ...p, search: e.target.value }))} /></label>
