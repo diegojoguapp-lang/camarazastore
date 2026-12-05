@@ -23,7 +23,6 @@ const blank = {
   method: 'cash',
   tender: '',
   bank: '',
-  reference: '',
   payer: '',
   confirmedAt: '',
 }
@@ -86,7 +85,7 @@ export function TransferSlip({ ticket }) {
     <div>Al banco: {slip.bank}</div>
     <div>Hora recibida: {new Date(slip.at).toLocaleString('es-PY', {timeZone:'America/Asuncion',hour12:false})}</div>
     <div>De cliente: {slip.payer}</div>
-    <div>Referencia: {slip.reference}</div>
+    {slip.reference && <div>Referencia: {slip.reference}</div>}
     <div className="transfer-sign">Firma de quien confirmó la recepción</div>
   </article>
 }
@@ -107,7 +106,7 @@ export function ShiftTransfers({ sessionId }) {
     <summary>Conciliar transferencias del turno</summary>
     {error ? <p role="alert">{error}</p> : rows === null ? <p>Cargando…</p> : <>
       <p>{rows.length} comprobantes · {formatGs(rows.reduce((sum,row)=>sum+Number(row.transfer_slip.amount),0))}</p>
-      {rows.map(row=><p key={row.number}><b>Ticket {row.number}</b> · {row.transfer_slip.payer} · {row.transfer_slip.bank} · {row.transfer_slip.reference} · {formatGs(row.transfer_slip.amount)}</p>)}
+      {rows.map(row=><p key={row.number}><b>Ticket {row.number}</b> · {row.transfer_slip.payer} · {row.transfer_slip.bank} · {row.transfer_slip.reference && <>{row.transfer_slip.reference} · </>}{formatGs(row.transfer_slip.amount)}</p>)}
     </>}
   </details>
 }
@@ -294,7 +293,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     setTicket(null)
   }
   function field(k, v) {
-    setDraft((d) => ({ ...d, ...(['method','bank','reference','payer'].includes(k) ? {confirmedAt:''} : {}), [k]: v }))
+    setDraft((d) => ({ ...d, ...(['method','bank','payer'].includes(k) ? {confirmedAt:''} : {}), [k]: v }))
   }
   function add(product) {
     setDraft((d) => {
@@ -402,7 +401,6 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       expected: total,
       bank,
       tender,
-      reference: draft.reference,
       ...(bank > 0 ? {payer:draft.payer.trim(),confirmed_at:draft.confirmedAt} : {}),
       items: draft.items.map((l, ord) => ({ id: l.product_id, qty: l.qty, quoted: l.price, ord })),
     }
@@ -413,7 +411,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     cash >= 0 &&
     tender >= cash &&
     (draft.method !== 'mixed' || (cash > 0 && bank > 0)) &&
-    (!bank || Boolean(draft.reference.trim() && draft.payer.trim() && confirmed)) &&
+    (!bank || Boolean(draft.payer.trim() && confirmed)) &&
     (draft.channel !== 'wholesale' || Boolean(draft.buyer.trim()))
   return (
     <div className="pos-sale">
@@ -642,18 +640,8 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
             )}
             {draft.method !== 'cash' && (
               <fieldset className="pos-transfer-fields"><legend>Transferencia</legend>
-              <label>De cliente o titular de la cuenta<input required disabled={frozen} maxLength={180} value={draft.payer} onChange={event=>field('payer',event.target.value)}/></label>
-              <label>
-                Referencia de transferencia acreditada
-                <input
-                  required
-                  maxLength="120"
-                  disabled={frozen}
-                  value={draft.reference}
-                  onChange={(e) => field('reference', e.target.value)}
-                />
-              </label>
-              <label className="pos-bank-check"><input type="checkbox" disabled={frozen || !bank || !draft.reference.trim() || !draft.payer.trim()} checked={confirmed} onChange={event => { const at = event.target.checked ? new Date().toISOString() : ''; setDraft(d => ({...d, confirmedAt:at, confirmedAmount:bank})) }}/>Administración confirmó la recepción de {formatGs(bank)}</label>
+              <label>Nombre del cliente o titular de la cuenta<input required disabled={frozen} maxLength={180} value={draft.payer} onChange={event=>field('payer',event.target.value)}/></label>
+              <label className="pos-bank-check"><input type="checkbox" disabled={frozen || !bank || !draft.payer.trim()} checked={confirmed} onChange={event => { const at = event.target.checked ? new Date().toISOString() : ''; setDraft(d => ({...d, confirmedAt:at, confirmedAmount:bank})) }}/>Administración confirmó la recepción de {formatGs(bank)}</label>
               </fieldset>
             )}
             {draft.method !== 'transfer' && (

@@ -35,9 +35,18 @@ begin
   ticket:=public.pos_checkout(turn,key,body);
   assert not (ticket ? 'transfer_slip') and public.pos_checkout(turn,key,body)=ticket;
   key:=gen_random_uuid();
-  body:=jsonb_build_object('channel','counter','bank',100000,'reference','QA-TRANSFER','payer','Comprador QA','confirmed_at',now(),'tender',0,'expected',100000,
+  body:=jsonb_build_object('channel','counter','bank',100000,'payer','Comprador QA','confirmed_at',now(),'tender',0,'expected',100000,
     'items',jsonb_build_array(jsonb_build_object('id',product,'qty',1,'quoted',100000)));
+  rejected:=false;
+  begin perform public.pos_checkout(turn,key,body-'payer');
+  exception when others then rejected:=sqlerrm like '%nombre del cliente%'; end;
+  assert rejected;
+  rejected:=false;
+  begin perform public.pos_checkout(turn,key,body-'confirmed_at');
+  exception when others then rejected:=sqlerrm like '%recepción%'; end;
+  assert rejected;
   ticket:=public.pos_checkout(turn,key,body);
+  assert not ((ticket->'transfer_slip') ? 'reference');
   assert public.pos_checkout(turn,key,body)=ticket and (ticket#>>'{transfer_slip,amount}')::numeric=100000;
   assert ticket#>>'{transfer_slip,bank}'='Banco QA' and ticket#>>'{transfer_slip,payer}'='Comprador QA';
   assert (select count(*) from public.drawer_transfers(turn))=1;
@@ -57,6 +66,7 @@ begin
   body:=jsonb_set(jsonb_set(body,'{bank}','40000'),'{tender}','60000');
   ticket:=public.pos_checkout(turn,gen_random_uuid(),body);
   assert (ticket#>>'{transfer_slip,amount}')::numeric=40000 and (ticket->>'cash')::numeric=60000;
+  assert not ((ticket->'transfer_slip') ? 'reference');
   assert (select in_drawer from public.admin_drawer_funds() where session_id=turn)=360000;
   perform public.admin_close_cash_session(turn,359000,false,'Faltante QA');
   assert commercial_private.account_cash_total(till)=2309000;
