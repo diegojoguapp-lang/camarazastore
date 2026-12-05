@@ -1,3 +1,4 @@
+import { matchesWords } from '../../lib/recordSearch'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { businessDate } from '../../lib/operationDates'
@@ -23,7 +24,7 @@ export function ExpensesAdmin() {
     try {
       setLoading(true)
       const [expenseRows, categoryRows, accountRows] = await Promise.all([
-        getExpenses(filters),
+        getExpenses({...filters, search:''}),
         getExpenseCategories(),
         getFinancialAccounts()
       ])
@@ -101,7 +102,7 @@ export function ExpensesAdmin() {
         <button className="secondary-button" type="button" onClick={load}>Filtrar</button>
       </FilterToolbar>
 
-      <AdminDataTable columns={columns} rows={expenses} loading={loading} empty="Todavia no hay gastos." />
+      <AdminDataTable columns={columns} rows={expenses.filter(r=>matchesWords([r.description,r.notes,r.category?.name,r.account?.name,r.amount,r.expense_date].join(' '),filters.search))} loading={loading} empty="Todavia no hay gastos." />
     </div>
   )
 }

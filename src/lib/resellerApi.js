@@ -1,3 +1,4 @@
+import { allPages } from './recordSearch'
 import { supabase, isSupabaseConfigured } from './supabase'
 
 function requireSupabase() {
@@ -19,14 +20,11 @@ async function functionError(error, fallback) {
 
 export async function getResellers() {
   requireSupabase()
-  const { data, error } = await supabase
+  return allPages(supabase
     .from('profiles')
     .select('id,reseller_code,email,full_name,phone,city,is_active,created_at')
     .eq('role', 'reseller')
-    .order('created_at', { ascending: false })
-
-  if (error) throw error
-  return data || []
+    .order('created_at', { ascending: false }).order('id'))
 }
 
 export async function createReseller(payload) {

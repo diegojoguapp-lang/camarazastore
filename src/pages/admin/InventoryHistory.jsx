@@ -80,7 +80,7 @@ export function InventoryHistory() {
       )}
       <AdminDataTable
         columns={columns}
-        rows={movements}
+        searchLabel="Buscar movimiento" searchText={r=>[r.reason,r.notes,r.source_type,movementTypeLabel(r.movement_type),r.actor_name,r.created_at].join(' ')} rows={movements}
         loading={loading}
         empty="Todavia no existen movimientos para este producto."
       />

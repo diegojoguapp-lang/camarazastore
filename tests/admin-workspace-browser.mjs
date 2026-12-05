@@ -16,6 +16,14 @@ export const isSupabaseConfigured = true
 export const supabase = { ...operations, async rpc(name,args) {
   if(name === 'cashier_register') return {data:{state:'open',id:'turn-qa',account:'Caja de prueba'}}
   if(name === 'pos_find_with_photo') return {data:[{product_id:'p1',name:'Producto de prueba',code:'123',price:50000,main_image_url:'/demo-ecopower.png'}]}
+  if(name === 'pos_checkout') {
+    const body=args.p_body
+    return {data:{number:901,at:body.confirmed_at,lines:[{name:'Producto de prueba',price:50000,qty:2,subtotal:body.expected}],
+      bank:body.bank,total:body.expected,cash:0,client_code:'MI',register:'Caja de prueba',
+      transfer_slip:{amount:body.bank,at:body.confirmed_at,bank:'Banco QA',payer:body.payer,reference:body.reference}}}
+  }
+  if(name === 'trade_catalog') return {data:[{id:'p1',name:'Auto QA',price:45000,available:2}]}
+  if(name === 'admin_drawer_funds') return {data:[]}
   if(name === 'get_admin_business_dashboard') return business.rpc(name,args)
   if(name === 'admin_commission_balances_v2') return {data:[{available:120000}]}
   if(name === 'admin_business_search') return {data: args.p_term === 'cliente externo' ?
@@ -148,6 +156,10 @@ try {
     await open('/admin/caja')
     await until("document.querySelector('.pos-terminal .pos-scan input')")
     assert.equal(await evaluate("Boolean(document.querySelector('.cz-admin-sidebar,.admin-sidebar'))"), false)
+    await type('.pos-scan input','producto prueba')
+    await until("document.querySelector('#pos-products [role=option] img')?.naturalWidth > 0")
+    await click('#pos-products [role=option]')
+    await until("document.querySelector('.pos-sale tbody tr')?.innerText.includes('Producto de prueba')")
     await type('.pos-scan input','123')
     await click('.pos-scan button')
     await until("document.querySelector('.register-photo img')?.naturalWidth > 0")
@@ -157,12 +169,33 @@ try {
     assert.equal(await evaluate("document.activeElement.value"), '10.000.000')
     const registerShot = await send('Page.captureScreenshot',{format:'png'})
     await writeFile(join(profile,'caja-' + role + '.png'), Buffer.from(registerShot.data,'base64'))
+    await evaluate("(() => {const el=document.querySelector('.pos-payment select');el.value='transfer';el.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    await until("document.querySelector('.pos-bank-check')")
+    await type('.pos-transfer-fields input[maxlength="180"]','Titular QA')
+    await type('.pos-transfer-fields input[maxlength="120"]','QA-901')
+    await until("document.querySelector('.pos-payment button.primary-button').disabled")
+    await click('.pos-bank-check input')
+    await type('.pos-sale tbody input[type=number]','3')
+    await until("document.querySelector('.pos-payment button.primary-button').disabled && !document.querySelector('.pos-bank-check input').checked")
+    await click('.pos-bank-check input')
+    await click('.pos-payment button.primary-button')
+    await until("document.querySelector('.pos-paper .transfer-sign') && document.querySelector('.pos-paper').textContent.includes('Titular QA')")
+    await send('Emulation.setEmulatedMedia',{media:'print'})
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.pos-paper')).display !== 'none' && getComputedStyle(document.querySelector('#root')).display === 'none'"),true)
+    await send('Emulation.setEmulatedMedia',{media:'screen'})
     if (role === 'cashier') {
       await open('/admin/productos')
       await until("location.pathname === '/login'")
       await evaluate("localStorage.removeItem('camaraza.pos.turn-qa')")
     }
   }
+  await evaluate("sessionStorage.setItem('qa-role','reseller')")
+  await open('/')
+  await until("document.querySelector('.reventa-links nav a')")
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.reventa-links nav a'),a=>a.textContent)"),
+    ['Ver catálogo','Precio mayorista','Videos de ayuda','Contactar por WhatsApp','Redes sociales','Reglas para revendedores'])
+  await click('a[href="/precio-mayorista"]')
+  await until("document.querySelector('.trade-minimum')?.innerText.includes('1.000.000 Gs') && document.querySelector('.cz-card-copy')?.innerText.includes('45.000')")
   console.log('Caja para cajero y administrador, acceso restringido, foto, efectivo y consulta web verificados.');
   console.log('Admin: dashboard, datos, teclado, menú móvil y filtro verificados a 320/390/768/1366 px. Capturas: '+profile)
 } finally {

@@ -4,7 +4,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { signOut } from '../lib/roles'
 import { formatGs } from '../lib/utils'
-import { RegisterTerminal, ClosedReceipts, hasRegisterDraft } from './RegisterSales'
+import { RegisterTerminal, ClosedReceipts, ShiftTransfers, hasRegisterDraft } from './RegisterSales'
 import { FullscreenButton } from '../components/FullscreenButton'
 
 async function register(action='view',params={}) {
@@ -100,9 +100,10 @@ export function Cashier() {
         </button>
       </section>
     ) : <>
-    <section><h2>{open?'Cerrar turno':'Abrir turno'}</h2>{open&&<p>Fondo inicial {formatGs(turn.opening)} · Movimientos netos {formatGs(turn.net)} · Esperado <strong>{formatGs(turn.expected)}</strong></p>}
-    <form onSubmit={e=>{e.preventDefault();act(open?'close':'open')}}><label>{open?'Efectivo contado al cierre':'Fondo inicial contado'} (Gs.)<GuaraniInput ref={openingAmount} required value={amount} onAmount={setAmount}/></label>
-    {open&&amount!==''&&Number(amount)!==Number(turn.expected)&&<label>Diferencia {formatGs(Number(amount)-turn.expected)} · Motivo<input required value={note} onChange={e=>setNote(e.target.value)}/></label>}
+    <section><h2>{open?'Cerrar turno':'Abrir turno'}</h2>{open&&<p>Fondo inicial {formatGs(turn.opening)} · {turn.float ? 'Cobros en efectivo' : 'Movimientos netos'} {formatGs(turn.net)} · Esperado <strong>{formatGs(turn.expected)}</strong></p>}
+    {open && <ShiftTransfers sessionId={turn.id}/>}
+    <form onSubmit={e=>{e.preventDefault();act(open?'close':'open')}}><label>{open?'Efectivo contado al cierre':'Fondo de vuelto contado'} (Gs.)<GuaraniInput ref={openingAmount} required value={amount} onAmount={setAmount}/></label>
+    {open&&amount!==''&&Number(amount)!==Number(turn.expected)&&<label>Diferencia {formatGs(Number(amount)-turn.expected)} · {turn.float ? 'Motivo del ajuste de efectivo' : 'Motivo'}<input required value={note} onChange={e=>setNote(e.target.value)}/></label>}
     <button className="primary-button" disabled={busy}>{open?'Registrar cierre':'Abrir caja'}</button></form></section></>}
     {turn && !open && <ClosedReceipts/>}</main>
 }

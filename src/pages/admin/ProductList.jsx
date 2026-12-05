@@ -100,7 +100,7 @@ export function ProductList() {
 
       <AdminDataTable
         loading={loading}
-        rows={filteredProducts}
+        searchLabel="Buscar producto por nombre o código" searchText={r=>[r.name,r.barcode,r.admin_details?.sku,r.brand,r.model,r.category].join(' ')} rows={filteredProducts}
         empty="Todavia no cargaste productos."
         columns={[
           { key: 'product', label: 'Producto', render: (product) => (

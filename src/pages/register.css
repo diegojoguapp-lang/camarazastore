@@ -274,3 +274,17 @@
   .pos-columns th:nth-child(3) { text-align:right; }
   @media(min-width:821px) and (max-height:800px) { .cashier-workspace { padding-block:20px; } .cashier-workspace > header {padding-bottom:12px;margin-bottom:12px;} .cashier-workspace .pos-heading {margin:12px 0;} .pos-columns form.pos-payment {gap:10px;} .register-total {padding:15px 18px;} }
 }
+
+.pos-ticket.transfer-slip { border-top:2px dashed #000; margin-top:6mm; padding-top:5mm; break-inside:avoid; color:#000; }
+.pos-ticket .transfer-sign { border-top:1px solid #000; margin-top:14mm; padding-top:2mm; text-align:center; }
+@media print { .pos-paper .transfer-slip { padding-top:4mm; } }
+.pos-transfer-fields { display:grid; gap:.65rem; padding:1rem; min-width:0; border:1px solid #d1d5db; border-radius:10px; }
+.pos-transfer-fields .pos-bank-check { display:flex; align-items:center; gap:.65rem; }
+.pos-bank-check input[type=checkbox] { width:1.15rem; height:1.15rem; min-height:0; flex:none; }
+.pos-scan label:only-of-type { flex:1; }
+.register-results button[aria-selected=true] { outline:2px solid #245580; outline-offset:-2px; }
+.shift-transfers { padding-block:1rem; }
+.shift-transfers summary { cursor:pointer; font-weight:650; }
+
+.pos-ticket-search { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.pos-ticket-search input { width:8em; }

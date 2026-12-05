@@ -1,8 +1,9 @@
+import { matchesWords } from '../../lib/recordSearch'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowDownLeft, ArrowUpRight, Landmark, Plus, Repeat, Search } from 'lucide-react'
 import { AdminDataTable, AdminMetric, AdminModal, AdminPageHeader, DateCell, FilterToolbar, MoneyCell } from '../../components/AdminUX'
-import { createAccountTransfer, createManualMovement, getFinancialAccounts, getFinancialDashboard, getFinancialMovements, saveFinancialAccount } from '../../lib/adminFinanceApi'
+import { createAccountTransfer, createManualMovement, getFinancialAccounts, getDrawerFunds, getFinancialDashboard, getFinancialMovements, saveFinancialAccount } from '../../lib/adminFinanceApi'
 import { formatGs } from '../../lib/utils'
 import { getCollectionSettings, operationRpc } from '../../lib/operationApi'
 
@@ -39,13 +40,17 @@ export function FinanceAdmin() {
   const load = async () => {
     try {
       setLoading(true)
-      const [dashboardData, accountRows, movementRows, settings] = await Promise.all([
+      const [dashboardData, accountRows, movementRows, settings, funds] = await Promise.all([
         getFinancialDashboard().catch(() => ({})),
         getFinancialAccounts(),
-        getFinancialMovements({...filters, expenseId}), getCollectionSettings()
+        getFinancialMovements({...filters, search:'', expenseId}), getCollectionSettings(), getDrawerFunds()
       ])
       setDashboard(dashboardData || {})
-      setAccounts(accountRows)
+      const assigned = new Map(funds.map(fund => [fund.account_id, fund]))
+      setAccounts(accountRows.map(account => {
+        const fund = assigned.get(account.id)
+        return {...account, current_balance:fund?.account_total ?? account.current_balance, inDrawer:Number(fund?.in_drawer || 0), legacyTurn:fund?.uses_float === false}
+      }))
       setMovements(movementRows)
       setDefaults(settings)
     } catch (err) {
@@ -111,8 +116,8 @@ export function FinanceAdmin() {
     { key: 'type', label: 'Tipo', render: (row) => row.destination ? 'Transferencia interna' : movementNames[row.movement_type] || row.movement_type },
     { key: 'description', label: 'Descripcion' },
     { key: 'account', label: 'Cuenta', render: (row) => row.destination ? row.account.name + ' → ' + row.destination.account.name : row.account?.name || '-' },
-    { key: 'income', label: 'Entrada', align: 'right', render: (row) => (row.direction === 'income' || row.destination) ? <MoneyCell value={row.amount} /> : '-' },
-    { key: 'expense', label: 'Salida', align: 'right', render: (row) => row.direction === 'expense' ? <MoneyCell value={row.amount} /> : '-' },
+    { key: 'income', label: 'Entrada', align: 'right', render: (row) => (row.direction === 'income' || row.destination) ? <span className={row.transfer_id ? '' : 'finance-income'}><MoneyCell value={row.amount} /></span> : '-' },
+    { key: 'expense', label: 'Salida', align: 'right', render: (row) => row.direction === 'expense' ? <span className={row.transfer_id ? '' : 'finance-expense'}><MoneyCell value={row.amount} /></span> : '-' },
     { key: 'source', label: 'Origen', render: (row) => ({manual:'Manual',sale:'Venta',transfer:'Entre cuentas',expense:'Gasto',purchase:'Compra',cash_session:'Turno de caja',commission_payment:'Comisiones'})[row.source_type] || row.source_type }
   ]
 
@@ -124,8 +129,8 @@ export function FinanceAdmin() {
 
       <div className="ax-metric-grid">
         <AdminMetric label="Dinero actual" value={formatGs(totals.money)} featured />
-        <AdminMetric label="Ingresos del mes" value={<MoneyCell value={dashboard.month_income || 0} />} />
-        <AdminMetric label="Egresos del mes" value={<MoneyCell value={dashboard.month_expense || 0} />} />
+        <AdminMetric label="Ingresos del mes" value={<span className="finance-income"><MoneyCell value={dashboard.month_income || 0} /></span>} />
+        <AdminMetric label="Egresos del mes" value={<span className="finance-expense"><MoneyCell value={dashboard.month_expense || 0} /></span>} />
         <AdminMetric label="Ganancia neta mes" value={<MoneyCell value={dashboard.month_net_profit || 0} />} />
       </div>
 
@@ -136,8 +141,10 @@ export function FinanceAdmin() {
           {accounts.filter((a) => accountScope === 'all' || (accountScope === 'active' ? a.is_active : !a.is_active)).map((account) => (
             <div className="ax-account-card" key={account.id}>
               <strong>{account.name}</strong>
-              <span>{account.account_type}</span>
+              <span>{account.account_type === 'cash' ? 'Efectivo total' : 'Banco'}</span>
               <b>{formatGs(account.current_balance)}</b>
+              {account.legacyTurn && <small>Turno abierto con el arqueo anterior. El fondo separado comienza en la próxima apertura.</small>}
+              {account.is_cash_account && !account.legacyTurn && <dl className="treasury-split"><div><dt>Disponible en tesorería</dt><dd>{formatGs(Number(account.current_balance)-account.inDrawer)}</dd></div><div><dt>En turnos con fondo</dt><dd>{formatGs(account.inDrawer)}</dd></div></dl>}
               <span>{account.is_active ? 'Activa' : 'Archivada'}</span>
               <div className="ax-actions">
                 <button className="secondary-button" onClick={() => { setAccountForm({ ...emptyAccount, ...account }); setModal('account') }}>Editar</button>
@@ -190,7 +197,7 @@ export function FinanceAdmin() {
       </FilterToolbar>
 
       {expenseId && <p>Movimiento del gasto seleccionado · <Link to="/admin/finanzas">Ver todos</Link></p>}
-      <AdminDataTable columns={movementColumns} rows={pairTransfers(movements)} loading={loading} empty="Todavia no hay movimientos financieros." />
+      <AdminDataTable columns={movementColumns} rows={pairTransfers(movements).filter(r=>matchesWords([r.description,r.reference,r.account?.name,r.destination?.account?.name,r.amount,movementNames[r.movement_type]].join(' '),filters.search))} loading={loading} empty="Todavia no hay movimientos financieros." />
 
       <AdminModal
         open={modal === 'movement'}

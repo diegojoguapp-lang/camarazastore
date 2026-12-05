@@ -1,3 +1,4 @@
+import { matchesWords } from '../../lib/recordSearch'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Eye, Pencil, Plus, Search } from 'lucide-react'
@@ -74,9 +75,14 @@ export function SalesAdmin() {
   const [resellers, setResellers] = useState([])
   const [products, setProducts] = useState([])
   const [channel,setChannel] = useState('')
-  const visibleSales = useMemo(() => sales.filter(s => !channel || saleTypeLabel(s) === channel),[sales,channel])
   const [accounts, setAccounts] = useState([])
   const [filters, setFilters] = useState(emptyFilters)
+  const visibleSales = useMemo(() => sales.filter(s =>
+    (!channel || saleTypeLabel(s) === channel) && matchesWords([
+      saleCode(s),s.web_request_id,s.customer_display_name,s.customer_display_phone,s.customer_display_city,
+      s.reseller?.full_name,s.reseller?.reseller_code,s.product_name_snapshot,...(s.items || []).map(i=>i.product_name_snapshot),
+      saleTypeLabel(s),saleStatusLabel(s.status)
+    ].join(' '), filters.search)),[sales,channel,filters.search])
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -99,7 +105,7 @@ export function SalesAdmin() {
       setLoading(true)
       setError('')
       const [saleRows, resellerRows, productRows, accountRows] = await Promise.all([
-        getAdminSales(nextFilters),
+        getAdminSales({...nextFilters,search:''}),
         getResellers(),
         getProducts({ includeHidden: true }),
         getFinancialAccounts().catch(() => [])
@@ -216,7 +222,7 @@ export function SalesAdmin() {
           {quickFilters.map(([key, label]) => <button type="button" key={key} onClick={() => applyQuick(key)}>{label}</button>)}
         </div>
         <label>Canal <select value={channel} onChange={e=>setChannel(e.target.value)}><option value="">Todos los canales</option><option>Revendedor</option><option>Mayorista</option><option>Cliente final</option><option>Web</option></select></label>
-        <label className="ax-search-field"><Search size={15} /><input placeholder="Cliente, telefono o producto" value={filters.search} onChange={(e) => setFilter('search', e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') load(filters) }} /></label>
+        <label className="ax-search-field"><Search size={15} /><input aria-label="Buscar ventas" placeholder="Pedido, cliente, teléfono o producto" value={filters.search} onChange={(e) => setFilter('search', e.target.value)} /></label>
       </FilterToolbar>
 
       {advancedOpen && (

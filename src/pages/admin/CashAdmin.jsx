@@ -7,7 +7,7 @@ import { businessDate } from '../../lib/operationDates'
 import { formatDatePy } from '../../lib/dateUtils'
 import { GuaraniInput } from '../../components/GuaraniInput'
 import { FullscreenButton } from '../../components/FullscreenButton'
-import { RegisterTerminal } from '../RegisterSales'
+import { RegisterTerminal, ShiftTransfers } from '../RegisterSales'
 
 const emptyForm = { financial_account_id: '', counted_balance: '', register_difference: false, notes: '' }
 
@@ -50,11 +50,9 @@ export function CashAdmin({ operatorId }) {
   const ownTurn = Boolean(operatorId && openSession?.opened_by === operatorId)
   const selectedOpenAccount = accounts.find((account) => account.id === form.financial_account_id)
   const expectedOpenBalance = Number(selectedOpenAccount?.current_balance || 0)
-  const countedOpenBalance = Number(form.counted_balance || 0)
-  const openDifference = form.counted_balance === '' ? null : countedOpenBalance - expectedOpenBalance
-  const expectedCloseBalance = Number(openSession?.account?.current_balance ?? openSession?.expected_closing_balance ?? 0)
+  const expectedCloseBalance = openSession?.uses_float ? openSession.drawer?.in_drawer : openSession?.account?.current_balance ?? openSession?.expected_closing_balance ?? 0
   const countedCloseBalance = Number(closeForm.counted_balance || 0)
-  const closeDifference = closeForm.counted_balance === '' ? null : countedCloseBalance - expectedCloseBalance
+  const closeDifference = closeForm.counted_balance === '' || expectedCloseBalance == null ? null : countedCloseBalance - expectedCloseBalance
   const cashDay = dayAccounts.filter((a) => a.is_cash_account && (!openSession || a.id === openSession.financial_account_id))
   const income = cashDay.reduce((sum, a) => sum + Number(a.day_income), 0)
   const expense = cashDay.reduce((sum, a) => sum + Number(a.day_expense), 0)
@@ -100,7 +98,7 @@ export function CashAdmin({ operatorId }) {
   const columns = [
     { key: 'opened', label: 'Apertura', render: (row) => <DateCell value={row.opened_at} /> },
     { key: 'account', label: 'Cuenta', render: (row) => row.account?.name || '-' },
-    { key: 'opening', label: 'Diferencia apertura', align: 'right', render: (row) => <MoneyCell value={row.opening_difference} /> },
+    { key: 'opening', label: 'Fondo de apertura', align: 'right', render: (row) => <MoneyCell value={row.opening_counted_balance} /> },
     { key: 'closing', label: 'Diferencia cierre', align: 'right', render: (row) => row.status === 'closed' ? <MoneyCell value={row.closing_difference} /> : '-' },
     { key: 'status', label: 'Estado', render: (row) => row.status === 'open' ? 'Abierto' : 'Cerrado' }
   ]
@@ -147,26 +145,29 @@ export function CashAdmin({ operatorId }) {
         ) : !openSession ? (
           <form className="cash-session-card cash-session-card-pro" onSubmit={submitOpen}>
             <label>Cuenta de caja<select ref={openingAccount} value={form.financial_account_id} onChange={(e) => setForm((p) => ({ ...p, financial_account_id: e.target.value }))} required><option value="">Seleccionar</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
-            <div className="cash-readout"><span>Saldo esperado</span><strong><MoneyCell value={expectedOpenBalance} /></strong></div>
-            <label>Efectivo contado<GuaraniInput value={form.counted_balance} onAmount={value => setForm(previous => ({...previous, counted_balance:value}))} required /></label>
-            <div className={`cash-readout ${Number(openDifference || 0) < 0 ? 'negative' : ''}`}><span>Diferencia</span><strong>{openDifference === null ? '-' : <MoneyCell value={openDifference} />}</strong></div>
-            <label className="checkbox-label"><input type="checkbox" checked={form.register_difference} onChange={(e) => setForm((p) => ({ ...p, register_difference: e.target.checked }))} /> Registrar diferencia como ajuste</label>
+            <div className="cash-readout"><span>Efectivo disponible en tesorería</span><strong><MoneyCell value={expectedOpenBalance} /></strong></div>
+            <label>Fondo de vuelto a entregar<GuaraniInput value={form.counted_balance} onAmount={value => setForm(previous => ({...previous, counted_balance:value}))} required /></label>
             <button className="primary-button" type="submit">Abrir caja</button>
           </form>
         ) : (
           <form className="cash-session-card cash-session-card-pro" onSubmit={submitClose}>
             <div className="ax-readonly-field"><span>Cuenta abierta</span><strong>{openSession.account?.name}</strong></div>
-            <div className="cash-readout"><span>Saldo esperado</span><strong><MoneyCell value={expectedCloseBalance} /></strong></div>
+            <div className="cash-readout"><span>Efectivo esperado al cierre</span><strong>{expectedCloseBalance == null ? 'Actualizá el turno' : <MoneyCell value={expectedCloseBalance} />}</strong></div>
             <label>Efectivo contado<GuaraniInput value={closeForm.counted_balance} onAmount={value => setCloseForm(previous => ({...previous, counted_balance:value}))} required /></label>
             <div className={`cash-readout ${Number(closeDifference || 0) < 0 ? 'negative' : ''}`}><span>Diferencia</span><strong>{closeDifference === null ? '-' : <MoneyCell value={closeDifference} />}</strong></div>
-            <label className="checkbox-label"><input type="checkbox" checked={closeForm.register_difference} onChange={(e) => setCloseForm((p) => ({ ...p, register_difference: e.target.checked }))} /> Registrar diferencia como ajuste</label>
-            <button className="primary-button" type="submit">Cerrar turno</button>
+            {openSession.uses_float ? <>
+              <p>Fondo entregado <MoneyCell value={openSession.opening_counted_balance}/> · Cobros en efectivo <MoneyCell value={openSession.drawer?.cash_sales}/></p>
+              {closeDifference !== null && closeDifference !== 0 && <label>Motivo del ajuste por diferencia<input required value={closeForm.notes} onChange={e=>setCloseForm(p=>({...p,notes:e.target.value}))}/></label>}
+            </> : (<label className="checkbox-label"><input type="checkbox" checked={closeForm.register_difference} onChange={(e) => setCloseForm((p) => ({ ...p, register_difference: e.target.checked }))} /> Registrar diferencia como ajuste</label>)}
+            {expectedCloseBalance == null && <button type="button" onClick={load}>Actualizar turno</button>}
+            <button className="primary-button" type="submit" disabled={expectedCloseBalance == null}>Cerrar turno</button>
           </form>
         )}
       </section>
 
 
-      <AdminDataTable columns={columns} rows={sessions} loading={loading} empty="Todavia no hay sesiones de caja." />
+      {openSession && <ShiftTransfers sessionId={openSession.id}/>}
+      <AdminDataTable columns={columns} searchLabel="Buscar turno por fecha, cuenta o estado" searchText={r=>[r.account?.name,formatDatePy(r.opened_at),r.opened_at,r.status === 'open' ? 'Abierto' : 'Cerrado'].join(' ')} rows={sessions} loading={loading} empty="Todavia no hay sesiones de caja." />
     </div>
   )
 }

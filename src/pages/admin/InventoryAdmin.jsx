@@ -1,3 +1,4 @@
+import { matchesWords } from '../../lib/recordSearch'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Edit3, Eye, EyeOff, History, MoreHorizontal, Package, Plus, Save, Search, SlidersHorizontal, X } from 'lucide-react'
@@ -149,7 +150,7 @@ export function InventoryAdmin() {
               status === 'low' ? !hidden && productStatus === 'low' :
                 status === 'incomplete' ? !hidden && (!details.sku || !details.supplier_id) :
                   !hidden
-      return (!term || haystack.includes(term)) &&
+      return matchesWords(haystack,term) &&
         statusMatch &&
         (supplierId === 'all' || details.supplier_id === supplierId)
     }).sort((a, b) => {

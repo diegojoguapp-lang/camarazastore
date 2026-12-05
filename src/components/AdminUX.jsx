@@ -1,3 +1,4 @@
+import { matchesWords } from '../lib/recordSearch'
 import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
@@ -41,11 +42,14 @@ export function FilterToolbar({ children, actions }) {
   )
 }
 
-export function AdminDataTable({ columns, rows, loading, empty, getKey }) {
+export function AdminDataTable({ columns, rows: sourceRows, loading, empty, getKey, searchLabel, searchText }) {
   const [expanded, setExpanded] = useState(null)
+  const [query, setQuery] = useState('')
+  const rows = searchText && query ? sourceRows.filter(row => matchesWords(searchText(row),query)) : sourceRows
   const wide = columns.length > 4
   return (
     <div className="ax-table-wrap cz-data-wrap">
+      {searchText && <label className="ax-search-field table-search">{searchLabel}<input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label>}
       {loading && <div className="ax-table-loading">Cargando...</div>}
       {!loading && !!rows.length && (
         <table className="ax-table cz-data-table">
@@ -69,7 +73,7 @@ export function AdminDataTable({ columns, rows, loading, empty, getKey }) {
           </tbody>
         </table>
       )}
-      {!loading && !rows.length && <div className="ax-empty">{empty || 'Sin resultados.'}</div>}
+      {!loading && !rows.length && <div className="ax-empty">{query ? 'Sin coincidencias.' : empty || 'Sin resultados.'}</div>}
     </div>
   )
 }

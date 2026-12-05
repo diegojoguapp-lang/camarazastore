@@ -135,3 +135,14 @@
 .trade-order { margin:24px auto; padding:20px; border:1px solid #ddd; border-radius:14px; background:white; }
 .trade-order strong,.trade-order a { display:block; margin-top:10px; }
 .cz-card-copy input[type=number] { width:5rem; margin-left:8px; padding:5px; }
+
+.reventa-links { min-height:100svh; display:grid; place-items:center; box-sizing:border-box; padding:40px 20px; color:#191a18; background:#f6f5ee; }
+.reventa-links > div { width:min(100%,380px); }
+.reventa-links h1 { text-align:center; font:800 clamp(36px,7vw,46px)/1.02 'DM Sans Variable',system-ui,sans-serif; letter-spacing:-.035em; margin:0 0 24px; }
+.reventa-links nav { display:grid; gap:8px; }
+.reventa-links nav a { display:flex; align-items:center; gap:12px; background:#faf9f3; min-height:48px; padding:10px 16px; box-sizing:border-box; font:550 15px/1.35 'DM Sans Variable',system-ui,sans-serif; border-radius:12px; color:inherit; text-decoration:none; }
+.reventa-links nav .featured { color:white; background:#087749; }
+.reventa-links nav svg { width:19px; height:19px; flex:none; }
+.reventa-links nav a:hover { box-shadow:0 1px 5px #19241828; }
+.reventa-links nav a:focus-visible { outline:3px solid #087749; outline-offset:2px; }
+.cz-catalog .trade-minimum { margin:0 0 18px; border-left:4px solid #b32221; color:#9c201c; background:#fff0ed; padding:12px 16px; font-weight:750; }

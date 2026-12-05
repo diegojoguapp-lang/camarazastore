@@ -74,13 +74,13 @@ export function ReportsAdmin() {
         {key:'operating_profit',label:'Ganancia',render:r=><MoneyCell value={r.operating_profit}/>},
         {key:'commissions_generated',label:'Comisiones',render:r=><MoneyCell value={r.commissions_generated}/>}
       ]}/></section>
-      <section className="business-section"><h2>Rendimiento por producto</h2><AdminDataTable rows={data.products} columns={[
+      <section className="business-section"><h2>Rendimiento por producto</h2><AdminDataTable searchLabel="Buscar producto" searchText={r=>r.name} rows={data.products} columns={[
         {key:'name',label:'Producto'}, {key:'units',label:'Unidades entregadas'},
         {key:'revenue',label:'Facturacion',render:r=><MoneyCell value={r.revenue}/>},
         {key:'profit',label:'Ganancia',render:r=><MoneyCell value={r.profit}/>},
         {key:'stock',label:'Stock disponible'}, {key:'units_30',label:'Vendidas ultimos 30 dias'}
       ]}/></section>
-      <section className="business-section"><h2>Revendedores del periodo</h2><AdminDataTable rows={data.resellers || []} columns={[
+      <section className="business-section"><h2>Revendedores del periodo</h2><AdminDataTable searchLabel="Buscar revendedor" searchText={r=>r.name} rows={data.resellers || []} columns={[
         {key:'name',label:'Revendedor'}, {key:'delivered_count',label:'Entregados'},
         {key:'revenue',label:'Facturacion',render:r=><MoneyCell value={r.revenue}/>},
         {key:'commission',label:'Comision generada',render:r=><MoneyCell value={r.commission}/>}

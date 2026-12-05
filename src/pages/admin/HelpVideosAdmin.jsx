@@ -92,7 +92,7 @@ export function HelpVideosAdmin() {
 
       <AdminDataTable
         columns={columns}
-        rows={videos}
+        searchLabel="Buscar video" searchText={r=>[r.title,r.description].join(' ')} rows={videos}
         loading={loading}
         empty="Todavia no hay videos cargados."
       />

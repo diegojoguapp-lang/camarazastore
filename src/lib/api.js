@@ -1,3 +1,4 @@
+import { allPages } from './recordSearch'
 import { supabase, isSupabaseConfigured } from './supabase'
 import { demoProduct, isLikelyImageUrl, slugify } from './utils'
 import { MAIN_IMAGE_CLEANUP_WARNING, MAIN_IMAGE_CONFLICT, removeUnusedMainImage } from './productMainImageCleanup'
@@ -26,8 +27,7 @@ export async function getProducts({ includeHidden = false } = {}) {
     .order('sort_priority', { ascending: false })
     .order('created_at', { ascending: false })
   if (!includeHidden) query = query.eq('internal_status', 'active')
-  const { data, error } = await query
-  if (error) throw error
+  const data = await allPages(query.order('id'))
   return data || []
 }
 

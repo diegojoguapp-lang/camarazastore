@@ -67,7 +67,7 @@ const PanelPerformance = lazyNamed(() => import('./pages/panel/PanelPerformance'
 const PanelAchievements = lazyNamed(() => import('./pages/panel/PanelAchievements'), 'PanelAchievements')
 const PanelProfile = lazyNamed(() => import('./pages/panel/PanelProfile'), 'PanelProfile')
 
-function Public({ children }) {
+function Public({ children, standalone = false }) {
   const [access,setAccess]=useState('loading')
   useEffect(()=>{
     let mounted=true
@@ -82,7 +82,7 @@ function Public({ children }) {
   if(access==='loading')return <RouteFallback/>
   if(access==='error')return <p>No se pudo verificar la sesión. <button onClick={()=>window.location.reload()}>Reintentar</button></p>
   if(access==='cashier')return <Navigate to="/admin/caja" replace/>
-  return <Layout>{children}</Layout>
+  return standalone ? children : <Layout>{children}</Layout>
 }
 function LoginPage(){
   const {state}=useLocation()
@@ -104,8 +104,9 @@ export default function App() {
     <BrowserRouter>
       <Suspense fallback={<RouteFallback />}>
         <Routes>
-          <Route path="/" element={<Public><Home /></Public>} />
+          <Route path="/" element={<Public standalone><Home /></Public>} />
           <Route path="/reventa" element={<Public><Reventa /></Public>} />
+          <Route path="/precio-mayorista" element={<RoleRoute role={catalogRoles}><Public><TradeCatalog /></Public></RoleRoute>} />
           <Route path="/catalogo" element={<RoleRoute role={catalogRoles}>{profile => <Public>{profile.role === 'wholesaler' ? <TradeCatalog /> : <Catalogo />}</Public>}</RoleRoute>} />
           <Route path="/producto/:slug" element={<RoleRoute role={resellerRoles}><Public><ProductDetail /></Public></RoleRoute>} />
           <Route path="/materiales" element={<RoleRoute role={resellerRoles}><Public><Materiales /></Public></RoleRoute>} />

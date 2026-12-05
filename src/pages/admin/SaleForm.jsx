@@ -1,3 +1,4 @@
+import { matchesWords } from '../../lib/recordSearch'
 import { readWebInquiry } from '../../lib/webInquiry'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -38,13 +39,6 @@ const emptySale = {
 const visibleStatuses = ['confirmed', 'out_for_delivery', 'cancelled']
 
 function numberValue(value) { return Number(value || 0) }
-function normalizeText(value) {
-  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-}
-function matchesWords(source, query) {
-  const text = normalizeText(source)
-  return normalizeText(query).split(/\s+/).filter(Boolean).every((word) => text.includes(word))
-}
 function normalizeFulfillment(value) {
   if (value === 'transportadora') return 'shipping'
   return ['delivery', 'shipping', 'pickup'].includes(value) ? value : 'delivery'

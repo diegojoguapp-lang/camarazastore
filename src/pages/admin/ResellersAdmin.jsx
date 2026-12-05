@@ -1,3 +1,4 @@
+import { matchesWords } from '../../lib/recordSearch'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AdminDataTable, AdminPageHeader, MoneyCell, DateCell } from '../../components/AdminUX'
@@ -19,9 +20,9 @@ export function ResellersAdmin() {
     } catch(reason) { setError(reason.message) } finally { setLoading(false) }
   }
   useEffect(() => { load() }, [])
-  const filtered = rows.filter(row => [row.full_name,row.reseller_code,row.email].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())))
+  const filtered = rows.filter(row => matchesWords([row.full_name,row.reseller_code,row.email,row.phone,row.city].join(' '), search))
   return <div className="admin-page ax-page"><AdminPageHeader title="Revendedores" actions={<Link className="secondary-button" to="/admin/seguridad">Administrar accesos</Link>}/>
-    <label className="ax-search-field">Buscar revendedor<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nombre, código o correo"/></label>
+    <label className="ax-search-field">Buscar revendedor<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nombre, código, teléfono, ciudad o correo"/></label>
     {error && <p role="alert">{error} <button onClick={load}>Reintentar</button></p>}
     <AdminDataTable loading={loading} rows={filtered} empty="Sin revendedores para esta búsqueda." columns={[
       {key:'full_name',label:'Revendedor'},{key:'reseller_code',label:'Código'},{key:'phone',label:'Teléfono'},

@@ -1,3 +1,4 @@
+import { allPages } from './recordSearch'
 import { supabase, isSupabaseConfigured } from './supabase'
 import { getCurrentSession } from './roles'
 import { saleCode } from './businessOperations'
@@ -100,8 +101,7 @@ export async function getAdminSales(filters = {}) {
   if (filters.date_from) query = query.gte('created_at', `${filters.date_from}T00:00:00`)
   if (filters.date_to) query = query.lte('created_at', `${filters.date_to}T23:59:59`)
 
-  const { data, error } = await query
-  if (error) throw error
+  const data = await allPages(query.order('id'))
 
   let productSaleIds = null
   if (filters.product_id) {

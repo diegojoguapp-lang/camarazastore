@@ -1,3 +1,4 @@
+import { allPages } from './recordSearch'
 import { supabase, isSupabaseConfigured } from './supabase'
 import { getCurrentSession } from './roles'
 
@@ -96,28 +97,18 @@ export function movementTypeLabel(type) {
 
 export async function getInventoryProducts() {
   requireSupabase()
-  const [productsResult, detailsResult, suppliersResult] = await Promise.all([
-    supabase
-      .from('products')
+  const [products, details, suppliers] = await Promise.all([
+    allPages(supabase.from('products')
       .select('id,name,slug,barcode,brand,model,cost_price,wholesale_price,suggested_price,stock_quantity,reserved_stock_quantity,available_stock_quantity,internal_status,public_stock_status,main_image_url,created_at')
-      .order('name', { ascending: true }),
-    supabase
-      .from('product_admin_details')
-      .select('product_id,sku,retail_price,reseller_commission_amount,supplier_id,track_inventory,low_stock_threshold,publish_to_retail,publish_to_resellers,inventory_hidden,retail_category_id,retail_featured,retail_compare_at_price,retail_sort_order,updated_at'),
-    supabase
-      .from('suppliers')
-      .select('id,name,contact_name,phone,email,city,is_active')
-      .order('name', { ascending: true })
+      .order('name').order('id')),
+    getProductAdminDetailsList(),
+    allPages(supabase.from('suppliers').select('id,name,contact_name,phone,email,city,is_active').order('name').order('id'))
   ])
 
-  if (productsResult.error) throw productsResult.error
-  if (detailsResult.error) throw detailsResult.error
-  if (suppliersResult.error) throw suppliersResult.error
+  const detailMap = new Map(details.map((item) => [item.product_id, item]))
+  const supplierMap = new Map(suppliers.map((item) => [item.id, item]))
 
-  const detailMap = new Map((detailsResult.data || []).map((item) => [item.product_id, item]))
-  const supplierMap = new Map((suppliersResult.data || []).map((item) => [item.id, item]))
-
-  return (productsResult.data || []).map((product) => {
+  return products.map((product) => {
     const details = detailMap.get(product.id) || {
       product_id: product.id,
       sku: '',
@@ -191,11 +182,9 @@ export async function getProductAdminDetails(productId) {
 
 export async function getProductAdminDetailsList() {
   requireSupabase()
-  const { data, error } = await supabase
+  return allPages(supabase
     .from('product_admin_details')
-    .select('product_id,sku,retail_price,reseller_commission_amount,supplier_id,track_inventory,low_stock_threshold,publish_to_retail,publish_to_resellers,inventory_hidden,retail_category_id,retail_featured,retail_compare_at_price,retail_sort_order,updated_at')
-  if (error) throw error
-  return data || []
+    .select('product_id,sku,retail_price,reseller_commission_amount,supplier_id,track_inventory,low_stock_threshold,publish_to_retail,publish_to_resellers,inventory_hidden,retail_category_id,retail_featured,retail_compare_at_price,retail_sort_order,updated_at').order('product_id'))
 }
 
 export async function saveProductAdminDetails(productId, payload) {

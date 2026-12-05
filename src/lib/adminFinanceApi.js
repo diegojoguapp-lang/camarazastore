@@ -1,3 +1,4 @@
+import { allPages } from './recordSearch'
 import { supabase, isSupabaseConfigured } from './supabase'
 
 function requireSupabase() {
@@ -53,15 +54,13 @@ export async function getFinancialMovements(filters = {}) {
     .from('financial_movements')
     .select('*,account:financial_accounts(id,name,account_type)')
     .order('occurred_at', { ascending: false })
-    .limit(200)
   if (filters.account_id) query = query.eq('account_id', filters.account_id)
   if (filters.direction) query = query.eq('direction', filters.direction)
   if (filters.expenseId) query = query.eq('source_type','expense').eq('source_id',filters.expenseId)
   if (filters.movement_type) query = query.eq('movement_type', filters.movement_type)
   if (filters.date_from) query = query.gte('occurred_at', `${filters.date_from}T00:00:00`)
   if (filters.date_to) query = query.lt('occurred_at', `${filters.date_to}T23:59:59`)
-  const { data, error } = await query
-  if (error) throw error
+  const data = await allPages(query.order('id'))
   const search = String(filters.search || '').trim().toLowerCase()
   if (!search) return data || []
   return (data || []).filter((row) => [
@@ -100,18 +99,24 @@ export async function createAccountTransfer(payload) {
   return data
 }
 
+export async function getDrawerFunds() {
+  requireSupabase()
+  const {data,error} = await supabase.rpc('admin_drawer_funds')
+  if (error) throw error
+  return Array.isArray(data) ? data : []
+}
+
 export async function getCashSessions() {
   requireSupabase()
-  const { data, error } = await supabase
-    .from('cash_sessions')
+  const data = await allPages(supabase.from('cash_sessions')
     .select('*,account:financial_accounts(id,name,account_type)')
-    .order('opened_at', { ascending: false })
-    .limit(100)
-  if (error) throw error
-  const accounts = await getFinancialAccounts()
+    .order('opened_at', { ascending: false }).order('id'))
+  const [accounts, funds] = await Promise.all([getFinancialAccounts(), getDrawerFunds()])
+  const bySession = new Map(funds.map(row => [row.session_id, row]))
   const balanceMap = new Map(accounts.map((account) => [account.id, account]))
   return (data || []).map((session) => ({
     ...session,
+    drawer: bySession.get(session.id),
     account: {
       ...(session.account || {}),
       current_balance: balanceMap.get(session.financial_account_id)?.current_balance

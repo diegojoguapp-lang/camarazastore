@@ -1,3 +1,4 @@
+import { allPages, matchesWords } from './recordSearch'
 import { supabase, isSupabaseConfigured } from './supabase'
 import { normalizePhone } from './privacy'
 
@@ -9,21 +10,10 @@ const CUSTOMER_FIELDS = 'id,full_name,phone,normalized_phone,city,neighborhood,a
 
 export async function getCustomers(search = '') {
   requireSupabase()
-  const term = String(search || '').trim()
-  let query = supabase
-    .from('customers')
-    .select(CUSTOMER_FIELDS)
-    .order('created_at', { ascending: false })
-    .limit(80)
-
-  if (term) {
-    const phone = normalizePhone(term)
-    query = query.or(`full_name.ilike.%${term}%,phone.ilike.%${term}%,normalized_phone.ilike.%${phone}%`)
-  }
-
-  const { data, error } = await query
-  if (error) throw error
-  return data || []
+  const rows = await allPages(supabase.from('customers')
+    .select('id,full_name,phone,normalized_phone,city,requires_advance_payment,created_at')
+    .order('created_at', {ascending:false}).order('id'))
+  return search ? rows.filter(c=>matchesWords([c.full_name,c.city,c.phone,c.normalized_phone].join(' '),search)) : rows
 }
 
 export async function getCustomerById(id) {

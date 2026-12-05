@@ -1,3 +1,4 @@
+import { matchesWords } from '../../lib/recordSearch'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Eye, Plus, Search } from 'lucide-react'
@@ -15,7 +16,7 @@ export function PurchasesAdmin() {
   const load = async () => {
     try {
       setLoading(true)
-      const [purchaseRows, supplierRows] = await Promise.all([getPurchases(filters), getSuppliers({ includeInactive: true })])
+      const [purchaseRows, supplierRows] = await Promise.all([getPurchases({...filters, search:''}), getSuppliers({ includeInactive: true })])
       setPurchases(purchaseRows)
       setSuppliers(supplierRows)
     } catch (err) {
@@ -58,7 +59,7 @@ export function PurchasesAdmin() {
         <label>Proveedor<select value={filters.supplier_id} onChange={(e) => setFilters((p) => ({ ...p, supplier_id: e.target.value }))}><option value="">Todos</option>{suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select></label>
         <button className="secondary-button" type="button" onClick={load}>Filtrar</button>
       </FilterToolbar>
-      <AdminDataTable columns={columns} rows={purchases} loading={loading} empty="Todavia no hay compras." />
+      <AdminDataTable columns={columns} rows={purchases.filter(r=>matchesWords([r.supplier?.name,r.notes,r.purchase_date,r.total_amount,...(r.items || []).map(i=>i.product_name_snapshot)].join(' '),filters.search))} loading={loading} empty="Todavia no hay compras." />
     </div>
   )
 }

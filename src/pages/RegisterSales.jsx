@@ -24,6 +24,8 @@ const blank = {
   tender: '',
   bank: '',
   reference: '',
+  payer: '',
+  confirmedAt: '',
 }
 export function Receipt({ ticket }) {
   const date = new Date(ticket.at)
@@ -74,10 +76,46 @@ export function hasRegisterDraft(sessionId) {
   return Boolean(saved?.pending || saved?.draft?.items?.length || saved?.draft?.pickup)
 }
 
+export function TransferSlip({ ticket }) {
+  const slip = ticket.transfer_slip
+  if (!slip) return null
+  return <article className="pos-ticket transfer-slip">
+    <h3>Control de transferencia</h3>
+    <div>Ticket n.º {ticket.number}</div>
+    <h3>Transferencia {formatGs(slip.amount)}</h3>
+    <div>Al banco: {slip.bank}</div>
+    <div>Hora recibida: {new Date(slip.at).toLocaleString('es-PY', {timeZone:'America/Asuncion',hour12:false})}</div>
+    <div>De cliente: {slip.payer}</div>
+    <div>Referencia: {slip.reference}</div>
+    <div className="transfer-sign">Firma de quien confirmó la recepción</div>
+  </article>
+}
+
+export function ShiftTransfers({ sessionId }) {
+  const [rows,setRows] = useState(null)
+  const [error,setError] = useState('')
+  const [opened,setOpened] = useState(false)
+  useEffect(() => {
+    let active=true
+    setRows(null)
+    setError('')
+    if (opened) rpc('drawer_transfers',{p_session:sessionId}).then(data => {if(active) setRows(data)})
+      .catch(reason => {if(active) setError(reason.message)})
+    return () => {active=false}
+  },[sessionId,opened])
+  return <details className="shift-transfers" onToggle={event=>setOpened(event.currentTarget.open)}>
+    <summary>Conciliar transferencias del turno</summary>
+    {error ? <p role="alert">{error}</p> : rows === null ? <p>Cargando…</p> : <>
+      <p>{rows.length} comprobantes · {formatGs(rows.reduce((sum,row)=>sum+Number(row.transfer_slip.amount),0))}</p>
+      {rows.map(row=><p key={row.number}><b>Ticket {row.number}</b> · {row.transfer_slip.payer} · {row.transfer_slip.bank} · {row.transfer_slip.reference} · {formatGs(row.transfer_slip.amount)}</p>)}
+    </>}
+  </details>
+}
+
 export function PrintableReceipt({ ticket }) {
   return <>
-    <Receipt ticket={ticket} />
-    {createPortal(<div className="pos-paper"><Receipt ticket={ticket} /></div>, document.body)}
+    <div><Receipt ticket={ticket} /><TransferSlip ticket={ticket}/></div>
+    {createPortal(<div className="pos-paper"><Receipt ticket={ticket} /><TransferSlip ticket={ticket}/></div>, document.body)}
   </>
 }
 
@@ -156,10 +194,10 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     return { ...blank, ...saved?.draft }
   })
   const [lastAdded, setLastAdded] = useState(null)
+  const [receiptNumber, setReceiptNumber] = useState('')
   const [pending, setPending] = useState(() => readStored(storageKey)?.pending || null)
   const [term, setTerm] = useState(''),
-    [results, setResults] = useState([]),
-    [mode, setMode] = useState('scan')
+    [results, setResults] = useState([])
   const [busy, setBusy] = useState(false),
     [reading, setReading] = useState(0),
     [notice, setNotice] = useState('')
@@ -174,6 +212,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       : draft.items.reduce((sum, l) => sum + l.qty * l.price, 0)
   const units = draft.items.reduce((sum, item) => sum + item.qty, 0)
   const bank = draft.method === 'transfer' ? total : draft.method === 'mixed' ? Number(draft.bank) : 0
+  const confirmed = Boolean(draft.confirmedAt && draft.confirmedAmount === bank)
   const cash = total - bank
   const tender = cash > 0 ? Number(draft.tender) : 0
   const tenderInput = useRef(null)
@@ -190,6 +229,31 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     return () => window.removeEventListener('keydown', focusField)
   }, [])
   const frozen = busy || Boolean(pending)
+  const lookupVersion = useRef(0)
+  const inputRevision = useRef(0)
+  const [searchState, setSearchState] = useState('')
+  const [highlight, setHighlight] = useState(-1)
+  useEffect(() => {
+    let active = true
+    const version = ++lookupVersion.current
+    const query = term.trim()
+    setResults([])
+    setHighlight(-1)
+    setSearchState('')
+    if (frozen || draft.channel === 'pickup' || query.length < 2) return
+    const timer = setTimeout(async () => {
+      try {
+        const rows = await rpc('pos_find_with_photo', {p_session:turn.id,p_channel:draft.channel,p_term:query,p_scan:false})
+        if (!active || version !== lookupVersion.current) return
+        setResults(rows)
+        setSearchState(rows.length ? '' : 'Sin coincidencias.')
+      } catch (error) {
+        if (active && version === lookupVersion.current) setSearchState(error.message)
+      }
+    }, 240)
+    return () => { active = false; clearTimeout(timer) }
+  }, [term, draft.channel, turn.id, frozen])
+
   useEffect(() => {
     onLock(Boolean(pending) || busy || reading > 0 || draft.items.length > 0 || Boolean(draft.pickup))
     return () => onLock(false)
@@ -222,6 +286,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     return () => { active = false }
   }, [storageKey, turn.id])
   function changeChannel(channel) {
+    inputRevision.current++
     setDraft({ ...blank, channel })
     setResults([])
     setTerm('')
@@ -229,7 +294,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     setTicket(null)
   }
   function field(k, v) {
-    setDraft((d) => ({ ...d, [k]: v }))
+    setDraft((d) => ({ ...d, ...(['method','bank','reference','payer'].includes(k) ? {confirmedAt:''} : {}), [k]: v }))
   }
   function add(product) {
     setDraft((d) => {
@@ -246,35 +311,35 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     setResults([])
     input.current?.focus()
   }
-  function search(e) {
-    e.preventDefault()
+  function selectResult(product) {
+    inputRevision.current++
+    lookupVersion.current++
+    setTerm('')
+    setHighlight(-1)
+    setSearchState('')
+    add(product)
+  }
+  function search(event) {
+    event.preventDefault()
     const value = term.trim()
     if (!value || frozen) return
+    if (highlight >= 0 && results[highlight]) { selectResult(results[highlight]); return }
+    const channel = draft.channel
+    lookupVersion.current++
+    const sequence = ++inputRevision.current
     setTerm('')
-    setReading((n) => n + 1)
+    setReading(n => n + 1)
     setNotice('')
-    queue.current = queue.current
-      .then(async () => {
-        const rows = await rpc('pos_find_with_photo', {
-          p_session: turn.id,
-          p_channel: draft.channel,
-          p_term: value,
-          p_scan: mode === 'scan',
-        })
-        if (!rows.length) {
-          setResults([])
-          setNotice('Sin coincidencias para «' + value + '». Probá buscar por nombre o SKU.')
-          return
-        }
-        if (rows.length === 1) {
-          add(rows[0])
-          return
-        }
-        setResults(rows)
-        setNotice('Seleccioná el producto correcto.')
-      })
-      .catch((e) => setNotice(e.message))
-      .finally(() => setReading((n) => n - 1))
+    queue.current = queue.current.then(async () => {
+      const args = {p_session:turn.id,p_channel:channel,p_term:value}
+      const exact = await rpc('pos_find_with_photo', {...args,p_scan:true})
+      if (exact.length === 1) { add(exact[0]); return }
+      const matches = exact.length ? exact : await rpc('pos_find_with_photo', {...args,p_scan:false})
+      if (sequence !== inputRevision.current) return
+      setResults(matches)
+      setHighlight(-1)
+      setNotice(matches.length ? 'Elegí el producto para agregarlo.' : 'Sin coincidencias para «' + value + '».')
+    }).catch(error => setNotice(error.message)).finally(() => setReading(n => n - 1))
   }
   async function lookup() {
     setBusy(true)
@@ -338,6 +403,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       bank,
       tender,
       reference: draft.reference,
+      ...(bank > 0 ? {payer:draft.payer.trim(),confirmed_at:draft.confirmedAt} : {}),
       items: draft.items.map((l, ord) => ({ id: l.product_id, qty: l.qty, quoted: l.price, ord })),
     }
     send({ p_session: turn.id, p_key: crypto.randomUUID(), p_body: body })
@@ -347,25 +413,23 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     cash >= 0 &&
     tender >= cash &&
     (draft.method !== 'mixed' || (cash > 0 && bank > 0)) &&
-    (!bank || Boolean(draft.reference.trim())) &&
+    (!bank || Boolean(draft.reference.trim() && draft.payer.trim() && confirmed)) &&
     (draft.channel !== 'wholesale' || Boolean(draft.buyer.trim()))
   return (
     <div className="pos-sale">
       <div className="pos-heading">
         <h2>{draft.items.length || draft.pickup ? 'Venta en curso' : 'Punto de venta'}</h2>
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              setHistory(await rpc('pos_receipts', {}))
-              setNotice('Tickets recientes de tu usuario.')
-            } catch (e) {
-              setNotice(e.message)
-            }
-          }}
-        >
-          Tickets recientes
-        </button>
+        <form className="pos-ticket-search" onSubmit={async event=>{
+          event.preventDefault()
+          try {
+            const rows = await rpc('pos_receipts',{p_number:receiptNumber ? Number(receiptNumber) : null})
+            setHistory(rows)
+            setNotice(rows.length ? 'Elegí el ticket para reimprimirlo.' : 'Sin tickets para esta búsqueda.')
+          } catch (error) {setNotice(error.message)}
+        }}>
+          <input aria-label="Número de ticket" placeholder="N.º de ticket" type="number" min="1" value={receiptNumber} onChange={e=>setReceiptNumber(e.target.value)}/>
+          <button>{receiptNumber ? 'Buscar ticket' : 'Tickets recientes'}</button>
+        </form>
       </div>
       {notice && (
         <p role="status" className="pos-notice">
@@ -450,42 +514,28 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
               )}
               <form className="pos-scan" onSubmit={search}>
                 <label>
-                  Entrada
-                  <select
-                    disabled={frozen || reading > 0}
-                    value={mode}
-                    onChange={(e) => {
-                      setMode(e.target.value)
-                      input.current?.focus()
-                    }}
-                  >
-                    <option value="scan">Lector de barras</option>
-                    <option value="name">Buscar por nombre o SKU</option>
-                  </select>
-                </label>
-                <label>
-                  <span>{mode === 'scan' ? 'Código de barras' : 'Producto'} <kbd aria-hidden="true" className="register-work-key">F2</kbd></span>
-                  <input
-                    autoFocus
-                    autoComplete="off"
-                    ref={input}
-                    disabled={frozen}
-                    value={term}
-                    onChange={(e) => setTerm(e.target.value)}
-                    placeholder={mode === 'scan' ? 'Escaneá el producto' : 'Nombre o código'}
-                  />
-                </label>
-                <button disabled={frozen}>Buscar</button>
+                  <span>Producto o código de barras <kbd aria-hidden="true" className="register-work-key">F2</kbd></span>
+                  <input autoFocus autoComplete="off" ref={input} disabled={frozen} value={term} maxLength={100}
+                    placeholder="Escaneá o escribí el nombre, por ejemplo auto a control"
+                    role="combobox" aria-controls="pos-products" aria-autocomplete="list" aria-expanded={results.length > 0}
+                    aria-activedescendant={highlight >= 0 ? 'pos-match-' + highlight : undefined}
+                    onChange={event => { inputRevision.current++; lookupVersion.current++; setResults([]); setHighlight(-1); setTerm(event.target.value) }}
+                    onKeyDown={event => {
+                      if (event.key === 'Escape') { inputRevision.current++; lookupVersion.current++; setResults([]); setHighlight(-1); setTerm('') }
+                      if (results.length && ['ArrowDown','ArrowUp'].includes(event.key)) {
+                        event.preventDefault()
+                        setHighlight(i => (i + (event.key === 'ArrowDown' ? 1 : i < 0 ? 0 : -1) + results.length) % results.length)
+                      }
+                    }} />
+                </label><button disabled={frozen}>Buscar</button>
               </form>
-              {results.length > 0 && <div className="register-results" aria-label="Productos encontrados">
-                {results.map(product => (
-                  <button type="button" disabled={frozen} key={product.product_id} onClick={() => add(product)}>
-                    <ProductPhoto item={product}/>
-                    <span><strong>{product.name}</strong><small>{product.code}</small></span>
-                    <b>{formatGs(product.price)}</b>
-                  </button>
-                ))}
-              </div>}
+              {searchState && <p role="status">{searchState}</p>}
+              <div id="pos-products" role="listbox" className="register-results" aria-label="Productos encontrados">
+                {results.map((product, index) => <button type="button" role="option" id={'pos-match-' + index} aria-selected={highlight === index}
+                  disabled={frozen} key={product.product_id} onClick={() => selectResult(product)}>
+                  <ProductPhoto item={product}/><span><strong>{product.name}</strong><small>{product.code}</small></span><b>{formatGs(product.price)}</b>
+                </button>)}
+              </div>
               <table>
                 <thead>
                   <tr>
@@ -591,6 +641,8 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
               </label>
             )}
             {draft.method !== 'cash' && (
+              <fieldset className="pos-transfer-fields"><legend>Transferencia</legend>
+              <label>De cliente o titular de la cuenta<input required disabled={frozen} maxLength={180} value={draft.payer} onChange={event=>field('payer',event.target.value)}/></label>
               <label>
                 Referencia de transferencia acreditada
                 <input
@@ -601,6 +653,8 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                   onChange={(e) => field('reference', e.target.value)}
                 />
               </label>
+              <label className="pos-bank-check"><input type="checkbox" disabled={frozen || !bank || !draft.reference.trim() || !draft.payer.trim()} checked={confirmed} onChange={event => { const at = event.target.checked ? new Date().toISOString() : ''; setDraft(d => ({...d, confirmedAt:at, confirmedAmount:bank})) }}/>Administración confirmó la recepción de {formatGs(bank)}</label>
+              </fieldset>
             )}
             {draft.method !== 'transfer' && (
               <>

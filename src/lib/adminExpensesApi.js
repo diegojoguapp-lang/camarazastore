@@ -1,3 +1,4 @@
+import { allPages } from './recordSearch'
 import { supabase, isSupabaseConfigured } from './supabase'
 
 function requireSupabase() {
@@ -53,8 +54,7 @@ export async function getExpenses(filters = {}) {
   if (filters.account_id) query = query.eq('account_id', filters.account_id)
   if (filters.date_from) query = query.gte('expense_date', filters.date_from)
   if (filters.date_to) query = query.lte('expense_date', filters.date_to)
-  const { data, error } = await query
-  if (error) throw error
+  const data = await allPages(query.order('id'))
   const search = String(filters.search || '').trim().toLowerCase()
   if (!search) return data || []
   return (data || []).filter((row) => [

@@ -214,3 +214,11 @@
 .dashboard-compact-goal .business-goal{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:none;color:inherit;padding:12px 0}.dashboard-compact-goal .business-goal strong{font:inherit;font-weight:700}.dashboard-compact-goal progress{max-width:180px}.dashboard-compact-goal .business-goal p{margin:0}
 
 .catalog-previews summary,.form-section summary,.banner-sizes summary{cursor:pointer;font-weight:600}.catalog-previews summary{padding:9px}.banner-sizes figure{max-width:250px}.banner-sizes figure img{width:100%;height:auto}.banner-sizes figure:last-child{max-width:120px}
+
+.finance-income,.finance-income * { color:#12633e; }
+.finance-expense,.finance-expense * { color:#ad252d; }
+.treasury-split { display:grid; gap:5px; margin:4px 0; }
+.treasury-split div { display:flex; justify-content:space-between; gap:16px; }
+.treasury-split dd { margin:0; font-variant-numeric:tabular-nums; }
+
+.ax-search-field.table-search { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; padding:.65rem; width:fit-content; max-width:100%; }

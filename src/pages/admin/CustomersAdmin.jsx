@@ -1,3 +1,4 @@
+import { matchesWords } from '../../lib/recordSearch'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Search } from 'lucide-react'
@@ -34,11 +35,11 @@ export function CustomersAdmin() {
     return acc
   }, { delivered: 0, amount: 0, advance: 0 }), [customers, metrics])
 
-  const load = async (term = search) => {
+  const load = async () => {
     try {
       setLoading(true)
       setError('')
-      const [customerRows, saleRows] = await Promise.all([getCustomers(term), getAdminSales()])
+      const [customerRows, saleRows] = await Promise.all([getCustomers(), getAdminSales()])
       setCustomers(customerRows)
       setSales(saleRows)
     } catch (err) {
@@ -48,12 +49,7 @@ export function CustomersAdmin() {
     }
   }
 
-  useEffect(() => { load('') }, [])
-
-  const submit = (event) => {
-    event.preventDefault()
-    load(search)
-  }
+  useEffect(() => { load() }, [])
 
   const columns = [
     { key: 'full_name', label: 'Cliente', render: (customer) => <Link className="ax-inline-link" to={`/admin/clientes/${customer.id}`}>{customer.full_name}</Link> },
@@ -82,18 +78,13 @@ export function CustomersAdmin() {
         <AdminMetric label="Pago adelantado" value={summary.advance} />
       </div>
 
-      <form onSubmit={submit}>
-        <FilterToolbar actions={<button className="primary-button" type="submit"><Search size={16} /> Buscar</button>}>
-          <label className="ax-search-field">
-            <Search size={16} aria-hidden="true" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nombre o telefono" />
-          </label>
-        </FilterToolbar>
-      </form>
+      <FilterToolbar><label className="ax-search-field"><Search size={16} />
+        <input type="search" aria-label="Buscar clientes" placeholder="Nombre, teléfono o ciudad" value={search} onChange={e=>setSearch(e.target.value)}/>
+      </label></FilterToolbar>
 
       <AdminDataTable
         columns={columns}
-        rows={customers}
+        rows={customers.filter(c=>matchesWords([c.full_name,c.phone,c.normalized_phone,c.city].join(' '),search))}
         loading={loading}
         empty="Todavia no hay clientes cargados."
       />
