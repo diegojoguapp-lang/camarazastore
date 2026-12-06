@@ -526,6 +526,7 @@ export function SaleForm() {
           </div>
           <div className="form-grid ax-dense-grid">
             <label>Nombre del cliente *<input value={customerForm.full_name || ''} onChange={(event) => setCustomer('full_name', event.target.value)} disabled={commercialLocked} required /></label>
+            {saleForm.fulfillment_type === 'pickup' && <label>Celular para retirar<input type="tel" autoComplete="tel" placeholder="09XX XXX XXX" value={customerForm.phone || ''} onBlur={findCustomer} onChange={event => setCustomer('phone', event.target.value)} disabled={commercialLocked} /><small>Caja puede buscar este pedido por celular o por número de pedido.</small></label>}
             {saleForm.fulfillment_type !== 'pickup' && (
               <>
                 <label>WhatsApp *<input value={customerForm.phone || ''} onBlur={findCustomer} onChange={(event) => setCustomer('phone', event.target.value)} disabled={commercialLocked} required /></label>

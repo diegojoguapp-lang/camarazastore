@@ -1,8 +1,10 @@
 import { matchesWords } from '../../lib/recordSearch'
+import { saleCode } from '../../lib/businessOperations'
+import { formatDatePy } from '../../lib/dateUtils'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowDownLeft, ArrowUpRight, Landmark, Plus, Repeat, Search } from 'lucide-react'
-import { AdminDataTable, AdminMetric, AdminModal, AdminPageHeader, DateCell, FilterToolbar, MoneyCell } from '../../components/AdminUX'
+import { AdminDataTable, AdminMetric, AdminModal, AdminPageHeader, FilterToolbar, MoneyCell } from '../../components/AdminUX'
 import { createAccountTransfer, createManualMovement, getFinancialAccounts, getDrawerFunds, getFinancialDashboard, getFinancialMovements, saveFinancialAccount } from '../../lib/adminFinanceApi'
 import { formatGs } from '../../lib/utils'
 import { getCollectionSettings, operationRpc } from '../../lib/operationApi'
@@ -21,6 +23,7 @@ function pairTransfers(rows) {
 export function FinanceAdmin() {
   const [params] = useSearchParams()
   const expenseId = params.get('gasto')
+  const saleId = params.get('pedido')
   const [dashboard, setDashboard] = useState({})
   const [accounts, setAccounts] = useState([])
   const [movements, setMovements] = useState([])
@@ -43,7 +46,7 @@ export function FinanceAdmin() {
       const [dashboardData, accountRows, movementRows, settings, funds] = await Promise.all([
         getFinancialDashboard().catch(() => ({})),
         getFinancialAccounts(),
-        getFinancialMovements({...filters, search:'', expenseId}), getCollectionSettings(), getDrawerFunds()
+        getFinancialMovements({...filters, search:'', expenseId, saleId}), getCollectionSettings(), getDrawerFunds()
       ])
       setDashboard(dashboardData || {})
       const assigned = new Map(funds.map(fund => [fund.account_id, fund]))
@@ -60,7 +63,7 @@ export function FinanceAdmin() {
     }
   }
 
-  useEffect(() => { load() }, [expenseId])
+  useEffect(() => { load() }, [expenseId,saleId])
 
   const activeAccounts = accounts.filter((account) => account.is_active)
   const totals = useMemo(() => ({
@@ -112,13 +115,13 @@ export function FinanceAdmin() {
   }
 
   const movementColumns = [
-    { key: 'date', label: 'Fecha', render: (row) => <DateCell value={row.occurred_at} /> },
+    { key: 'date', label: 'Movimiento', render: row => <div>{formatDatePy(row.occurred_at,{dateStyle:'short',timeStyle:'medium'})}<br/>{row.movement_operator}</div> },
     { key: 'type', label: 'Tipo', render: (row) => row.destination ? 'Transferencia interna' : movementNames[row.movement_type] || row.movement_type },
     { key: 'description', label: 'Descripcion' },
     { key: 'account', label: 'Cuenta', render: (row) => row.destination ? row.account.name + ' → ' + row.destination.account.name : row.account?.name || '-' },
     { key: 'income', label: 'Entrada', align: 'right', render: (row) => (row.direction === 'income' || row.destination) ? <span className={row.transfer_id ? '' : 'finance-income'}><MoneyCell value={row.amount} /></span> : '-' },
     { key: 'expense', label: 'Salida', align: 'right', render: (row) => row.direction === 'expense' ? <span className={row.transfer_id ? '' : 'finance-expense'}><MoneyCell value={row.amount} /></span> : '-' },
-    { key: 'source', label: 'Origen', render: (row) => ({manual:'Manual',sale:'Venta',transfer:'Entre cuentas',expense:'Gasto',purchase:'Compra',cash_session:'Turno de caja',commission_payment:'Comisiones'})[row.source_type] || row.source_type }
+    { key: 'source', label: 'Origen', render: row => row.sale_number ? <div><Link to={'/admin/ventas/'+row.source_id}>{saleCode(row)}</Link><br/><small>Creado {formatDatePy(row.order_created_at,{dateStyle:'short',timeStyle:'medium'})} · {row.order_creator}</small></div> : ({manual:'Manual',sale:'Venta',transfer:'Entre cuentas',expense:'Gasto',purchase:'Compra',cash_session:'Turno de caja',commission_payment:'Comisiones'})[row.source_type] || row.source_type }
   ]
 
   return (
@@ -197,7 +200,8 @@ export function FinanceAdmin() {
       </FilterToolbar>
 
       {expenseId && <p>Movimiento del gasto seleccionado · <Link to="/admin/finanzas">Ver todos</Link></p>}
-      <AdminDataTable columns={movementColumns} rows={pairTransfers(movements).filter(r=>matchesWords([r.description,r.reference,r.account?.name,r.destination?.account?.name,r.amount,movementNames[r.movement_type]].join(' '),filters.search))} loading={loading} empty="Todavia no hay movimientos financieros." />
+      {saleId && <p>Cobros del pedido seleccionado · <Link to="/admin/finanzas">Ver todos</Link></p>}
+      <AdminDataTable columns={movementColumns} rows={pairTransfers(movements).filter(r=>matchesWords([r.sale_number && saleCode(r),r.movement_operator,r.order_creator,r.description,r.reference,r.account?.name,r.destination?.account?.name,r.amount,movementNames[r.movement_type]].join(' '),filters.search))} loading={loading} empty="Sin movimientos para esta búsqueda." />
 
       <AdminModal
         open={modal === 'movement'}

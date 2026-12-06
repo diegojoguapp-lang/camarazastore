@@ -3,7 +3,7 @@ import { createReseller } from '../../lib/resellerApi'
 import { supabase } from '../../lib/supabase'
 import { AdminDataTable, Drawer } from '../../components/AdminUX'
 
-const roles={admin:'Administrador',cashier:'Cajero',reseller:'Revendedor',wholesaler:'Mayorista'}
+const roles={admin:'Administrador',cashier:'Cajero',web_sales:'Ventas web',reseller:'Revendedor',wholesaler:'Mayorista'}
 const blank={name:'',role:'reseller',email:'',password:'',account:'',active:true}
 
 export function CommercialAccounts(){
@@ -46,6 +46,7 @@ export function CommercialAccounts(){
       <label>Nombre completo<input required value={form.name} onChange={e=>change('name',e.target.value)}/></label>
       <label>Correo<input type="email" required disabled={action==='edit'} value={form.email} onChange={e=>change('email',e.target.value)}/></label>
       <label>Perfil<select disabled={action==='edit'} value={form.role} onChange={e=>change('role',e.target.value)}>{Object.entries(roles).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+      {action==='create' && form.role==='web_sales' && <label>Equipo de ventas<input required maxLength={60} value={form.team ?? 'Ventas web'} onChange={e=>change('team',e.target.value)}/><small>Las cuentas del mismo equipo comparten los pedidos de retiro.</small></label>}
       <p>{({cashier:'Solo Caja y sus tickets',admin:'Administración del negocio',reseller:'Catálogo, ventas y comisiones propias',wholesaler:'Catálogo mayorista para retiro'})[form.role]}</p>
       {action==='create' && form.role==='reseller' && <><label>Teléfono<input type="tel" value={form.phone || ''} onChange={e=>change('phone',e.target.value)}/></label><label>Ciudad<input value={form.city || ''} onChange={e=>change('city',e.target.value)}/></label></>}
       {form.role==='cashier'&&<label>Caja asignada<select required value={form.account} onChange={e=>change('account',e.target.value)}><option value="">Seleccionar caja</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}

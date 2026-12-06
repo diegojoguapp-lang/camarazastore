@@ -1,0 +1,51 @@
+-- Only run against the isolated schema fixture. No business data needed.
+begin;
+do $test$
+declare
+ seller uuid:=gen_random_uuid(); coworker uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
+ cashier uuid:=gen_random_uuid(); owner_id uuid:=gen_random_uuid(); till uuid:=gen_random_uuid();
+ turn uuid:=gen_random_uuid(); prod uuid:=gen_random_uuid(); request uuid:=gen_random_uuid();
+ payment uuid:=gen_random_uuid(); items jsonb; order_no bigint; body jsonb; receipt jsonb; rejected boolean;
+begin
+ if current_setting('camaraza.test_fixture',true) is distinct from 'isolated' then raise exception 'Requires isolated test fixture'; end if;
+ insert into auth.users(id,raw_app_meta_data) values(seller,'{"sales_team":"web"}'),(coworker,'{"sales_team":"web"}'),(outsider,'{"sales_team":"other"}'),(owner_id,'{}'),(cashier,'{}');
+ insert into public.financial_accounts(id,name,is_cash_account) values(till,'Caja QA',true);
+ insert into public.profiles(id,full_name,role,cash_account_id) values(seller,'Ventas QA','web_sales',null),(coworker,'Equipo QA','web_sales',null),(outsider,'Otro equipo','web_sales',null),(owner_id,'Admin QA','admin',null),(cashier,'Caja QA','cashier',till);
+ insert into public.inventory_locations(name,is_default) values('Local QA',true);
+ insert into public.cash_sessions(id,financial_account_id,opened_by) values(turn,till,cashier);
+ insert into public.products(id,name,slug,stock_quantity,cost_price) values(prod,'Auto QA','auto-qa',5,15000);
+ update public.product_admin_details set retail_price=50000,track_inventory=true,publish_to_retail=true where product_id=prod;
+ items:=jsonb_build_array(jsonb_build_object('id',prod,'qty',2,'price',50000));
+ perform set_config('test.actor',seller::text,true);
+ order_no:=public.web_create_pickup(request,'Cliente QA','0981 000 000',items);
+ assert public.web_create_pickup(request,'Cliente QA','0981 000 000',items)=order_no;
+ assert (select count(*) from public.sales)=1 and (select count(*) from public.financial_movements)=0;
+ assert (select available_stock_quantity from public.products where id=prod)=3;
+ perform set_config('test.actor',coworker::text,true);
+ assert (select count(*) from public.web_pickup_orders('000000',0))=0;
+ assert (select count(*) from public.web_pickup_orders('0981000000',0))=1;
+ perform set_config('test.actor',outsider::text,true);
+ assert (select count(*) from public.web_pickup_orders())=0;
+ rejected:=false;
+ begin perform public.pos_find_pickups(turn,'0981000000','phone'); exception when others then rejected:=true; end;
+ assert rejected;
+ perform set_config('test.actor',cashier::text,true);
+ assert (select count(*) from public.web_pickup_orders())=0;
+ assert (select number from public.pos_find_pickups(turn,'+595 981 000 000','phone'))=order_no;
+ assert (select number from public.pos_find_pickups(turn,'PED-'||order_no,'order'))=order_no;
+ body:=jsonb_build_object('channel','pickup','order',order_no,'expected',100000,'tender',120000,'bank',0);
+ receipt:=public.pos_checkout(turn,payment,body);
+ assert receipt->>'channel'='pickup' and (receipt->>'number')::bigint=order_no and (receipt->>'change')::numeric=20000;
+ assert public.pos_checkout(turn,payment,body)=receipt;
+ assert (select count(*) from public.pos_find_pickups(turn,'0981000000','phone'))=0;
+ rejected:=false;
+ begin perform public.pos_checkout(turn,gen_random_uuid(),body); exception when others then rejected:=true; end;
+ assert rejected;
+ assert (select stock_quantity=3 and reserved_stock_quantity=0 from public.products where id=prod);
+ assert (select count(*) from public.financial_movements)=1;
+ assert (select count(*) from public.admin_movement_details)=0;
+ perform set_config('test.actor',owner_id::text,true);
+ assert (select count(*) from public.admin_movement_details where sale_number=order_no and order_creator='Ventas QA' and movement_operator='Caja QA' and amount=100000 and order_created_at is not null and occurred_at is not null)=1;
+ assert not has_function_privilege('anon','public.web_create_pickup(uuid,text,text,jsonb)','execute');
+end $test$;
+rollback;

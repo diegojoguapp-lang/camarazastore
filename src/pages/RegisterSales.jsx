@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FullscreenButton } from '../components/FullscreenButton'
 import { formatGs } from '../lib/utils'
+import { saleCode } from '../lib/businessOperations'
+import { formatDateTimePy } from '../lib/dateUtils'
 import { supabase } from '../lib/supabase'
 import { Banknote, Barcode, Image as PhotoIcon, Package, ShoppingBag, Trash2 } from 'lucide-react'
 import { GuaraniInput } from '../components/GuaraniInput'
@@ -35,6 +37,7 @@ export function Receipt({ ticket }) {
     <article className="pos-ticket">
       <h2>CAMARAZA STORE</h2>
       <div className="ticket-title">COMPROBANTE DE VENTA<br />N.º {ticket.number}</div>
+      {ticket.channel === 'pickup' && <div>Retiro · {saleCode({sale_number:ticket.number})}</div>}
       <div className="ticket-row"><span>{date.toLocaleDateString('es-PY', zone)}</span><span>{date.toLocaleTimeString('es-PY', { ...zone, hour: '2-digit', minute: '2-digit', hour12: false })}</span></div>
       <div className="ticket-row"><span>Caja: {ticket.register}</span>{clientCode && <span>Cliente: {clientCode}</span>}</div>
       <div className="ticket-items">{ticket.lines.map((line, i) => (
@@ -194,6 +197,8 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
   })
   const [lastAdded, setLastAdded] = useState(null)
   const [receiptNumber, setReceiptNumber] = useState('')
+  const [pickupMatches, setPickupMatches] = useState([])
+  const [pickupMode, setPickupMode] = useState(turn.order || draft.order ? 'order' : 'phone')
   const [pending, setPending] = useState(() => readStored(storageKey)?.pending || null)
   const [term, setTerm] = useState(''),
     [results, setResults] = useState([])
@@ -286,6 +291,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
   }, [storageKey, turn.id])
   function changeChannel(channel) {
     inputRevision.current++
+    setPickupMatches([])
     setDraft({ ...blank, channel })
     setResults([])
     setTerm('')
@@ -344,12 +350,16 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     setBusy(true)
     setNotice('')
     try {
-      const data = await rpc('pos_lookup_order', {
+      const rows = await rpc('pos_find_pickups', {
         p_session: turn.id,
-        p_order: Number(draft.order.replace(/^PED-?/i, '')),
+        p_term: String(draft.order).trim(), p_mode: pickupMode,
       })
-      field('pickup', data)
+      setPickupMatches(rows)
+      if (pickupMode === 'order' && rows.length === 1) field('pickup', rows[0])
+      else field('pickup', null)
+      if (!rows.length) setNotice('No hay retiros pendientes de cobro con ese dato.')
     } catch (e) {
+      setPickupMatches([])
       field('pickup', null)
       setNotice(e.message)
     } finally {
@@ -367,6 +377,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       const result = await rpc('pos_checkout', request)
       localStorage.removeItem(storageKey)
       setDraft(blank)
+      setPickupMatches([])
       setPending(null)
       setTicket(result)
       setHistory([])
@@ -482,21 +493,39 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                   lookup()
                 }}
               >
+                <label>Buscar retiro por
+                  <select disabled={frozen} value={pickupMode} onChange={e => {
+                    setPickupMode(e.target.value); setPickupMatches([]); setNotice('')
+                    setDraft({...blank, channel:'pickup'})
+                  }}><option value="phone">Celular</option><option value="order">Número de pedido</option></select>
+                </label>
                 <label>
-                  Número de pedido
+                  {pickupMode === 'phone' ? 'Celular completo del cliente' : 'Número de pedido'}
                   <input
+                    ref={input}
+                    type={pickupMode === 'phone' ? 'tel' : 'text'}
+                    placeholder={pickupMode === 'phone' ? '09XX XXX XXX' : 'PED-000189'}
                     required
                     disabled={frozen}
                     value={draft.order}
-                    onChange={(e) => setDraft((d) => ({ ...d, order: e.target.value, pickup: null }))}
+                    onChange={(e) => {
+                      setPickupMatches([]); setNotice('')
+                      setDraft({...blank, channel:'pickup', order:e.target.value})
+                    }}
                   />
                 </label>
                 <button disabled={frozen}>Buscar pedido</button>
               </form>
+              {!draft.pickup && pickupMatches.length > 0 && <div className="pickup-results" aria-label="Pedidos pendientes de retiro">
+                {pickupMatches.map(row => <button type="button" key={row.number} disabled={frozen} onClick={() => field('pickup', row)}>
+                  <strong>{saleCode({sale_number:row.number})} · {formatGs(row.amount)}</strong>
+                  <span>{row.customer} · {row.product}</span><small>{formatDateTimePy(row.ordered)}</small>
+                </button>)}
+              </div>}
               {draft.pickup && (
                 <p>
-                  {draft.pickup.product} · {formatGs(total)}{' '}
-                  <button disabled={frozen} onClick={() => field('pickup', null)}>
+                  <strong>{saleCode({sale_number:draft.pickup.number})}</strong> · {draft.pickup.customer} · {draft.pickup.product} · {formatGs(total)}{' '}
+                  <button disabled={frozen} onClick={() => setDraft({...blank, channel:'pickup', order:draft.order})}>
                     Quitar pedido
                   </button>
                 </p>
@@ -655,7 +684,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
               </>
             )}
             <button className="primary-button" disabled={!valid || frozen || reading > 0}>
-              {busy ? 'Procesando…' : 'Cobrar ' + formatGs(total)}
+              {busy ? 'Procesando…' : (draft.channel === 'pickup' ? 'Cobrar y entregar · ' : 'Cobrar ') + formatGs(total)}
             </button>
           </form>
         </section>

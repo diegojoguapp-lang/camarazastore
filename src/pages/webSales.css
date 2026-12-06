@@ -1,0 +1,15 @@
+.web-desk {max-width:76rem;margin:auto;padding:clamp(1rem,3vw,3rem);color:#202522;font-family:system-ui,sans-serif}
+.web-desk header,.web-heading,.web-desk footer {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem}
+.web-desk h1,.web-desk h2 {font-family:inherit;letter-spacing:-.035em;margin:.3rem 0}
+.web-desk h1 {font-size:2rem}.web-desk h2 {font-size:1.3rem}
+.web-desk section {margin:1.25rem 0;padding:clamp(1rem,2vw,2rem);border:1px solid #d6dbd8;background:white;border-radius:12px}
+.web-desk fieldset {padding:0;margin:0;border:0}
+.web-desk label {display:grid;gap:.3rem;margin:.9rem 0;font-weight:600}
+.web-desk input {width:100%;padding:.65rem;border-radius:6px;border:1px solid #a6b1ac}
+.web-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));gap:1rem}
+.web-desk footer {border-top:1px solid #d6dbd8;margin-top:1rem;padding-top:1rem}
+.web-line,.web-product {display:flex;align-items:center;gap:.7rem;padding:.5rem 0;width:100%}
+.web-product img {width:40px;height:40px;object-fit:contain}.web-product b,.web-line input {margin-left:auto}
+.web-line input {width:4.5rem}.web-line span,.web-desk td {font-variant-numeric:tabular-nums}
+.web-table {overflow-x:auto}.web-table table {border-collapse:collapse;width:100%}.web-table td,.web-table th {padding:.65rem .5rem;text-align:left;border-bottom:1px solid #e1e5e2}
+.web-desk [role=alert] {color:#972b20}

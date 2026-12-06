@@ -14,10 +14,25 @@ import { supabase as operations } from 'qa-operations'
 import { supabase as business } from 'qa-business'
 export const isSupabaseConfigured = true
 export const supabase = { ...operations, async rpc(name,args) {
+  if(name==='get_retail_catalog_v3') return {data:[{id:'p1',name:'Producto de prueba',retail_price:50000}]}
+  if(name==='web_create_pickup') {
+    sessionStorage.setItem('qa-pickup',JSON.stringify(args))
+    return {data:905}
+  }
+  if(name==='web_pickup_orders') return {data:[]}
+  if(name==='pos_find_pickups') {
+    const order=JSON.parse(sessionStorage.getItem('qa-pickup'))
+    return {data:order && args.p_mode==='phone' && args.p_term===order.p_phone
+      ? [{number:905,amount:50000,product:'Producto de prueba',customer:order.p_name,ordered:new Date().toISOString()}] : []}
+  }
   if(name === 'cashier_register') return {data:{state:'open',id:'turn-qa',account:'Caja de prueba'}}
   if(name === 'pos_find_with_photo') return {data:[{product_id:'p1',name:'Producto de prueba',code:'123',price:50000,main_image_url:'/demo-ecopower.png'}]}
   if(name === 'pos_checkout') {
     const body=args.p_body
+    if(body.channel==='pickup') {
+      if(body.order!==905 || body.expected!==50000) throw Error('Pedido equivocado')
+      return {data:{number:905,at:new Date().toISOString(),channel:'pickup',client_code:'MI',register:'Caja QA',lines:[{name:'Producto de prueba',qty:1,price:50000,subtotal:50000}],total:50000,bank:0,cash:50000,tender:50000,change:0}}
+    }
     return {data:{number:901,at:body.confirmed_at,lines:[{name:'Producto de prueba',price:50000,qty:2,subtotal:body.expected}],
       bank:body.bank,total:body.expected,cash:0,client_code:'MI',register:'Caja de prueba',
       transfer_slip:{amount:body.bank,at:body.confirmed_at,bank:'Banco QA',payer:body.payer,reference:body.reference}}}
@@ -151,6 +166,30 @@ try {
   await until("document.querySelector('.ax-sale-item-line')?.innerText.includes('Producto de prueba')")
   assert.equal(await evaluate("document.querySelector('.ax-sale-item-line input[type=number]').value"), '2')
 
+  await evaluate("sessionStorage.setItem('qa-role','web_sales')")
+  await open('/admin/finanzas')
+  await until("location.pathname==='/ventas-web' && document.querySelector('.web-heading button')")
+  await click('.web-heading button')
+  await type('.web-fields input','Cliente Retiro QA')
+  await type('.web-fields input[type=tel]','0981000000')
+  await type('.web-desk fieldset input[type=search]','Producto')
+  await until("document.querySelector('.web-product')")
+  await click('.web-product')
+  await click('.web-desk footer .primary-button')
+  await until("document.body.innerText.includes('PED-000905') && document.querySelector('.web-desk section a')")
+  await evaluate("sessionStorage.setItem('qa-role','cashier')")
+  await open('/admin/caja')
+  await until("document.querySelector('.pos-scan input')")
+  await evaluate("Array.from(document.querySelectorAll('button')).find(el=>el.textContent==='Cobrar pedido').click()")
+  await type('.pos-terminal input[type=tel]','0981000000')
+  await evaluate("Array.from(document.querySelectorAll('button')).find(el=>el.textContent==='Buscar pedido').click()")
+  await until("document.querySelector('.pickup-results button')")
+  await click('.pickup-results button')
+  await click('.register-exact')
+  await click('.pos-payment button.primary-button')
+  await until("document.querySelector('.pos-paper')?.textContent.includes('PED-000905')")
+  await evaluate("window.print=()=>{window.__pickupPrinted=true};Array.from(document.querySelectorAll('button')).find(el=>el.textContent==='Imprimir ticket').click()")
+  assert.equal(await evaluate('window.__pickupPrinted'),true)
   for (const role of ['cashier','admin']) {
     await evaluate("sessionStorage.setItem('qa-role'," + JSON.stringify(role) + ")")
     await open('/admin/caja')

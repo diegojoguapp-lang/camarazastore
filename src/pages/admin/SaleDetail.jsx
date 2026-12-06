@@ -11,6 +11,7 @@ import { formatGs } from '../../lib/utils'
 import { fulfillmentTypeLabel, paymentMethodLabel, paymentTimingLabel, saleStatusLabel } from '../../lib/salesConstants'
 import { CancellationFields } from '../../components/CancellationFields'
 import { saleCode, cancellationLabel } from '../../lib/businessOperations'
+import { customerWhatsApp } from '../../lib/operationDates'
 
 const OPERATIONAL_STATUSES = ['confirmed', 'out_for_delivery', 'delivered_paid', 'cancelled']
 
@@ -97,6 +98,8 @@ export function SaleDetail() {
 
   if (loading) return <div className="admin-page ax-page"><p>Cargando...</p></div>
   if (!sale) return <div className="admin-page ax-page"><div className="error-box">Venta no encontrada.</div></div>
+  const pickupContact = customerWhatsApp(sale.customer_phone_snapshot || sale.customer?.phone)
+  const pickupMessage = `Tu pedido ${saleCode(sale)} de Camaraza Store es para retiro en el local. Podés presentar este número en Caja.`
 
   return (
     <div className="admin-page ax-page">
@@ -115,6 +118,17 @@ export function SaleDetail() {
 
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
+      {sale.fulfillment_type === 'pickup' && <section className="ax-panel">
+        <h2>Retiro en el local · {saleCode(sale)}</h2>
+        <div className="row-actions">
+          <button type="button" onClick={async () => {
+            try { await navigator.clipboard.writeText(saleCode(sale)); setMessage('Número de pedido copiado.') }
+            catch { setMessage('Podés seleccionar y copiar el número que aparece arriba.') }
+          }}>Copiar número</button>
+          {pickupContact && <a className="secondary-button" href={pickupContact + '?text=' + encodeURIComponent(pickupMessage)} target="_blank" rel="noreferrer">Enviar por WhatsApp</a>}
+          {sale.financial_income_movement_id && <Link className="secondary-button" to={'/admin/finanzas?pedido='+sale.id}>Ver cobro en Finanzas</Link>}
+        </div>
+      </section>}
 
       {receipt && <details className="ax-panel" onToggle={event => setShowReceipt(event.currentTarget.open)}><summary>Comprobante n.º {receipt.number}</summary>{showReceipt && <PrintableReceipt ticket={receipt}/>}<button type="button" onClick={() => window.print()}>Reimprimir ticket</button></details>}
       <div className="ax-detail-layout">

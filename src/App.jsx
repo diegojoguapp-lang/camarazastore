@@ -13,6 +13,8 @@ const TradeCatalog = lazyNamed(() => import('./pages/CommercialPortal'), 'TradeC
 const Cashier = lazyNamed(() => import('./pages/Cashier'), 'Cashier')
 const catalogRoles = ['reseller','wholesaler','admin']
 const registerRoles = ['cashier','admin']
+const webSalesRoles = ['web_sales','admin']
+const WebSales = lazyNamed(() => import('./pages/WebSales'), 'WebSales')
 const resellerRoles = ['reseller','admin']
 const Reventa = lazyNamed(() => import('./pages/Reventa'), 'Reventa')
 const Catalogo = lazyNamed(() => import('./pages/Catalogo'), 'Catalogo')
@@ -74,7 +76,7 @@ function Public({ children, standalone = false }) {
     async function check(){
       const session=await getCurrentSession()
       const profile=session ? await getCurrentProfile() : null
-      if(mounted) setAccess(profile?.role==='cashier'?'cashier':'public')
+      if(mounted) setAccess(['cashier','web_sales'].includes(profile?.role) ? profile.role : 'public')
     }
     check().catch(()=>{if(mounted)setAccess('error')})
     return ()=>{mounted=false}
@@ -82,6 +84,7 @@ function Public({ children, standalone = false }) {
   if(access==='loading')return <RouteFallback/>
   if(access==='error')return <p>No se pudo verificar la sesión. <button onClick={()=>window.location.reload()}>Reintentar</button></p>
   if(access==='cashier')return <Navigate to="/admin/caja" replace/>
+  if(access==='web_sales')return <Navigate to="/ventas-web" replace/>
   return standalone ? children : <Layout>{children}</Layout>
 }
 function LoginPage(){
@@ -127,6 +130,7 @@ export default function App() {
           <Route path="/panel/logros" element={<Panel><PanelAchievements /></Panel>} />
           <Route path="/panel/perfil" element={<Panel><PanelProfile /></Panel>} />
           <Route path="/admin" element={<Admin><AdminDashboard /></Admin>} />
+          <Route path="/ventas-web" element={<RoleRoute role={webSalesRoles}>{profile => <WebSales profile={profile}/>}</RoleRoute>} />
           <Route path="/admin/catalogo-mayorista" element={<Admin><TradeCatalog preview /></Admin>} />
           <Route path="/admin/productos" element={<Admin><ProductList /></Admin>} />
           <Route path="/admin/productos/nuevo" element={<Admin><ProductForm /></Admin>} />

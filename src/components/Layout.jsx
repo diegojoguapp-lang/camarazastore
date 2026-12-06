@@ -13,6 +13,9 @@ import '../pages/admin/adminWorkspace.css'
 export { ResellerPublicLayout as Layout } from './ResellerPublicLayout'
 
 const groups = [
+  ['Puestos', [
+    ['/admin/caja','Caja',CreditCard], ['/ventas-web','Ventas web',ReceiptText], ['/admin','Admin',LayoutDashboard]
+  ]],
   ['Operación', [
     ['/admin', 'Resumen', LayoutDashboard],
     ['/admin/operacion', 'Operación de hoy', Truck],
@@ -28,7 +31,6 @@ const groups = [
   ]],
   ['Finanzas', [
     ['/admin/finanzas', 'Cuentas y movimientos', Banknote],
-    ['/admin/caja', 'Caja', CreditCard],
     ['/admin/gastos', 'Gastos', BookOpen],
     ['/admin/comisiones', 'Comisiones', CircleDollarSign],
     ['/admin/reportes', 'Reportes', ChartNoAxesColumnIncreasing]

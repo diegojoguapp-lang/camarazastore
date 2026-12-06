@@ -32,7 +32,9 @@ Deno.serve(async req => {
   }
   if (!['create','edit'].includes(data.action)) return fail('Operación inválida.')
   const name = String(data.name || '').trim()
-  if (!name || !['cashier','wholesaler','reseller','admin'].includes(data.role)) return fail('Revisá el nombre y el perfil.')
+  if (!name || !['cashier','web_sales','wholesaler','reseller','admin'].includes(data.role)) return fail('Revisá el nombre y el perfil.')
+  const team = String(data.team ?? 'Ventas web').trim().toLowerCase()
+  if (data.action === 'create' && data.role === 'web_sales' && (!team || team.length > 60)) return fail('Ingresá el nombre del equipo.')
   const cash = data.role === 'cashier' ? data.account : null
   if (data.role === 'cashier') {
     const { data: valid } = await client.from('financial_accounts').select('id').eq('id',cash).eq('is_active',true).eq('is_cash_account',true).maybeSingle()
@@ -63,7 +65,8 @@ Deno.serve(async req => {
     if (error || !next) return fail('No se pudo asignar un código.')
     code = next
   }
-  const { data: auth, error } = await client.auth.admin.createUser({email,password:data.password,email_confirm:true})
+  const { data: auth, error } = await client.auth.admin.createUser({email,password:data.password,email_confirm:true,
+    ...(data.role === 'web_sales' ? { app_metadata: { sales_team: team } } : {})})
   if (error || !auth.user) return fail('No se pudo crear el acceso. Revisá si el correo ya existe.')
   const { error: profileError } = await client.from('profiles').insert({id:auth.user.id,email,full_name:name,role:data.role,reseller_code:code,cash_account_id:cash,is_active:true,created_by:user.id})
   if (profileError) {
