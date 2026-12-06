@@ -1,7 +1,7 @@
 import { matchesWords } from '../../lib/recordSearch'
 import { saleCode } from '../../lib/businessOperations'
 import { formatDatePy } from '../../lib/dateUtils'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowDownLeft, ArrowUpRight, Landmark, Plus, Repeat, Search } from 'lucide-react'
 import { AdminDataTable, AdminMetric, AdminModal, AdminPageHeader, FilterToolbar, MoneyCell } from '../../components/AdminUX'
@@ -24,6 +24,7 @@ export function FinanceAdmin() {
   const [params] = useSearchParams()
   const expenseId = params.get('gasto')
   const saleId = params.get('pedido')
+  const showMovements = Boolean(saleId || expenseId || params.get('vista') === 'movimientos')
   const [dashboard, setDashboard] = useState({})
   const [accounts, setAccounts] = useState([])
   const [movements, setMovements] = useState([])
@@ -39,15 +40,19 @@ export function FinanceAdmin() {
   const [busy, setBusy] = useState(false)
   const [accountAction, setAccountAction] = useState(null)
   const [accountScope, setAccountScope] = useState('active')
+  const generation=useRef(0)
 
   const load = async () => {
+    const token=++generation.current
     try {
       setLoading(true)
       const [dashboardData, accountRows, movementRows, settings, funds] = await Promise.all([
         getFinancialDashboard().catch(() => ({})),
         getFinancialAccounts(),
-        getFinancialMovements({...filters, search:'', expenseId, saleId}), getCollectionSettings(), getDrawerFunds()
+        showMovements ? getFinancialMovements({...filters, search:'', expenseId, saleId}) : [], getCollectionSettings(), getDrawerFunds()
       ])
+      if(token!==generation.current) return
+      setError('')
       setDashboard(dashboardData || {})
       const assigned = new Map(funds.map(fund => [fund.account_id, fund]))
       setAccounts(accountRows.map(account => {
@@ -57,13 +62,13 @@ export function FinanceAdmin() {
       setMovements(movementRows)
       setDefaults(settings)
     } catch (err) {
-      setError(err.message || 'No se pudieron cargar las finanzas.')
+      if(token===generation.current) setError(err.message || 'No se pudieron cargar las finanzas.')
     } finally {
-      setLoading(false)
+      if(token===generation.current) setLoading(false)
     }
   }
 
-  useEffect(() => { load() }, [expenseId,saleId])
+  useEffect(() => { load(); return ()=>{generation.current++} }, [expenseId,saleId,showMovements])
 
   const activeAccounts = accounts.filter((account) => account.is_active)
   const totals = useMemo(() => ({
@@ -126,7 +131,9 @@ export function FinanceAdmin() {
 
   return (
     <div className="admin-page ax-page">
-      <AdminPageHeader eyebrow="Finanzas" title="Cuentas y movimientos" />
+      <AdminPageHeader eyebrow="Finanzas" title={showMovements ? 'Movimientos' : 'Cuentas'} />
+      <nav className="row-actions" aria-label="Finanzas"><Link className={showMovements ? 'secondary-button' : 'primary-button'} to="/admin/finanzas">Cuentas</Link>
+        <Link className={showMovements ? 'primary-button' : 'secondary-button'} to="/admin/finanzas?vista=movimientos">Movimientos</Link></nav>
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
 
@@ -137,8 +144,8 @@ export function FinanceAdmin() {
         <AdminMetric label="Ganancia neta mes" value={<MoneyCell value={dashboard.month_net_profit || 0} />} />
       </div>
 
-      <section className="ax-panel">
-        <h2>Cuentas</h2>
+      {!showMovements && <><section className="ax-panel">
+        <div className="ax-panel-header"><h2>Cuentas del negocio</h2><button className="secondary-button" onClick={() => {setAccountForm(emptyAccount);setModal('account')}}><Landmark size={14}/> Nueva cuenta</button></div>
         <label>Mostrar<select value={accountScope} onChange={(e) => setAccountScope(e.target.value)}><option value="active">Activas</option><option value="archived">Archivadas</option><option value="all">Todas</option></select></label>
         <div className="ax-account-grid">
           {accounts.filter((a) => accountScope === 'all' || (accountScope === 'active' ? a.is_active : !a.is_active)).map((account) => (
@@ -168,7 +175,7 @@ export function FinanceAdmin() {
           {[['default_cash_account_id', 'Efectivo', 'cash'], ['default_transfer_account_id', 'Transferencia', 'bank']].map(([field, label, type]) => <label key={field}>{label}<select value={defaults[field] || ''} onChange={(e) => setDefaults((prev) => ({ ...prev, [field]: e.target.value }))}><option value="">Sin predeterminada</option>{activeAccounts.filter((a) => a.account_type === type).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>)}
           <button className="primary-button" disabled={busy}>Guardar predeterminadas</button>
         </form>
-      </details>
+      </details></>}
       <AdminModal open={Boolean(accountAction)} title={accountAction ? `${({ archive: 'Archivar', restore: 'Restaurar', delete: 'Eliminar' })[accountAction.action]} cuenta` : ''} onClose={() => !busy && setAccountAction(null)} footer={<button className="primary-button" disabled={busy} onClick={async () => {
         setBusy(true); setError('')
         try { await operationRpc('admin_manage_account_v2', { p_id: accountAction.account.id, p_action: accountAction.action }); setAccountAction(null); setMessage('Cuenta actualizada.'); await load() }
@@ -179,7 +186,7 @@ export function FinanceAdmin() {
         {accountAction?.action === 'delete' && <p>Solo se elimina si no tiene operaciones ni relaciones registradas.</p>}
         {error && <div className="error-box" role="alert">{error}</div>}
       </AdminModal>
-      <section className="ax-panel">
+      {showMovements && <><section className="ax-panel">
         <div className="ax-panel-header">
           <div>
             <h2>Operaciones</h2>
@@ -187,7 +194,6 @@ export function FinanceAdmin() {
           <div className="ax-actions">
             <button className="primary-button" type="button" onClick={() => setModal('movement')}><Plus size={14} /> Movimiento</button>
             <button className="secondary-button" type="button" onClick={() => setModal('transfer')}><Repeat size={14} /> Transferir</button>
-            <button className="secondary-button" type="button" onClick={() => { setAccountForm(emptyAccount); setModal('account') }}><Landmark size={14} /> Nueva cuenta</button>
           </div>
         </div>
       </section>
@@ -199,10 +205,11 @@ export function FinanceAdmin() {
         <button className="secondary-button" type="button" onClick={load}>Filtrar</button>
       </FilterToolbar>
 
-      {expenseId && <p>Movimiento del gasto seleccionado · <Link to="/admin/finanzas">Ver todos</Link></p>}
-      {saleId && <p>Cobros del pedido seleccionado · <Link to="/admin/finanzas">Ver todos</Link></p>}
+      {expenseId && <p>Movimiento del gasto seleccionado · <Link to="/admin/finanzas?vista=movimientos">Ver todos</Link></p>}
+      {saleId && <p>Cobros del pedido seleccionado · <Link to="/admin/finanzas?vista=movimientos">Ver todos</Link></p>}
       <AdminDataTable columns={movementColumns} rows={pairTransfers(movements).filter(r=>matchesWords([r.sale_number && saleCode(r),r.movement_operator,r.order_creator,r.description,r.reference,r.account?.name,r.destination?.account?.name,r.amount,movementNames[r.movement_type]].join(' '),filters.search))} loading={loading} empty="Sin movimientos para esta búsqueda." />
 
+      </>}
       <AdminModal
         open={modal === 'movement'}
         title="Registrar movimiento"

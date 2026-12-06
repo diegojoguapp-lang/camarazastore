@@ -55,6 +55,7 @@ const server = await createServer({configFile:false, envDir:false, cacheDir:'nod
   load(id) {
     if (id==='\0qa-backend') return backend
     if (id==='\0qa-operations') return operations.replace("role:'reseller'", "role:sessionStorage.getItem('qa-role') || 'admin'")
+        .replace('financial_movements:[]', "financial_movements:[],admin_movement_details:[{id:'movement',sale_number:905,source_type:'sale',source_id:'ret-qa',amount:50000,movement_type:'sale_income',direction:'income',movement_operator:'Caja QA',order_creator:'Ventas QA',occurred_at:'2026-12-06T12:22:12Z',order_created_at:'2026-12-06T11:19:20Z',account:{id:'a1',name:'Efectivo'}}]")
         .replace('const tables={sales:rows', "const tables={products:[{id:'bb000000-0000-0000-0000-000000000002',name:'Producto de prueba',internal_status:'active',admin_details:{publish_to_retail:true,retail_price:50000}}],sales:rows")
         .replace('cash_sessions:[]', "cash_sessions:[{id:'turn-qa',status:'open',opened_by:'r1',account:{name:'Efectivo'}}]")
     if (id==='\0qa-business') return business
@@ -190,6 +191,10 @@ try {
   await until("document.querySelector('.pos-paper')?.textContent.includes('PED-000905')")
   await evaluate("window.print=()=>{window.__pickupPrinted=true};Array.from(document.querySelectorAll('button')).find(el=>el.textContent==='Imprimir ticket').click()")
   assert.equal(await evaluate('window.__pickupPrinted'),true)
+  await evaluate("sessionStorage.setItem('qa-role','admin')")
+  await open('/admin/finanzas?pedido=ret-qa')
+  await until("document.querySelector('a[href=\"/admin/ventas/ret-qa\"]')?.textContent==='PED-000905'")
+  assert.ok(await evaluate("document.body.innerText.includes('Ventas QA') && document.body.innerText.includes('Caja QA')"))
   for (const role of ['cashier','admin']) {
     await evaluate("sessionStorage.setItem('qa-role'," + JSON.stringify(role) + ")")
     await open('/admin/caja')

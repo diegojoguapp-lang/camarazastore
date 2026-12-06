@@ -63,11 +63,11 @@ try {
     await wait(path==='/admin/operacion'?"document.querySelectorAll('.op-order').length===3":
       path==='/admin/ventas/nueva'?"document.querySelector('.ax-sale-form')":
       path==='/admin/finanzas'?"document.querySelectorAll('.ax-account-card').length===2":
-      path==='/admin/caja'?"document.body.innerText.includes('Banco')":
+      path==='/admin/caja'?"document.body.innerText.includes('Fondo de vuelto a entregar')":
       path==='/panel'?"document.querySelectorAll('.ov-balances button').length===4":
       "document.querySelectorAll('.rx-order-row').length===3");
     assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,`Overflow ${path} ${width}`);
-    if(path==='/admin/operacion') assert.equal(await evaluate("document.querySelectorAll('.op-column').length"),3);
+    if(path==='/admin/operacion') assert.equal(await evaluate("document.querySelectorAll('.op-filters button').length"),5);
     const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
     await writeFile(join(output,`${path.replaceAll('/','_')}-${width}.png`),Buffer.from(shot.data,'base64'));
     console.log(`OK UI aislada ${path} ${width}px`);
@@ -77,10 +77,10 @@ try {
   await evaluate("document.querySelector('.op-contact input').click()");
   await wait("window.__calls.some(c=>c.name==='admin_operate_sale_v2'&&c.p.p_contacted===true)");
   await wait("!document.querySelector('.op-contact input').disabled");
-  await evaluate("document.querySelector('.op-confirmed .op-next').click()");
-  await wait("document.querySelectorAll('.op-out_for_delivery .op-order').length===2");
-  await evaluate("document.querySelector('.op-out_for_delivery .op-next').click()");
-  await wait("document.querySelectorAll('.op-delivered_paid .op-order').length===2");
+  await evaluate("document.querySelector('[data-status=confirmed] .op-next').click()");
+  await wait("document.querySelectorAll('.op-order[data-status=out_for_delivery]').length===2");
+  await evaluate("document.querySelector('[data-status=out_for_delivery] .op-next').click()");
+  await wait("document.querySelectorAll('.op-order[data-status=delivered_paid]').length===2");
   assert.equal(await evaluate("window.__calls.filter(c=>c.name==='admin_operate_sale_v2').length"),3);
   console.log('OK UI contacto y acciones delegadas a RPC (no prueba de stock/ledger SQL)');
   await send('Page.navigate',{url:`http://127.0.0.1:${port}/admin/ventas/nueva`});

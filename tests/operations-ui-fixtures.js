@@ -19,6 +19,7 @@ if(name==='get_my_commission_balances_v2')return {data:balances};
 if(name==='get_commission_sales_v2')return {data:rows.slice(0,1)};
 if(name==='admin_operate_sale_v2'){let r=rows.find(r=>r.id===p.p_sale_id);if(p.p_next_status)r.status=p.p_next_status;if(p.p_contacted!==undefined)r.customer_contacted_at=p.p_contacted?new Date().toISOString():null;return {data:null}};
 if(name==='get_financial_account_balances'||name==='admin_cash_day_v2')return {data:[account,bank]};
+if(name==='admin_drawer_funds')return {data:[]};
 if(name==='get_admin_finance_dashboard')return {data:{}};
 if(name==='admin_search_sale_products_v2')return {data:[product]};
 if(name==='admin_manage_account_v2'||name==='admin_set_collection_defaults')return {data:null};

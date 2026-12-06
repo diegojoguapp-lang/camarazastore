@@ -1,16 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, MessageCircle, Pencil, Plus, RefreshCw, Truck } from 'lucide-react'
+import { Plus, RefreshCw } from 'lucide-react'
 import { AdminPageHeader } from '../../components/AdminUX'
 import { getDailyOperations, operationRpc } from '../../lib/operationApi'
-import { businessDate, changeDue, customerWhatsApp, orderCode } from '../../lib/operationDates'
+import { businessDate, customerWhatsApp, orderCode } from '../../lib/operationDates'
 import { formatGs } from '../../lib/utils'
+import { formatDatePy } from '../../lib/dateUtils'
 import './dailyOperations.css'
 
-const columns = [['confirmed', 'Coordinado', Check], ['out_for_delivery', 'En camino', Truck], ['delivered_paid', 'Entregado', Check]]
+const groups={all:'Todos',coordinate:'Por coordinar',pickup:'Para retirar',route:'En reparto',done:'Entregados'}
+function orderGroup(sale) {
+  if (sale.status==='delivered_paid') return 'done'
+  if (sale.fulfillment_type==='pickup') return 'pickup'
+  return sale.status==='out_for_delivery' ? 'route' : 'coordinate'
+}
 
 export function DailyOperations() {
   const [day, setDay] = useState(() => new URLSearchParams(window.location.search).get('fecha') || businessDate())
+  const [group,setGroup] = useState('all')
   const [filter, setFilter] = useState('')
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -49,6 +56,7 @@ export function DailyOperations() {
       ...sale.items.map(item => item.product_name_snapshot)].filter(Boolean).join(' '))
     return words.every(word => value.includes(word))
   }) : rows
+  const filtered=visible.filter(sale=>group==='all'||orderGroup(sale)===group)
   return <div className="admin-page ax-page op-page">
     <AdminPageHeader title="Operación de hoy" actions={<Link className="primary-button" to="/admin/ventas/nueva"><Plus size={16} /> Crear pedido</Link>} />
     <div className="op-toolbar">
@@ -60,30 +68,40 @@ export function DailyOperations() {
     {error && <div role="alert" className="error-box">{error}</div>}
     {message && <p role="status">{message}</p>}
     {loading && <p role="status">Cargando pedidos...</p>}
-    <div className="op-board" aria-busy={loading}>
-      {columns.map(([status, label, Icon]) => <section key={status} className={`op-column op-${status}`}>
-        <h2><Icon size={18} /> {label}<b>{visible.filter((sale) => sale.status === status).length}</b></h2>
-        {visible.filter((sale) => sale.status === status).map((sale) => {
-          const items = [...sale.items].sort((a, b) => a.sort_order - b.sort_order)
-          const phone = sale.customer_phone_snapshot || sale.customer?.phone
-          const whatsapp = customerWhatsApp(phone)
-          let change = null
-          const transfer = Number(sale.register_transfer_amount || 0)
-          const mixed = transfer > 0 && sale.payment_method === 'cash'
-          try { change = changeDue(sale.total_collected - transfer, sale.cash_tendered_amount) } catch { /* Datos previos: no inventar vuelto. */ }
-          return <article className="op-order" key={sale.id}>
-            <div className="op-order-top"><strong>{orderCode(sale)}</strong><span>{sale.register_origin === 'web' ? 'Web' : sale.is_wholesale ? 'Mayorista' : sale.sale_type === 'direct' ? 'Cliente final' : sale.reseller?.full_name || 'Revendedor'}</span></div>
-            <div className="op-product"><img src={items[0]?.product?.main_image_url || '/placeholder.svg'} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/placeholder.svg' }} width="64" height="64" loading="lazy" decoding="async" alt="" /><div>{items.slice(0, 1).map((item) => <p key={item.id}>{item.quantity} x {item.product_name_snapshot}</p>)}{items.length > 1 && <Link to={`/admin/ventas/${sale.id}`}>Ver otros {items.length - 1}</Link>}</div></div>
-            <h3>{sale.customer_name_snapshot || sale.customer?.full_name || 'Cliente'}</h3><p>{phone || 'Sin telefono'}</p>
-            <p>{({ delivery: 'Delivery', pickup: 'Retiro', shipping: 'Encomienda', transportadora: 'Encomienda' })[sale.fulfillment_type]} · {sale.delivery_city || 'Sin ciudad'}</p>
-            <dl><div><dt>Productos</dt><dd>{formatGs(sale.product_sale_price)}</dd></div><div><dt>Delivery</dt><dd>{formatGs(sale.delivery_charged)}</dd></div><div><dt>Total a cobrar</dt><dd><strong>{formatGs(sale.total_collected)}</strong></dd></div><div><dt>{sale.payment_method === 'cash' ? 'Efectivo' : 'Transferencia'}</dt><dd>{mixed ? formatGs(sale.total_collected - transfer) : sale.account?.name || 'Falta cuenta'}</dd></div>{mixed && <div><dt>Transferencia</dt><dd>{formatGs(transfer)}</dd></div>}{change !== null && <div><dt>Vuelto</dt><dd>{formatGs(change)}</dd></div>}</dl>
-            {status === 'confirmed' && <label className="op-contact"><input type="checkbox" checked={Boolean(sale.customer_contacted_at)} disabled={Boolean(busy)} onChange={(e) => act(sale, { p_contacted: e.target.checked })} /> Cliente contactado</label>}
-            <div className="op-actions">{whatsapp ? <a className="secondary-button" href={whatsapp} target="_blank" rel="noreferrer"><MessageCircle size={16} /> WhatsApp</a> : <button className="secondary-button" disabled><MessageCircle size={16} /> Sin WhatsApp</button>}<Link title="Ver o editar pedido" aria-label={`Ver ${orderCode(sale)}`} className="icon-button" to={`/admin/ventas/${sale.id}`}><Pencil size={16} /></Link></div>
-            {status !== 'delivered_paid' && <button className="primary-button op-next" disabled={Boolean(busy) || loading} onClick={() => act(sale, { p_next_status: status === 'confirmed' ? 'out_for_delivery' : 'delivered_paid' })}>{busy === sale.id ? 'Guardando...' : status === 'confirmed' ? (sale.fulfillment_type === 'pickup' ? 'Preparar retiro' : 'En camino') : (sale.fulfillment_type === 'pickup' ? 'Retirado y cobrado' : 'Entregado y cobrado')}<ArrowRight size={16} /></button>}
-          </article>
-        })}
-        {!loading && !visible.some((sale) => sale.status === status) && <p className="op-empty">{words.length ? 'Sin coincidencias' : 'Sin pedidos'}</p>}
-      </section>)}
+    <nav className="op-filters" aria-label="Estado de los pedidos">
+      {Object.entries(groups).map(([key,label])=><button key={key} aria-pressed={group===key} onClick={()=>setGroup(key)}>
+        {label} <b>{visible.filter(s=>key==='all'||orderGroup(s)===key).length}</b></button>)}
+    </nav>
+    <div className="op-list" aria-busy={loading}>
+      {filtered.length>0 && <div className="op-row op-labels"><span>Hora / pedido</span><span>Cliente</span><span>Entrega</span><span>Pago</span><span>Importe</span><span>Próxima acción</span></div>}
+      {filtered.map(sale=>{
+        const phone=sale.customer_phone_snapshot || sale.customer?.phone
+        const contact=customerWhatsApp(phone)
+        const pickup=sale.fulfillment_type==='pickup'
+        const paid=sale.status==='delivered_paid' || Boolean(sale.financial_income_movement_id)
+        const payable=pickup && ['confirmed','preparing'].includes(sale.status) && !paid && !Number(sale.amount_received) && sale.payment_timing!=='prepaid'
+        return <article className="op-row op-order" data-status={sale.status} key={sale.id}>
+          <div><strong><Link to={'/admin/ventas/'+sale.id}>{orderCode(sale)}</Link></strong>
+          <small>{formatDatePy(sale.created_at,{hour:'2-digit',minute:'2-digit',hour12:false})}</small></div>
+          <div><strong>{sale.customer_name_snapshot || sale.customer?.full_name || 'Cliente'}</strong>
+          {contact && <a href={contact} target="_blank" rel="noreferrer">WhatsApp</a>}</div>
+          <div>{pickup?'Retiro en local':sale.fulfillment_type==='delivery'?'Delivery':'Encomienda'}<small>{sale.delivery_schedule || sale.delivery_city}</small></div>
+          <div>{paid?'Cobrado':Number(sale.amount_received)>0?'Con anticipo':'Pendiente'}</div>
+          <b className="op-amount">{formatGs(sale.total_collected)}</b>
+          <div>{payable ? <Link className="secondary-button" to={'/admin/caja?pedido='+sale.sale_number}>Cobrar en Caja</Link>
+            : sale.status==='delivered_paid' || (pickup && sale.status!=='out_for_delivery') ? <Link to={'/admin/ventas/'+sale.id}>Ver pedido</Link>
+            : <button className="secondary-button op-next" disabled={Boolean(busy)||loading} onClick={()=>act(sale,{p_next_status:sale.status==='out_for_delivery'?'delivered_paid':'out_for_delivery'})}>
+              {busy===sale.id?'Guardando…':sale.status==='out_for_delivery'?'Confirmar entrega y cobro':'Enviar a reparto'}</button>}
+            {sale.status==='confirmed' && <label className="op-contact"><input type="checkbox" checked={Boolean(sale.customer_contacted_at)} disabled={Boolean(busy)} onChange={e=>act(sale,{p_contacted:e.target.checked})}/>Contactado</label>}</div>
+          <details className="op-line-details"><summary>Productos y cobro</summary>
+            {sale.items.map(i=><div key={i.id}>{i.quantity} × {i.product_name_snapshot}</div>)}
+            <div>Envío {formatGs(sale.delivery_charged)} · {sale.account?.name || 'Cobro por definir'}</div>
+            {sale.register_transfer_amount>0 && <div>Transferencia {formatGs(sale.register_transfer_amount)}</div>}
+            {sale.cash_tendered_amount!=null && <div>Efectivo recibido {formatGs(sale.cash_tendered_amount)} · Vuelto {formatGs(Math.max(0,sale.cash_tendered_amount-(sale.total_collected-Number(sale.register_transfer_amount||0))))}</div>}
+          </details>
+        </article>
+      })}
+      {!loading && !filtered.length && <p>Sin pedidos para esta selección.</p>}
     </div>
   </div>
 }

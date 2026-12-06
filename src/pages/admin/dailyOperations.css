@@ -23,3 +23,13 @@
 .op-empty { color:#647079; }
 .op-page :focus-visible { outline:2px solid #14733f; outline-offset:3px; }
 @media(max-width:800px) { .op-board { grid-template-columns:minmax(0,1fr); } }
+.op-filters {display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0}
+.op-filters [aria-pressed=true] {background:#26332e;color:white}
+.op-filters b {margin-left:.3rem;font-variant-numeric:tabular-nums}
+.op-list {border-top:1px solid #cfd5d1}
+.op-list .op-row {display:grid;grid-template-columns:1fr 1.3fr 1fr .8fr .9fr 1.35fr;align-items:center;gap:.5rem 1rem;padding:.8rem;border:0;border-bottom:1px solid #d9dedb;border-radius:0;margin:0}
+.op-labels {font-weight:650;font-size:.8rem;background:#eef1ef}
+.op-row>div {min-width:0;overflow-wrap:anywhere}.op-row>div>small,.op-row>div>a {display:block}
+.op-row .op-amount {text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.op-line-details {grid-column:1/-1;font-size:.84rem}
+@media(max-width:800px) {.op-list .op-row {grid-template-columns:1fr 1fr}.op-list .op-labels {display:none}.op-row .op-amount {text-align:left}}
