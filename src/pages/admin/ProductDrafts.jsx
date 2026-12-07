@@ -15,6 +15,34 @@ const prices = [
 ]
 const channels = [['retail', 'Tienda minorista'], ['trade', 'Mayoristas'], ['resale', 'Revendedores']]
 const format = new Intl.NumberFormat('es-PY', { maximumFractionDigits: 0 })
+const stockActions = [['add', 'Agregar'], ['remove', 'Quitar'], ['set', 'Corregir total']]
+const maxStock = 2147483647
+
+function units(count) {
+  return format.format(count) + (count === 1 ? ' unidad' : ' unidades')
+}
+
+function StockAdjustment({ mode, stock, busy, onApply, onCancel }) {
+  const [quantity, setQuantity] = useState(mode === 'set' ? String(stock) : '1')
+  const amount = Number(quantity)
+  const next = mode === 'set' ? amount : stock + (mode === 'add' ? amount : -amount)
+  const validAmount = /^\d+$/.test(quantity) && Number.isSafeInteger(amount)
+  let hint = ''
+  if (!validAmount || (mode !== 'set' && amount === 0)) hint = 'Ingresá una cantidad entera' + (mode === 'set' ? ' de cero o más.' : ' mayor que cero.')
+  else if (next < 0) hint = 'Solo podés quitar hasta ' + units(stock) + '.'
+  else if (next > maxStock) hint = 'El total supera el máximo de ' + units(maxStock) + '.'
+  const label = { add: 'Unidades a agregar', remove: 'Unidades a quitar', set: 'Nuevo total contado' }[mode]
+  return <form className="draft-stock-editor" onSubmit={event => {
+    event.preventDefault()
+    if (!busy && !hint && next !== stock) onApply(next)
+  }}>
+    <label>{label}<input type="text" inputMode="numeric" autoComplete="off" autoFocus value={quantity}
+      disabled={busy} aria-invalid={Boolean(hint)} onFocus={event => event.target.select()} onChange={event => setQuantity(event.target.value)}/></label>
+    <p aria-live="polite">{hint || (next === 1 ? 'Quedará ' : 'Quedarán ') + units(next) + '.'}</p>
+    <button className="secondary-button" type="button" disabled={busy} onClick={onCancel}>Cancelar</button>
+    <button className="primary-button" type="submit" disabled={busy || Boolean(hint) || next === stock}>Aplicar ajuste</button>
+  </form>
+}
 
 function draftValues(row) {
   const values = { barcode: row.barcode || '' }
@@ -23,11 +51,13 @@ function draftValues(row) {
   return values
 }
 
-function DraftRow({ row, hidden, onSaved }) {
+function DraftRow({ row, hidden, onSaved, onMissing }) {
   const [values, setValues] = useState(() => draftValues(row))
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const [stockMode, setStockMode] = useState(null)
+  const [stale, setStale] = useState(false)
   const set = (key, value) => {
     setError('')
     setNotice('')
@@ -46,16 +76,67 @@ function DraftRow({ row, hidden, onSaved }) {
       if (data > 0) setNotice('Avances guardados.')
     } catch (reason) {
       setError(reason.code === '23505' ? 'Ese código ya está asignado a otro producto.' : reason.message)
+      if (/Actualizá la lista/i.test(reason.message)) setStale(true)
     } finally { setBusy(false) }
+  }
+
+  const applyStock = async next => {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const { data, error: reason } = await supabase.from('product_drafts')
+        .update({ opening_stock: next, revision: row.revision + 1 })
+        .eq('id', row.id).eq('revision', row.revision)
+        .select('opening_stock,revision').maybeSingle()
+      if (reason) throw reason
+      if (!data) {
+        setStale(true)
+        setError('La ficha cambió. Volvé a cargarla para ver el stock vigente.')
+        return
+      }
+      onSaved(row, { opening_stock: data.opening_stock }, data.revision)
+      setStockMode(null)
+      setNotice('Stock actualizado a ' + units(data.opening_stock) + '.')
+    } catch (reason) { setError(reason.message) }
+    finally { setBusy(false) }
+  }
+
+  const reload = async () => {
+    setBusy(true)
+    try {
+      const { data, error: reason } = await supabase.from('product_drafts').select('*').eq('id', row.id).maybeSingle()
+      if (reason) throw reason
+      if (!data) { onMissing(row.id); return }
+      onSaved(row, data, data.revision)
+      setValues(draftValues(data))
+      setStale(false)
+      setStockMode(null)
+      setError('')
+      setNotice('Ficha actualizada.')
+    } catch (reason) { setError(reason.message) }
+    finally { setBusy(false) }
   }
 
   return <article className="draft-item" aria-label={row.name} hidden={hidden}>
     <header>
       <img src={row.image_url || '/placeholder.svg'} alt={row.name} onError={imageFallback} loading="lazy"/>
-      <div><h2>{row.name}</h2><p>{row.sku} · {row.opening_stock} {row.opening_stock === 1 ? 'unidad' : 'unidades'}</p></div>
+      <div><h2>{row.name}</h2><p>{row.sku}</p></div>
     </header>
     {row.description && <p className="draft-description">{row.description}</p>}
-    <fieldset disabled={busy} className="draft-fields"><legend>Precios en guaraníes</legend>
+    <section className="draft-stock" aria-label="Stock del borrador">
+      <div className="draft-stock-bar">
+        <div><span>Stock disponible en el borrador</span><strong>{units(row.opening_stock)}</strong></div>
+        <div className="draft-stock-actions">{stockActions.map(([mode,label]) =>
+          <button className="secondary-button" key={mode} type="button" aria-pressed={stockMode === mode}
+            disabled={busy || stale || (mode === 'remove' && !row.opening_stock) || (mode === 'add' && row.opening_stock === maxStock)}
+            onClick={() => { setStockMode(mode); setError(''); setNotice('') }}>{label}</button>
+        )}</div>
+      </div>
+      {stockMode && !stale && <StockAdjustment key={stockMode} mode={stockMode} stock={row.opening_stock} busy={busy}
+        onCancel={() => setStockMode(null)} onApply={applyStock}/>}
+    </section>
+    <fieldset disabled={busy || stale} className="draft-fields"><legend>Precios en guaraníes</legend>
       <div className="draft-prices">{prices.map(([key, label]) => <label key={key}>{label}
         <input type="text" inputMode="numeric" maxLength={18}
           value={values[key] == null ? '' : format.format(values[key])}
@@ -78,8 +159,9 @@ function DraftRow({ row, hidden, onSaved }) {
     </fieldset>
     <footer>
       <span aria-live="polite" className={error ? 'draft-error' : ''}>{error || notice}</span>
-      <button type="button" className="secondary-button" disabled={busy} onClick={() => save(false)}>Guardar avances</button>
-      <button type="button" className="primary-button" disabled={busy} onClick={() => save(true)}>Publicar</button>
+      {stale && <button type="button" className="secondary-button" disabled={busy} onClick={reload}>Descartar cambios locales y recargar ficha</button>}
+      <button type="button" className="secondary-button" disabled={busy || stale || Boolean(stockMode)} onClick={() => save(false)}>Guardar avances</button>
+      <button type="button" className="primary-button" disabled={busy || stale || Boolean(stockMode)} onClick={() => save(true)}>Publicar</button>
     </footer>
   </article>
 }
@@ -123,6 +205,8 @@ export function ProductDrafts() {
     {!loading && <span>{rows.length} {rows.length === 1 ? 'pendiente' : 'pendientes'}</span>}</div>
     {notice && <p role="status">{notice}</p>}
     {loading ? <p>Cargando productos…</p> : !visibleIds.size && !error ? <p>{query ? 'Sin coincidencias.' : 'No hay productos pendientes.'}</p> : null}
-    {rows.map(row => <DraftRow key={row.id} row={row} hidden={!visibleIds.has(row.id)} onSaved={saved}/>)}
+    {rows.map(row => <DraftRow key={row.id} row={row} hidden={!visibleIds.has(row.id)} onSaved={saved} onMissing={id => {
+      setRows(previous => previous.filter(p => p.id !== id)); setNotice('La ficha ya no está en Productos sin terminar.')
+    }}/>)}
   </div>
 }

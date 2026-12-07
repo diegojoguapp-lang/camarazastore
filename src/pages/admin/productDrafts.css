@@ -24,4 +24,15 @@
 .draft-item>footer span { flex:1 1 160px; font-size:.875rem; color:#335b4b; }
 .draft-item>footer .draft-error { color:#9e3026; }
 .draft-new>fieldset { display:grid; gap:12px; margin:14px 0; }
+.draft-stock { margin:0 0 20px; padding:14px; border:1px solid #d9dfe2; border-radius:8px; background:#f7f9f8; }
+.draft-stock-bar,.draft-stock-actions,.draft-stock-editor { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.draft-stock-bar { justify-content:space-between; gap:12px; }
+.draft-stock-bar span,.draft-stock-bar strong { display:block; }
+.draft-stock-bar span { font-size:.82rem; color:#505e68; }
+.draft-stock-bar strong { margin-top:2px; font-size:1.1rem; font-variant-numeric:tabular-nums; }
+.draft-stock-actions .secondary-button { padding:6px 12px; min-height:34px; }
+.draft-stock-actions [aria-pressed=true] { border-color:#53665d; background:#e4ebe7; color:#21362a; }
+.draft-stock-editor { margin-top:12px; padding-top:12px; border-top:1px solid #d9dfe2; align-items:flex-end; }
+.draft-stock-editor label { flex:0 1 170px; }
+.draft-stock-editor p { flex:1 1 150px; align-self:center; margin:0; font-size:.875rem; }
 @media(max-width:650px) { .draft-settings {grid-template-columns:1fr;} .draft-item>footer span { flex-basis:100%; } .draft-item>header img {width:64px;height:64px;} }
