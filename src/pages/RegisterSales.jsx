@@ -467,7 +467,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       <div className="pos-columns">
         <section>
           <div className="register-switch" aria-label="Operación">
-            {[['counter','Vender en mostrador'],['pickup','Cobrar pedido']].map(([id,label]) => <button key={id} type="button" aria-pressed={id === 'pickup' ? draft.channel === id : draft.channel !== 'pickup'} disabled={frozen || reading > 0 || draft.items.length > 0 || Boolean(draft.pickup)} onClick={() => changeChannel(id)}>{label}</button>)}
+            {[['counter','Venta de mostrador'],['pickup','Cobrar pedido']].map(([id,label]) => <button key={id} type="button" aria-pressed={id === 'pickup' ? draft.channel === id : draft.channel !== 'pickup'} disabled={frozen || reading > 0 || draft.items.length > 0 || Boolean(draft.pickup)} onClick={() => changeChannel(id)}>{label}</button>)}
           </div>
           {draft.channel !== 'pickup' && <label>
             Tarifa de venta
@@ -536,7 +536,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
               {draft.channel === 'web' && (
                 <p>
                   Usá esta opción para consultas web pendientes de registrar. Si ya existe un pedido,
-                  elegí «Cobrar pedido existente».
+                  elegí «Cobrar pedido».
                 </p>
               )}
               <form className="pos-scan" onSubmit={search}>

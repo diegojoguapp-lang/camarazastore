@@ -290,3 +290,18 @@
 .pos-ticket-search input { width:8em; }
 .pickup-results { display: grid; gap: .5rem; margin-block: 1rem; }
 .pickup-results button { display: grid; gap: .25rem; text-align: left; padding: .7rem 1rem; }
+
+@media screen {
+  body:has(.cashier-workspace),body:has(.register-admin) { background:#f5f6f5; }
+  .cashier-workspace.pos-terminal,.register-admin .ax-page { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; }
+  .cashier-workspace .pos-columns > section { border-radius:9px; box-shadow:none; }
+  .cashier-workspace .register-total { background:#f2f4f2; color:#202521; border-radius:6px; border-bottom:1px solid #d9ddda; }
+  .cashier-workspace .register-total :is(small,span) { color:#4a554e; }
+  .cashier-workspace button.primary-button { background:#252b27; }
+  .cashier-workspace .register-change { background:#f4f6f4; }
+  .register-admin .ax-page h1,.register-admin .ax-page h2 { font-family:inherit; }
+}
+@media screen and (min-width:900px) {
+  .pos-terminal .pos-columns { align-items:start; }
+  .pos-terminal .pos-columns > section:has(.pos-payment) { position:sticky; top:12px; }
+}

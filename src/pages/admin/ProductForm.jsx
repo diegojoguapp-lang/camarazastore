@@ -424,7 +424,6 @@ export function ProductForm() {
       <AdminPageHeader
         eyebrow="Productos"
         title={editing ? 'Editar producto' : 'Agregar producto'}
-        description="Datos visibles en catalogo, material comercial y preguntas frecuentes."
         actions={<Link className="secondary-button" to="/admin/productos">Volver</Link>}
       />
       {error && <div className="error-box">{error}</div>}
@@ -432,9 +431,37 @@ export function ProductForm() {
       <form className="product-form ax-sale-form" onSubmit={submit}>
         <div className="ax-form-main">
         <section className="form-section">
-          <h2>Datos básicos</h2>
+          <h2>Identificación del producto</h2>
+          <div className="desk-product-photo">
+            <img src={mainPreview || form.main_image_url || '/placeholder.svg'} alt={form.name || 'Producto'} width="320" height="240" decoding="async" onError={imageFallback} />
+            <label>{editing ? 'Reemplazar imagen principal' : 'Imagen principal'}<input type="file" accept="image/*" onChange={(e) => setMainFile(e.target.files?.[0] || null)} /></label>
+            {(form.main_image_url || mainFile) && (
+                <button className="secondary-button danger-action" type="button" onClick={() => {
+                  setField('main_image_url', '')
+                  setMainFile(null)
+                }}>
+                  Eliminar imagen principal
+                </button>
+              )}
+          </div>
           <div className="form-grid">
             <label>Título del producto *<input value={form.name} onChange={(e) => setField('name', e.target.value)} required /></label>
+            <label>Código interno (SKU) *
+              <input value={adminDetails.sku || ''} onChange={(event) => setAdminField('sku', event.target.value)} required />
+            </label>
+            <div>
+              <label>Código de barras
+                <input type="text" maxLength={80} autoComplete="off" value={form.barcode || ''} placeholder="Escaneá la etiqueta del producto" onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }} onChange={event => setField('barcode', event.target.value)} />
+                <small>Si queda vacío, Caja reconoce el SKU.</small>
+              </label>
+              {!form.barcode && <button type="button" className="secondary-button compact-button" onClick={() => setField('barcode', internalBarcode())}>Generar código interno</button>}
+              {eanBars(form.barcode || '') && <button type="button" className="secondary-button compact-button" disabled={!editing || savedBarcode !== form.barcode} title="Guardá el código antes de imprimir" onClick={() => {
+                try { printBarcode(form.name, form.barcode) } catch (err) { setError(err.message) }
+              }}>Imprimir etiqueta</button>}
+            </div>
+          </div>
+          <details className="product-catalog-settings"><summary>Marca, modelo y presentación en catálogo</summary>
+            <div className="form-grid">
             <details><summary>Dirección del producto en el catálogo</summary><label>Identificador de la URL<input value={form.slug} onChange={(e) => setField('slug', e.target.value)} /></label></details>
             <label>Marca<input value={form.brand || ''} onChange={(e) => setField('brand', e.target.value)} /></label>
             <label>Modelo<input value={form.model || ''} onChange={(e) => setField('model', e.target.value)} /></label>
@@ -456,7 +483,8 @@ export function ProductForm() {
               <input type="number" value={form.sort_priority ?? 0} onChange={(e) => setField('sort_priority', e.target.value)} />
               <small>Número más alto = aparece primero en el catálogo.</small>
             </label>
-          </div>
+            </div>
+          </details>
         </section>
 
         <section className="form-section">
@@ -475,22 +503,13 @@ export function ProductForm() {
           </div>
         </section>
 
+        <details className="form-section"><summary>Comisión registrada en la ficha</summary>
+            <OptionalPriceInput label="Importe registrado" value={adminDetails.reseller_commission_amount} onChange={(value) => setAdminField('reseller_commission_amount', value || 0)} />
+        </details>
+
         <section className="form-section">
-          <h2>Inventario y etiquetas</h2>
+          <h2>Inventario y proveedor</h2>
           <div className="form-grid">
-            <label>Código interno (SKU) *
-              <input value={adminDetails.sku || ''} onChange={(event) => setAdminField('sku', event.target.value)} required />
-            </label>
-            <div>
-              <label>Código de barras
-                <input type="text" maxLength={80} autoComplete="off" value={form.barcode || ''} placeholder="Escaneá la etiqueta del producto" onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }} onChange={event => setField('barcode', event.target.value)} />
-                <small>Si queda vacío, Caja reconoce el SKU.</small>
-              </label>
-              {!form.barcode && <button type="button" className="secondary-button compact-button" onClick={() => setField('barcode', internalBarcode())}>Generar código interno</button>}
-              {eanBars(form.barcode || '') && <button type="button" className="secondary-button compact-button" disabled={!editing || savedBarcode !== form.barcode} title="Guardá el código antes de imprimir" onClick={() => {
-                try { printBarcode(form.name, form.barcode) } catch (err) { setError(err.message) }
-              }}>Imprimir etiqueta</button>}
-            </div>
             <label>Proveedor principal
               <select value={adminDetails.supplier_id || ''} onChange={(event) => setAdminField('supplier_id', event.target.value)}>
                 <option value="">Sin proveedor asignado</option>
@@ -498,7 +517,7 @@ export function ProductForm() {
               </select>
               <button className="secondary-button compact-button" type="button" onClick={() => setSupplierModalOpen(true)}>+ Nuevo proveedor</button>
             </label>
-            <OptionalPriceInput label="Comision revendedor" value={adminDetails.reseller_commission_amount} onChange={(value) => setAdminField('reseller_commission_amount', value || 0)} />
+
             <label className="checkbox-label"><input type="checkbox" checked={adminDetails.track_inventory !== false} onChange={(event) => setAdminField('track_inventory', event.target.checked)} /> Controlar inventario</label>
             <label>Stock minimo
               <input type="number" min="0" step="1" value={adminDetails.low_stock_threshold ?? 2} onChange={(event) => setAdminField('low_stock_threshold', event.target.value)} />
@@ -567,12 +586,11 @@ export function ProductForm() {
           <p className="ax-help-text"><Link to="/admin/categorias-retail">Administrar categorias de la tienda</Link></p>
         </section>
 
-        <section className="form-section">
-          <h2>Descripción</h2>
+        <details className="form-section"><summary>Descripción</summary>
           <div className="form-grid single product-description-wide">
             <label>Descripción<textarea className="product-description-input" rows="10" value={form.long_description || ''} onChange={(e) => setField('long_description', e.target.value)} /></label>
           </div>
-        </section>
+        </details>
 
         <details className="form-section">
           <summary>Entrega y garantía</summary>
@@ -583,25 +601,11 @@ export function ProductForm() {
           </div>
         </details>
 
-        <section className="form-section">
-          <h2>Fotos y material de venta</h2>
-          {editing && (
-            <div className="main-image-editor">
-              <h3>Imagen principal actual</h3>
-              <img src={mainPreview || form.main_image_url || '/placeholder.svg'} alt={form.name || 'Producto'} width="320" height="240" decoding="async" onError={imageFallback} />
-              {mainFile && <small>Nueva imagen: {mainFile.name}</small>}
-              {(form.main_image_url || mainFile) && (
-                <button className="secondary-button danger-action" type="button" onClick={() => {
-                  setField('main_image_url', '')
-                  setMainFile(null)
-                }}>
-                  Eliminar imagen principal
-                </button>
-              )}
-            </div>
-          )}
+        <details className="form-section">
+          <summary>Fotos secundarias y material de venta</summary>
+
           <div className="form-grid">
-            <label>{editing ? 'Reemplazar imagen principal' : 'Imagen principal'}<input type="file" accept="image/*" onChange={(e) => setMainFile(e.target.files?.[0] || null)} /></label>
+
             <label>Imágenes secundarias<input type="file" accept="image/*" multiple onChange={(e) => setGalleryFiles(Array.from(e.target.files || []))} /></label>
             <label>Link carpeta Google Drive<input value={form.drive_link || ''} onChange={(e) => setField('drive_link', e.target.value)} /></label>
           </div>
@@ -618,7 +622,7 @@ export function ProductForm() {
               ))}
             </div>
           )}
-        </section>
+        </details>
 
         <details className="form-section">
           <summary>Preguntas frecuentes</summary>
@@ -637,19 +641,13 @@ export function ProductForm() {
         </div>
 
         <StickySummary
-          title="Resumen"
+          title={form.name || 'Producto'}
           items={[
             { label: 'Estado', value: selectedStatus === 'sold_out' ? 'Agotado' : selectedStatus === 'hidden' ? 'Oculto' : 'Hay stock' },
             { label: 'Base de reventa', value: <MoneyCell value={form.wholesale_price} /> },
             { label: 'Mayorista', value: form.trade_price ? <MoneyCell value={form.trade_price} /> : 'Sin publicar' },
-            { label: 'Sugerido', value: <MoneyCell value={form.suggested_price} /> },
-            { label: 'Comisión estimada de reventa', value: <MoneyCell value={profit} /> },
             { label: 'Precio minorista', value: adminDetails.retail_price ? <MoneyCell value={adminDetails.retail_price} /> : '-' },
-            { label: 'Cliente final', value: adminDetails.publish_to_retail ? 'Publicado' : 'Oculto' },
-            { label: 'Revendedores', value: adminDetails.publish_to_resellers !== false ? 'Publicado' : 'Oculto' },
-            { label: 'Comision revendedor', value: <MoneyCell value={adminDetails.reseller_commission_amount || 0} /> },
             { label: 'Stock disponible', value: form.available_stock_quantity === undefined ? (form.stock_quantity === '' ? 'Sin definir' : form.stock_quantity) : form.available_stock_quantity },
-            { label: 'FAQs', value: faqs.filter((faq) => faq.question.trim() && faq.answer.trim()).length }
           ]}
         >
           {(mainPreview || form.main_image_url) && (

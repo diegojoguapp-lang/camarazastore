@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Save } from 'lucide-react'
-import { AdminPageHeader, AdminStatusBadge } from '../../components/AdminUX'
+import { AdminPageHeader } from '../../components/AdminUX'
 import { getSocialLinks, saveSocialLinks } from '../../lib/api'
 
 export function SocialLinksAdmin() {
@@ -33,7 +33,6 @@ export function SocialLinksAdmin() {
       <AdminPageHeader
         eyebrow="Contenido"
         title="Redes sociales"
-        description="Links visibles para contacto y redes desde la portada."
       />
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
@@ -48,7 +47,7 @@ export function SocialLinksAdmin() {
           <label className="ax-setting-row" key={key}>
             <span>
               <strong>{label}</strong>
-              <AdminStatusBadge tone={links[key] ? 'success' : 'neutral'}>{links[key] ? 'Cargado' : 'Vacio'}</AdminStatusBadge>
+              {key==='whatsapp' && <small>Contacto del portal de reventa</small>}
             </span>
             <input value={links[key] || ''} onChange={(e) => set(key, e.target.value)} placeholder={placeholder} />
             {/^https?:\/\//i.test(links[key]) && <a href={links[key]} target="_blank" rel="noreferrer">Probar enlace</a>}

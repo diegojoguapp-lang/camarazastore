@@ -35,8 +35,10 @@ export function CommercialAccounts(){
       setAction('');setForm(blank);setMessage('Cambio guardado.');await load()
     }catch(err){setError(err.message)}finally{setBusy(false)}
   }
-  const filtered=rows.filter(r=>[r.full_name,r.email,roles[r.role]].some(x=>x?.toLowerCase().includes(search.trim().toLowerCase())))
+  const [selectedUser,setSelectedUser]=useState(() => new URLSearchParams(window.location.search).get('usuario'))
+  const filtered=rows.filter(r=>!selectedUser || r.id===selectedUser).filter(r=>[r.full_name,r.email,roles[r.role]].some(x=>x?.toLowerCase().includes(search.trim().toLowerCase())))
   return <section className="ax-panel"><div className="ax-panel-header"><h2>Cuentas del equipo y clientes comerciales</h2><button className="primary-button" onClick={()=>open('create')}>Crear cuenta</button></div>
+    {selectedUser && <button type="button" onClick={()=>setSelectedUser(null)}>Ver todos los usuarios</button>}
     <label>Buscar por nombre, correo o perfil <input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
     {message&&<p role="status">{message}</p>}{error&&!action&&<p role="alert">{error}</p>}
     <AdminDataTable rows={filtered} columns={[{key:'full_name',label:'Nombre'},{key:'email',label:'Correo'},{key:'role',label:'Perfil',render:r=>roles[r.role]},{key:'active',label:'Estado',render:r=>r.is_active?'Activa':'Desactivada'},{key:'actions',label:'Acciones',render:r=><div className="row-actions"><button onClick={()=>open('edit',r)}>Editar</button><button onClick={()=>open('password',r)}>Restablecer clave</button></div>}]}/>
@@ -47,7 +49,7 @@ export function CommercialAccounts(){
       <label>Correo<input type="email" required disabled={action==='edit'} value={form.email} onChange={e=>change('email',e.target.value)}/></label>
       <label>Perfil<select disabled={action==='edit'} value={form.role} onChange={e=>change('role',e.target.value)}>{Object.entries(roles).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
       {action==='create' && form.role==='web_sales' && <label>Equipo de ventas<input required maxLength={60} value={form.team ?? 'Ventas web'} onChange={e=>change('team',e.target.value)}/><small>Las cuentas del mismo equipo comparten los pedidos de retiro.</small></label>}
-      <p>{({cashier:'Solo Caja y sus tickets',admin:'Administración del negocio',reseller:'Catálogo, ventas y comisiones propias',wholesaler:'Catálogo mayorista para retiro'})[form.role]}</p>
+      <p>{({cashier:'Solo Caja y sus tickets',web_sales:'Pedidos de retiro de su equipo',admin:'Administración del negocio',reseller:'Catálogo, ventas y comisiones propias',wholesaler:'Catálogo mayorista para retiro'})[form.role]}</p>
       {action==='create' && form.role==='reseller' && <><label>Teléfono<input type="tel" value={form.phone || ''} onChange={e=>change('phone',e.target.value)}/></label><label>Ciudad<input value={form.city || ''} onChange={e=>change('city',e.target.value)}/></label></>}
       {form.role==='cashier'&&<label>Caja asignada<select required value={form.account} onChange={e=>change('account',e.target.value)}><option value="">Seleccionar caja</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
       {action==='edit'&&<label>Estado<select value={String(form.active)} onChange={e=>change('active',e.target.value==='true')}><option value="true">Activa</option><option value="false">Desactivada</option></select></label>}</>}

@@ -107,7 +107,7 @@ export function SuppliersAdmin() {
   }
 
   const columns = [
-    { key: 'name', label: 'Proveedor', render: (supplier) => <strong>{supplier.name}</strong> },
+    { key: 'name', label: 'Proveedor', render: (supplier) => <div className="desk-cell"><strong>{supplier.name}</strong><Link to={'/admin/compras?proveedor='+supplier.id}>Historial de compras</Link></div> },
     { key: 'contact_name', label: 'Contacto', render: (supplier) => supplier.contact_name || '-' },
     { key: 'phone', label: 'Telefono', render: (supplier) => supplier.phone || '-' },
     { key: 'email', label: 'Correo', render: (supplier) => supplier.email || '-' },
@@ -127,7 +127,6 @@ export function SuppliersAdmin() {
       <AdminPageHeader
         eyebrow="Catalogo"
         title="Proveedores"
-        description="Administracion de proveedores asociados a productos."
         actions={<button className="primary-button" type="button" onClick={openCreate}><Plus size={16} /> Nuevo proveedor</button>}
       />
       {error && <div className="error-box">{error}</div>}

@@ -76,18 +76,18 @@ export function ExpensesAdmin() {
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
 
-      <div className="ax-metric-grid">
+      <details className="desk-disclosure"><summary>Totales de gastos</summary><div className="ax-metric-grid">
         <AdminMetric label="Gastos confirmados" value={summary.count} />
         <AdminMetric label="Total gastos" value={<MoneyCell value={summary.total} />} featured />
         <AdminMetric label="Anulados" value={summary.cancelled} />
-      </div>
+      </div></details>
 
       {adding && <section className="ax-panel">
         <h2>Nuevo gasto</h2>
         <form className="expense-form-pro" onSubmit={submit}>
-          <label>Categoria<select value={form.category_id} onChange={(e) => setForm((p) => ({ ...p, category_id: e.target.value }))} required><option value="">Seleccionar</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          <label>Cuenta<select value={form.account_id} onChange={(e) => setForm((p) => ({ ...p, account_id: e.target.value }))} required><option value="">Seleccionar</option>{accounts.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           <label>Monto<input type="number" min="1" value={form.amount} onChange={(e) => setForm((p) => ({ ...p, amount: e.target.value }))} required /></label>
+          <label>Cuenta<select value={form.account_id} onChange={(e) => setForm((p) => ({ ...p, account_id: e.target.value }))} required><option value="">Seleccionar</option>{accounts.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          <label>Categoría<select value={form.category_id} onChange={(e) => setForm((p) => ({ ...p, category_id: e.target.value }))} required><option value="">Seleccionar</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           <label>Descripcion<input value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} required /></label>
           <label>Fecha<input type="date" value={form.expense_date} onChange={(e) => setForm((p) => ({ ...p, expense_date: e.target.value }))} /></label>
           <label className="expense-note-field">Nota<textarea value={form.notes} onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))} rows="3" /></label>

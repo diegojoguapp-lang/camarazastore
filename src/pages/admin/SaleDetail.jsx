@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { PrintableReceipt } from '../RegisterSales'
 import { supabase } from '../../lib/supabase'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Pencil } from 'lucide-react'
 import { AdminPageHeader, AdminStatusBadge, MoneyCell, StickySummary } from '../../components/AdminUX'
 import { getFinancialAccounts } from '../../lib/adminFinanceApi'
@@ -29,6 +29,8 @@ function itemTotals(item) {
 
 export function SaleDetail() {
   const { id } = useParams()
+  const navigate = useNavigate()
+  const location = useLocation()
   const [sale, setSale] = useState(null)
   const [receipt, setReceipt] = useState(null)
   const [showReceipt, setShowReceipt] = useState(false)
@@ -105,11 +107,11 @@ export function SaleDetail() {
     <div className="admin-page ax-page">
       <AdminPageHeader
         eyebrow="Venta"
-        title={`${saleCode(sale)} · ${sale.product_name_snapshot}`}
+        title={saleCode(sale)}
         description={`${sale.customer_display_name || 'Cliente'} - ${sale.is_wholesale ? 'Mayorista' : sale.sale_type === 'direct' ? 'Cliente final' : sale.reseller?.full_name || 'Revendedor'}`}
         actions={(
           <>
-            <Link className="secondary-button" to="/admin/ventas"><ArrowLeft size={16} /> Volver</Link>
+            <button className="secondary-button" onClick={() => location.state?.fromSales ? navigate(-1) : navigate('/admin/ventas')}><ArrowLeft size={16} /> Ventas</button>
             {sale.fulfillment_type === 'pickup' && ['confirmed','preparing'].includes(sale.status) && !sale.financial_income_movement_id && !Number(sale.amount_received) && sale.payment_timing !== 'prepaid' && <Link className="primary-button" to={'/admin/caja?pedido=' + sale.sale_number}>Cobrar pedido</Link>}
             <Link className="secondary-button" to={`/admin/ventas/${sale.id}/editar`}><Pencil size={16} /> Editar</Link>
           </>
@@ -119,14 +121,15 @@ export function SaleDetail() {
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
       {sale.fulfillment_type === 'pickup' && <section className="ax-panel">
-        <h2>Retiro en el local · {saleCode(sale)}</h2>
+        <h2>Retiro en el local</h2>
+        <p>{sale.customer_display_name} · {sale.customer_phone_snapshot || sale.customer_display_phone} · <strong>{formatGs(sale.total_collected)}</strong> · {saleStatusLabel(sale.status)}</p>
         <div className="row-actions">
           <button type="button" onClick={async () => {
             try { await navigator.clipboard.writeText(saleCode(sale)); setMessage('Número de pedido copiado.') }
             catch { setMessage('Podés seleccionar y copiar el número que aparece arriba.') }
           }}>Copiar número</button>
           {pickupContact && <a className="secondary-button" href={pickupContact + '?text=' + encodeURIComponent(pickupMessage)} target="_blank" rel="noreferrer">Enviar por WhatsApp</a>}
-          {sale.financial_income_movement_id && <Link className="secondary-button" to={'/admin/finanzas?pedido='+sale.id}>Ver cobro en Finanzas</Link>}
+          {(sale.financial_income_movement_id || receipt) && <Link className="secondary-button" to={'/admin/finanzas?pedido='+sale.id}>Ver cobro en Finanzas</Link>}
         </div>
       </section>}
 
@@ -148,7 +151,8 @@ export function SaleDetail() {
           <section className="ax-panel">
             <h2>{sale.sale_type === 'direct' ? 'Tipo y productos' : 'Revendedor y productos'}</h2>
             <div className="ax-info-grid">
-              <DetailItem label="Tipo" value={sale.register_origin === 'web' ? 'Web' : sale.is_wholesale ? 'Mayorista' : sale.sale_type === 'direct' ? 'Cliente final' : 'Revendedor'} />
+              <DetailItem label="Origen" value={{web:'Web',counter:'Mostrador'}[sale.register_origin] || 'Sin registrar'} />
+              <DetailItem label="Tarifa" value={sale.is_wholesale ? 'Mayorista' : sale.sale_type === 'direct' ? 'Cliente final' : 'Revendedor'} />
               {sale.sale_type !== 'direct' && <DetailItem label="Revendedor" value={`${sale.reseller?.reseller_code || ''} ${sale.reseller?.full_name || ''}`} />}
               <DetailItem label="Resumen" value={sale.product_name_snapshot} />
               <DetailItem label="Cantidad total" value={sale.quantity} />

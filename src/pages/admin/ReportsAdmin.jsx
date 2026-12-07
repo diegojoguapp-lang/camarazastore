@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { AdminDataTable, AdminMetric, AdminPageHeader, MoneyCell } from '../../components/AdminUX'
 import { getBusinessReport } from '../../lib/adminBusinessApi'
+import { shiftDate } from '../../lib/operationDates'
+import { formatDatePy } from '../../lib/dateUtils'
 import { cancellationLabel } from '../../lib/businessOperations'
 import '../../styles/business.css'
 
@@ -25,7 +27,20 @@ function exportReport(data) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+const metrics = {
+  Ventas: [['delivered_count','Pedidos entregados'],['cancelled_count','Cancelados'],['revenue','Ventas',true],['average','Ticket promedio',true]],
+  Rentabilidad: [['operating_profit','Ganancia operativa',true],['expenses','Gastos operativos',true],['net_profit','Ganancia neta',true]],
+  'Flujo de dinero': [['cash_income','Ingresos',true],['cash_expense','Egresos',true]]
+}
+function reportValue(data,key) {
+  if (key==='average') return data.delivered_count ? Math.round(data.revenue/data.delivered_count) : 0
+  return data[key] ?? 0
+}
+
 export function ReportsAdmin() {
+  const [section,setSection] = useState('Ventas')
+  const [previous,setPrevious] = useState(null)
+  const [comparing,setComparing] = useState(false)
   const [filters, setFilters] = useState({ period: 'month', from: '', to: '' })
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -34,12 +49,22 @@ export function ReportsAdmin() {
   async function load(next = filters) {
     const version = ++request.current
     setLoading(true)
+    setPrevious(null); setComparing(false)
     setError('')
     try {
       const result = await getBusinessReport(next)
       if (version !== request.current) return
       setData(result)
       setFilters({ ...next, from: result.date_from, to: result.date_to })
+      if (result.date_from && result.date_to) {
+        const days = Math.round((Date.parse(result.date_to) - Date.parse(result.date_from)) / 86400000) + 1
+        const to = shiftDate(result.date_from,-1)
+        setComparing(true)
+        getBusinessReport({period:'custom',from:shiftDate(result.date_from,-days),to})
+          .then(comparison=>{if (version===request.current) setPrevious(comparison)})
+          .catch(()=>{if(version===request.current) setPrevious(null)})
+          .finally(()=>{if(version===request.current) setComparing(false)})
+      }
     } catch (err) { if (version === request.current) { setData(null); setError(err.message) } }
     finally { if (version === request.current) setLoading(false) }
   }
@@ -56,17 +81,15 @@ export function ReportsAdmin() {
     {error && <div role="alert" className="error-box">{error}</div>}
     {loading && <div className="business-loading">Cargando reportes...</div>}
     {!loading && data && <>
-      <div className="ax-metric-grid">
-        <AdminMetric label="Pedidos entregados" value={data.delivered_count}/>
-        <AdminMetric label="Cancelados" value={data.cancelled_count}/>
-        <AdminMetric label="Facturacion" value={<MoneyCell value={data.revenue}/>}/>
-        <AdminMetric label="Ticket promedio" value={<MoneyCell value={data.delivered_count ? Math.round(data.revenue / data.delivered_count) : 0}/>}/>
-        <AdminMetric label="Ganancia operativa" value={<MoneyCell value={data.operating_profit}/>}/>
-        <AdminMetric label="Gastos operativos" value={<MoneyCell value={data.expenses}/>}/>
-        <AdminMetric label="Ganancia neta" value={<MoneyCell value={data.net_profit}/>}/>
-        <AdminMetric label="Ingresos flujo" value={<MoneyCell value={data.cash_income}/>}/>
-        <AdminMetric label="Egresos flujo" value={<MoneyCell value={data.cash_expense}/>}/>
-      </div>
+      <nav className="desk-tabs" aria-label="Tipo de reporte">{['Ventas','Rentabilidad','Flujo de dinero'].map(view=><button key={view} aria-pressed={view===section} onClick={()=>setSection(view)}>{view}</button>)}</nav>
+      <p className="desk-period">{comparing ? 'Consultando el período anterior…' : previous ? 'Comparación con el período del '+formatDatePy(previous.date_from)+' al '+formatDatePy(previous.date_to) : 'Sin datos de comparación.'}</p>
+      <div className="ax-metric-grid">{metrics[section].map(([key,label,money])=>{
+        const value = reportValue(data,key)
+        const prior = previous && reportValue(previous,key)
+        return <AdminMetric key={key} label={label} value={money ? <MoneyCell value={value}/> : value}
+          hint={previous && <>Anterior · {money ? <MoneyCell value={prior}/> : prior}</>}/>
+      })}</div>
+      {section==='Flujo de dinero' ? <a href="/admin/finanzas?vista=movimientos">Ver movimientos</a> : <>
       <section className="business-section"><h2>Ventas por canal</h2><AdminDataTable rows={data.channels} columns={[
         {key:'kind',label:'Canal',render:r=>r.kind === 'wholesale' ? 'Mayoristas' : r.kind === 'direct' ? 'Cliente final' : 'Revendedores'},
         {key:'delivered_count',label:'Entregados'},
@@ -86,6 +109,7 @@ export function ReportsAdmin() {
         {key:'commission',label:'Comision generada',render:r=><MoneyCell value={r.commission}/>}
       ]}/></section>
       <section className="business-section"><h2>Motivos de cancelacion</h2><p>Tasa: {data.cancellation_rate || 0}%</p><AdminDataTable rows={data.cancellation_reasons} columns={[{key:'reason',label:'Motivo',render:r=>cancellationLabel(r.reason)},{key:'count',label:'Cancelados'}]}/></section>
+      </>}
     </>}
   </div>
 }

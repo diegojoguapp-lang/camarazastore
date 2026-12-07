@@ -65,7 +65,7 @@ export function PurchaseDetail() {
       <AdminPageHeader
         eyebrow="Compra"
         title={purchase.supplier?.name || 'Sin proveedor'}
-        description={`${purchase.status} - ${purchase.purchase_date}`}
+        description={purchase.purchase_date}
         actions={<Link className="secondary-button" to="/admin/compras"><ArrowLeft size={16} /> Volver</Link>}
       />
       {error && <div className="error-box">{error}</div>}
@@ -74,7 +74,7 @@ export function PurchaseDetail() {
 
       <div className="ax-detail-layout">
         <section className="ax-panel">
-          <h2>Artículos recibidos</h2>
+          <h2>{purchase.status === 'draft' ? 'Artículos a recibir' : 'Artículos de la compra'}</h2>
           <AdminDataTable columns={columns} rows={purchase.items || []} loading={false} empty="Sin items." />
           {purchase.status === 'confirmed' && <details className="purchase-labels"><summary>Imprimir etiquetas de esta compra</summary>
             {(purchase.items || []).map(item => <label key={item.id}>{item.product_name_snapshot}
@@ -90,7 +90,7 @@ export function PurchaseDetail() {
           title="Resumen"
           items={[
             { label: 'Fecha', value: <DateCell value={purchase.purchase_date} /> },
-            { label: 'Estado', value: purchase.status },
+            { label: 'Estado', value: ({draft:'Borrador',confirmed:'Recibida',cancelled:'Cancelada'})[purchase.status] || purchase.status },
             { label: 'Total', value: <MoneyCell value={purchase.total_amount} /> },
             { label: 'Pago', value: purchase.payment_registered ? purchase.account?.name || 'Registrado' : 'No registrado' }
           ]}
@@ -106,7 +106,7 @@ export function PurchaseDetail() {
                   </select>
                 </label>
               )}
-              <button className="primary-button" type="submit" disabled={saving}><CheckCircle2 size={16} /> {saving ? 'Confirmando...' : 'Confirmar ingreso de mercadería'}</button>
+              <button className="primary-button" type="submit" disabled={saving}><CheckCircle2 size={16} /> {saving ? 'Confirmando...' : 'Confirmar recepción'}</button>
             </form>
           ) : (
             <button className="secondary-button" type="button" onClick={() => navigate('/admin/compras')}>Volver a compras</button>

@@ -66,7 +66,7 @@ export function HelpVideosAdmin() {
 
   const columns = [
     { key: 'thumbnail', label: 'Miniatura', render: (video) => <div className="ax-video-thumb">{video.thumbnail_url ? <img src={video.thumbnail_url} alt="" loading="lazy" decoding="async" /> : <span>Sin imagen</span>}</div> },
-    { key: 'title', label: 'Video', render: (video) => <div className="ax-title-cell"><strong>{video.title}</strong><span>{video.video_url}</span></div> },
+    { key: 'title', label: 'Video', render: (video) => <div className="ax-title-cell"><strong>{video.title}</strong></div> },
     { key: 'duration', label: 'Duracion', render: (video) => video.duration || '-' },
     { key: 'sort_order', label: 'Orden', align: 'right', render: (video) => video.sort_order || 0 },
     { key: 'visible', label: 'Estado', render: (video) => video.is_visible === false ? <AdminStatusBadge tone="neutral">Oculto</AdminStatusBadge> : <AdminStatusBadge tone="success">Visible</AdminStatusBadge> },
@@ -84,7 +84,6 @@ export function HelpVideosAdmin() {
       <AdminPageHeader
         eyebrow="Contenido"
         title="Videos de ayuda"
-        description="Contenido simple para que el revendedor aprenda a vender paso a paso."
         actions={<button className="primary-button" type="button" onClick={() => { setForm(empty); setDrawerOpen(true) }}><Plus size={16} /> Nuevo video</button>}
       />
       {error && <div className="error-box">{error}</div>}
@@ -105,7 +104,8 @@ export function HelpVideosAdmin() {
           <label>Miniatura<input value={form.thumbnail_url || ''} onChange={(e) => setForm({ ...form, thumbnail_url: e.target.value })} placeholder="URL de imagen" /></label>
           <label>Orden<input type="number" value={form.sort_order || 0} onChange={(e) => setForm({ ...form, sort_order: e.target.value })} /></label>
           <label className="checkbox-label"><input type="checkbox" checked={form.is_visible !== false} onChange={(e) => setForm({ ...form, is_visible: e.target.checked })} /> Visible</label>
-          <button className="primary-button" type="submit">Guardar video</button>
+          {/^https?:\/\//i.test(form.video_url) && <a href={form.video_url} target="_blank" rel="noreferrer">Previsualizar video</a>}
+          <button className="primary-button" type="submit" disabled={!form.title.trim() || !form.video_url.trim() || (form.id && Object.keys(empty).every(key=>form[key]===videos.find(v=>v.id===form.id)?.[key]))}>Guardar video</button>
           {form.id && <button className="secondary-button" type="button" onClick={reset}>Cancelar edicion</button>}
         </form>
       </Drawer>

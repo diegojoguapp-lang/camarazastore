@@ -2,7 +2,7 @@ import { matchesWords } from '../../lib/recordSearch'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Search } from 'lucide-react'
-import { AdminDataTable, AdminMetric, AdminPageHeader, AdminStatusBadge, FilterToolbar, MoneyCell } from '../../components/AdminUX'
+import { AdminDataTable, AdminMetric, AdminPageHeader, FilterToolbar, MoneyCell } from '../../components/AdminUX'
 import { getCustomers } from '../../lib/customerApi'
 import { getAdminSales } from '../../lib/adminSalesApi'
 import { formatDatePy } from '../../lib/dateUtils'
@@ -53,13 +53,11 @@ export function CustomersAdmin() {
 
   const columns = [
     { key: 'full_name', label: 'Cliente', render: (customer) => <Link className="ax-inline-link" to={`/admin/clientes/${customer.id}`}>{customer.full_name}</Link> },
-    { key: 'phone', label: 'Telefono' },
+    { key: 'phone', label: 'Celular' },
     { key: 'city', label: 'Ciudad', render: (customer) => customer.city || '-' },
     { key: 'total', label: 'Compras', align: 'right', render: (customer) => metrics.get(customer.id)?.total || 0 },
     { key: 'amount', label: 'Total comprado', align: 'right', render: (customer) => <MoneyCell value={metrics.get(customer.id)?.amount || 0} /> },
-    { key: 'last', label: 'Ultima compra', render: (customer) => formatDatePy(metrics.get(customer.id)?.last) },
-    { key: 'failed', label: 'Fallidas', align: 'right', render: (customer) => metrics.get(customer.id)?.failed || 0 },
-    { key: 'advance', label: 'Pago adelantado', render: (customer) => customer.requires_advance_payment ? <AdminStatusBadge tone="warning">Si</AdminStatusBadge> : <AdminStatusBadge>No</AdminStatusBadge> },
+    { key: 'last', label: 'Última compra', render: (customer) => formatDatePy(metrics.get(customer.id)?.last) },
   ]
 
   return (
@@ -67,16 +65,15 @@ export function CustomersAdmin() {
       <AdminPageHeader
         eyebrow="Admin"
         title="Clientes"
-        description="Historial de compradores y datos utiles para seguimiento."
       />
       {error && <div className="error-box">{error}</div>}
 
-      <div className="ax-metric-grid">
+      <details className="desk-disclosure"><summary>Totales de clientes</summary><div className="ax-metric-grid">
         <AdminMetric label="Clientes" value={customers.length} />
         <AdminMetric label="Compras entregadas" value={summary.delivered} />
         <AdminMetric label="Total comprado" value={<MoneyCell value={summary.amount} />} featured />
         <AdminMetric label="Pago adelantado" value={summary.advance} />
-      </div>
+      </div></details>
 
       <FilterToolbar><label className="ax-search-field"><Search size={16} />
         <input type="search" aria-label="Buscar clientes" placeholder="Nombre, teléfono o ciudad" value={search} onChange={e=>setSearch(e.target.value)}/>

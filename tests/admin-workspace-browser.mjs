@@ -57,6 +57,7 @@ const server = await createServer({configFile:false, envDir:false, cacheDir:'nod
     if (id==='\0qa-operations') return operations.replace("role:'reseller'", "role:sessionStorage.getItem('qa-role') || 'admin'")
         .replace('financial_movements:[]', "financial_movements:[],admin_movement_details:[{id:'movement',sale_number:905,source_type:'sale',source_id:'ret-qa',amount:50000,movement_type:'sale_income',direction:'income',movement_operator:'Caja QA',order_creator:'Ventas QA',occurred_at:'2026-12-06T12:22:12Z',order_created_at:'2026-12-06T11:19:20Z',account:{id:'a1',name:'Efectivo'}}]")
         .replace('const tables={sales:rows', "const tables={products:[{id:'bb000000-0000-0000-0000-000000000002',name:'Producto de prueba',internal_status:'active',admin_details:{publish_to_retail:true,retail_price:50000}}],sales:rows")
+        .replace("operation_date:day", "operation_date:day,created_at:day+'T14:30:00Z'")
         .replace('cash_sessions:[]', "cash_sessions:[{id:'turn-qa',status:'open',opened_by:'r1',account:{name:'Efectivo'}}]")
     if (id==='\0qa-business') return business
   }
@@ -111,7 +112,7 @@ try {
       if (await evaluate('Boolean(' + expression + ')')) return
       await new Promise(resolve => setTimeout(resolve, 90))
     }
-    throw new Error('No se cumplió: ' + expression + '\n' + errors.join('\n') + '\n' + await evaluate('document.body.innerText.slice(0,1000)'))
+    throw new Error('No se cumplió: ' + expression + '\n' + errors.join('\n') + '\n' + await evaluate("JSON.stringify({focus:document.activeElement?.tagName,focusClass:document.activeElement?.className,dialog:document.querySelector('dialog[open]')?.className,text:document.body.innerText.slice(0,800)})"))
   }
   const click = selector => evaluate('document.querySelector(' + JSON.stringify(selector) + ').click()')
   const open = path => send('Page.navigate', { url: origin + path })
@@ -122,8 +123,8 @@ try {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)});
     input.dispatchEvent(new Event('input',{bubbles:true})); })()`)
   async function press(key, modifiers = 0) {
-    await send('Input.dispatchKeyEvent',{type:'keyDown',key,modifiers})
-    await send('Input.dispatchKeyEvent',{type:'keyUp',key,modifiers})
+    await send('Input.dispatchKeyEvent',{type:'keyDown',key,modifiers,windowsVirtualKeyCode:key==='Escape'?27:undefined})
+    await send('Input.dispatchKeyEvent',{type:'keyUp',key,modifiers,windowsVirtualKeyCode:key==='Escape'?27:undefined})
   }
   for (const width of [320,390,768,1366]) {
     await send('Emulation.setDeviceMetricsOverride',{width,height:860,deviceScaleFactor:1,mobile:width<700})
@@ -151,11 +152,31 @@ try {
     await type('.cz-op-filter input','sin coincidencia')
     await until("document.querySelectorAll('.op-order').length === 0")
   }
+  await open('/admin')
+  await until("document.querySelector('.cz-dashboard-goals:not(:disabled)')")
+  await evaluate("document.querySelector('.cz-dashboard-goals').focus()")
+  await click('.cz-dashboard-goals')
+  await until("document.querySelector('dialog[open]')?.contains(document.activeElement)")
+  await press('Escape')
+  await until("document.activeElement === document.querySelector('.cz-dashboard-goals')")
   await click('.cz-admin-search-trigger')
   await type('[role=combobox]','cliente externo')
   await until("document.querySelector('[role=option]')?.innerText.includes('Cliente de prueba')")
   await press('Escape')
   await until("!document.querySelector('.cz-admin-search[open]')")
+  await open('/admin/ventas')
+  await until("document.querySelectorAll('.sales-workspace tbody tr').length === 3")
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.sales-workspace th'), th => th.innerText)"),
+    ['Pedido','Cliente y producto','Entrega','Cobro','Total'])
+  assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"))
+  assert.match(await evaluate("document.querySelector('.sales-workspace .desk-cell small').textContent"), /11:30/)
+  await type('.desk-search input', 'drone')
+  await evaluate("(() => { const el=document.querySelectorAll('.desk-sales-tools select')[1]; el.value='confirmed'; el.dispatchEvent(new Event('change',{bubbles:true})) })()")
+  await until("document.querySelectorAll('.sales-workspace tbody tr').length === 1")
+  await click('.desk-cell a')
+  await until("document.querySelector('h1')?.textContent === 'PED-000001'")
+  await click('.ax-page-header .ax-actions button')
+  await until("document.querySelector('.desk-search input')?.value==='drone' && document.querySelectorAll('.sales-workspace tbody tr').length===1")
   const inquiryId = 'aa000000-0000-0000-0000-000000000001'
   const productId = 'bb000000-0000-0000-0000-000000000002'
   await open('/admin/ventas/nueva')
@@ -242,6 +263,8 @@ try {
     ['Ver catálogo','Precio mayorista','Videos de ayuda','Contactar por WhatsApp','Redes sociales','Reglas para revendedores'])
   await click('a[href="/precio-mayorista"]')
   await until("document.querySelector('.trade-minimum')?.innerText.includes('1.000.000 Gs') && document.querySelector('.cz-card-copy')?.innerText.includes('45.000')")
+  assert.deepEqual(errors, [], 'Excepciones sin controlar')
+  console.log('Retiro por celular, ticket, movimiento y navegación de Ventas verificados.')
   console.log('Caja para cajero y administrador, acceso restringido, foto, efectivo y consulta web verificados.');
   console.log('Admin: dashboard, datos, teclado, menú móvil y filtro verificados a 320/390/768/1366 px. Capturas: '+profile)
 } finally {

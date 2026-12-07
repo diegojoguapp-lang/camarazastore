@@ -1,6 +1,6 @@
 import { matchesWords } from '../lib/recordSearch'
 import { Link } from 'react-router-dom'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { formatDatePy } from '../lib/dateUtils'
 import { formatGs } from '../lib/utils'
@@ -90,26 +90,43 @@ export function DateCell({ value }) {
   return <span>{formatDatePy(value)}</span>
 }
 
+function DialogSurface({ title, className, onClose, children }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const dialog = ref.current
+    const opener = document.activeElement
+    dialog.showModal()
+    return () => {
+      dialog.close()
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
+    }
+  }, [])
+  return <dialog ref={ref} aria-label={title} className={className} onCancel={event => {
+    event.preventDefault()
+    onClose?.()
+  }}>{children}</dialog>
+}
+
 export function Drawer({ open, title, children, onClose }) {
   if (!open) return null
   return (
-    <div className="ax-drawer-backdrop" role="presentation">
-      <aside className="ax-drawer" role="dialog" aria-modal="true" aria-label={title}>
+    <DialogSurface className="ax-drawer-backdrop" title={title} onClose={onClose}>
+      <section className="ax-drawer">
         <header>
           <h2>{title}</h2>
           <button type="button" onClick={onClose} aria-label="Cerrar">Cerrar</button>
         </header>
         {children}
-      </aside>
-    </div>
+      </section>
+    </DialogSurface>
   )
 }
 
 export function AdminModal({ open, title, children, footer, onClose, size = 'md' }) {
   if (!open) return null
   return (
-    <div className="ax-modal-backdrop" role="presentation">
-      <section className={`ax-admin-modal ax-admin-modal-${size}`} role="dialog" aria-modal="true" aria-label={title}>
+    <DialogSurface className="ax-modal-backdrop" title={title} onClose={onClose}>
+      <section className={`ax-admin-modal ax-admin-modal-${size}`}>
         <header>
           <h2>{title}</h2>
           {onClose && <button type="button" onClick={onClose} aria-label="Cerrar">Cerrar</button>}
@@ -117,7 +134,7 @@ export function AdminModal({ open, title, children, footer, onClose, size = 'md'
         <div className="ax-admin-modal-body">{children}</div>
         {footer && <footer className="ax-admin-modal-footer">{footer}</footer>}
       </section>
-    </div>
+    </DialogSurface>
   )
 }
 

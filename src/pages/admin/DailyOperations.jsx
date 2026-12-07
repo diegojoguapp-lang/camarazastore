@@ -8,7 +8,7 @@ import { formatGs } from '../../lib/utils'
 import { formatDatePy } from '../../lib/dateUtils'
 import './dailyOperations.css'
 
-const groups={all:'Todos',coordinate:'Por coordinar',pickup:'Para retirar',route:'En reparto',done:'Entregados'}
+const groups={coordinate:'Por coordinar',pickup:'Para retirar',route:'En reparto',pending:'Pendientes',all:'Todos',done:'Entregados'}
 function orderGroup(sale) {
   if (sale.status==='delivered_paid') return 'done'
   if (sale.fulfillment_type==='pickup') return 'pickup'
@@ -17,7 +17,7 @@ function orderGroup(sale) {
 
 export function DailyOperations() {
   const [day, setDay] = useState(() => new URLSearchParams(window.location.search).get('fecha') || businessDate())
-  const [group,setGroup] = useState('all')
+  const [group,setGroup] = useState(() => new URLSearchParams(window.location.search).get('grupo') === 'pendientes' ? 'pending' : 'all')
   const [filter, setFilter] = useState('')
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -56,9 +56,10 @@ export function DailyOperations() {
       ...sale.items.map(item => item.product_name_snapshot)].filter(Boolean).join(' '))
     return words.every(word => value.includes(word))
   }) : rows
-  const filtered=visible.filter(sale=>group==='all'||orderGroup(sale)===group)
+  const matchesGroup = (sale, key) => key === 'all' || (key === 'pending' ? ['confirmed','preparing','out_for_delivery'].includes(sale.status) : orderGroup(sale) === key)
+  const filtered = visible.filter(sale => matchesGroup(sale, group))
   return <div className="admin-page ax-page op-page">
-    <AdminPageHeader title="Operación de hoy" actions={<Link className="primary-button" to="/admin/ventas/nueva"><Plus size={16} /> Crear pedido</Link>} />
+    <AdminPageHeader title="Operación de hoy" actions={<Link className="secondary-button" to="/admin/ventas/nueva"><Plus size={16} /> Crear pedido</Link>} />
     <div className="op-toolbar">
       <label>Fecha<input type="date" required value={day} disabled={Boolean(busy)} onChange={(e) => e.target.value && setDay(e.target.value)} /></label>
       <label className="cz-op-filter">Filtrar pedidos<input type="search" value={filter} placeholder="N.º de pedido, cliente o producto" onChange={e => setFilter(e.target.value)} /></label>
@@ -70,7 +71,7 @@ export function DailyOperations() {
     {loading && <p role="status">Cargando pedidos...</p>}
     <nav className="op-filters" aria-label="Estado de los pedidos">
       {Object.entries(groups).map(([key,label])=><button key={key} aria-pressed={group===key} onClick={()=>setGroup(key)}>
-        {label} <b>{visible.filter(s=>key==='all'||orderGroup(s)===key).length}</b></button>)}
+        {label} <b>{visible.filter(s=>matchesGroup(s,key)).length}</b></button>)}
     </nav>
     <div className="op-list" aria-busy={loading}>
       {filtered.length>0 && <div className="op-row op-labels"><span>Hora / pedido</span><span>Cliente</span><span>Entrega</span><span>Pago</span><span>Importe</span><span>Próxima acción</span></div>}

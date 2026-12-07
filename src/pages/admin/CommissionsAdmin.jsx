@@ -135,7 +135,7 @@ export function CommissionsAdmin() {
     { key: 'reseller', label: 'Revendedor', render: (row) => <div className="ax-title-cell"><strong>{row.reseller_name}</strong><span>{row.reseller_code || '-'} - {row.reseller_phone || 'Sin WhatsApp'}</span></div> },
     { key: 'sales', label: 'Ventas del periodo', align: 'right', render: (row) => `${row.period_sales_count || 0} ventas` },
     { key: 'estimated', label: 'Por confirmar', align: 'right', render: (row) => <MoneyCell value={row.estimated} /> },
-    { key: 'pending', label: 'Disponible', align: 'right', render: (row) => <MoneyCell value={row.available} /> },
+    { key: 'pending', label: 'Saldo disponible', align: 'right', render: (row) => <MoneyCell value={row.available} /> },
     { key: 'liquidating', label: 'En liquidación', align: 'right', render: (row) => <MoneyCell value={row.liquidating} /> },
     { key: 'paid', label: 'Pagado', align: 'right', render: (row) => <MoneyCell value={row.paid} /> },
     { key: 'adjustments', label: 'Ajustes', align: 'right', render: (row) => <MoneyCell value={row.pending_adjustments} /> },
@@ -162,10 +162,11 @@ export function CommissionsAdmin() {
       />
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
+      <nav className="desk-tabs" aria-label="Comisiones"><Link aria-current="page" to="/admin/comisiones">Por liquidar</Link><Link to="/admin/comisiones/pagos">Liquidaciones</Link><Link to="/admin/comisiones/pagos?estado=paid">Historial de pagos</Link></nav>
       {warnings.length > 0 && <details className="warning-box"><summary>Revisar ventas sin período ({warnings.length})</summary>{warnings.map(w => <p key={w.sale_id}><Link to={'/admin/ventas/' + w.sale_id}>{w.reseller_name} · {w.product_name}</Link> · <MoneyCell value={w.reseller_commission}/></p>)}</details>}
 
       <div className="ax-metric-grid">
-        <AdminMetric label="En liquidacion" value={<MoneyCell value={totals.today} />} />
+        <AdminMetric label="En liquidación" value={<MoneyCell value={totals.today} />} />
         <AdminMetric label="Saldo pendiente total" value={<MoneyCell value={totals.pending} />} featured />
         <AdminMetric label="Comisiones pagadas este mes" value={<MoneyCell value={totals.paidMonth} />} />
         <AdminMetric label="Ajustes pendientes" value={<MoneyCell value={totals.adjustments} />} />
@@ -194,7 +195,7 @@ export function CommissionsAdmin() {
         <div className="ax-panel-header">
           <div>
             <h2>Saldo por revendedor</h2>
-            <p>Periodo oficial lunes a sabado. Domingo queda excluido.</p>
+            <p>Las ventas corresponden al período seleccionado. El saldo disponible incluye los períodos pendientes.</p>
           </div>
           <span>{batches.length} lotes registrados</span>
         </div>
@@ -219,7 +220,7 @@ export function CommissionsAdmin() {
             <CommissionBalances balances={selected} resellerId={selected.reseller_id} admin />
             <div className="ax-metric-grid">
               <AdminMetric label="Ventas totales" value={selected.period_sales_count || 0} />
-              <AdminMetric label="Comision del periodo" value={<MoneyCell value={detailTotal || selected.pending_commission} />} featured />
+              <AdminMetric label="Comisión del período" value={<MoneyCell value={detailTotal} />} featured />
               <AdminMetric label="Ajustes" value={<MoneyCell value={selected.pending_adjustments} />} />
               <AdminMetric label="Total pendiente" value={<MoneyCell value={selected.pending_commission} />} />
             </div>

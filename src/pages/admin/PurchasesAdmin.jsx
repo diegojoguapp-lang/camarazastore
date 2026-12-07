@@ -9,7 +9,7 @@ import { getSuppliers } from '../../lib/adminInventoryApi'
 export function PurchasesAdmin() {
   const [purchases, setPurchases] = useState([])
   const [suppliers, setSuppliers] = useState([])
-  const [filters, setFilters] = useState({ search: '', status: '', supplier_id: '' })
+  const [filters, setFilters] = useState(() => ({ search: '', status: '', supplier_id: new URLSearchParams(window.location.search).get('proveedor') || '' }))
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
@@ -39,17 +39,17 @@ export function PurchasesAdmin() {
     { key: 'supplier', label: 'Proveedor', render: (row) => row.supplier?.name || 'Sin proveedor' },
     { key: 'items', label: 'Items', align: 'right', render: (row) => row.items?.length || 0 },
     { key: 'total', label: 'Total', align: 'right', render: (row) => <MoneyCell value={row.total_amount} /> },
-    { key: 'status', label: 'Estado', render: (row) => row.status },
+    { key: 'status', label: 'Estado', render: (row) => ({draft:'Borrador',confirmed:'Recibida',cancelled:'Cancelada'})[row.status] || row.status },
     { key: 'payment', label: 'Pago', render: (row) => row.status === 'confirmed' ? (row.payment_registered ? row.account?.name || 'Registrado' : 'Pago no registrado en finanzas') : '-' },
     { key: 'actions', label: 'Acciones', render: (row) => <RowActions><Link to={`/admin/compras/${row.id}`}><Eye size={14} /> Ver</Link></RowActions> }
   ]
 
   return (
     <div className="admin-page ax-page">
-      <AdminPageHeader eyebrow="Catalogo" title="Compras" description="Ingreso de mercaderia sin costo promedio automatico." actions={<Link className="primary-button" to="/admin/compras/nueva"><Plus size={16} /> Nueva compra</Link>} />
+      <AdminPageHeader eyebrow="Catalogo" title="Compras" actions={<Link className="primary-button" to="/admin/compras/nueva"><Plus size={16} /> Nueva compra</Link>} />
       {error && <div className="error-box">{error}</div>}
       <div className="ax-metric-grid">
-        <AdminMetric label="Comprado" value={<MoneyCell value={summary.month} />} featured />
+        <AdminMetric label="Importe recibido" value={<MoneyCell value={summary.month} />} featured />
         <AdminMetric label="Confirmadas" value={summary.confirmed} />
         <AdminMetric label="Unidades ingresadas" value={summary.units} />
       </div>

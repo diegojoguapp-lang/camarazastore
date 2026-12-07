@@ -13,3 +13,15 @@
 .web-line input {width:4.5rem}.web-line span,.web-desk td {font-variant-numeric:tabular-nums}
 .web-table {overflow-x:auto}.web-table table {border-collapse:collapse;width:100%}.web-table td,.web-table th {padding:.65rem .5rem;text-align:left;border-bottom:1px solid #e1e5e2}
 .web-desk [role=alert] {color:#972b20}
+
+@media screen {
+  body:has(.web-desk) { background:#f7f8f7; }
+  .web-desk { min-height:100vh; }
+  .web-desk section { border-radius:8px; }
+  .web-desk .web-confirmation { border-left:3px solid #41694d; }
+  .web-desk .web-confirmation p { margin:5px 0; }
+  .web-confirmation .row-actions { margin-top:12px; }
+  .web-table summary { cursor:pointer; font-weight:600; }
+  .web-table details[open] > :not(summary) { display:block; margin-top:6px; }
+  .web-table th:nth-child(5),.web-table td:nth-child(5) { text-align:right; white-space:nowrap; }
+}

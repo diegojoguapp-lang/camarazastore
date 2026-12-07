@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, Plus, Save, Trash2, X } from 'lucide-react'
 import { MoneyInput } from '../../components/MoneyInput'
-import { AdminModal, AdminPageHeader, AdminStatusBadge } from '../../components/AdminUX'
+import { AdminModal, AdminPageHeader } from '../../components/AdminUX'
 import { supabase } from '../../lib/supabase'
 import { createCustomer, getCustomerByPhone } from '../../lib/customerApi'
 import { getAdminSaleById } from '../../lib/adminSalesApi'
@@ -471,18 +471,17 @@ export function SaleForm() {
     <div className="admin-page ax-page ax-sale-desktop-page">
       <AdminPageHeader
         title={editing ? 'Editar pedido' : 'Crear pedido'}
-        description="Carga de pedido multiproducto optimizada para administracion de escritorio."
         actions={<Link className="secondary-button" to="/admin/ventas"><ArrowLeft size={16} /> Volver</Link>}
       />
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
       {commercialLocked && <div className="warning-box">Venta finalizada o con comision pagada. Los datos comerciales quedan solo lectura.</div>}
 
-      {!editing && !saleForm.items.length && !webReference && <details className="ax-panel"><summary>Importar consulta de la tienda web</summary><form onSubmit={importWeb}><label>Mensaje recibido por WhatsApp<textarea value={webText} onChange={e=>setWebText(e.target.value)} required /></label><button disabled={importing} type="submit">{importing ? 'Buscando artículos…' : 'Cargar consulta'}</button></form></details>}
+      {!editing && !saleForm.items.length && !webReference && <details className="ax-panel"><summary>Pegar pedido de WhatsApp</summary><form onSubmit={importWeb}><label>Mensaje recibido por WhatsApp<textarea value={webText} onChange={e=>setWebText(e.target.value)} required /></label><button disabled={importing} type="submit">{importing ? 'Buscando artículos…' : 'Cargar productos del mensaje'}</button></form></details>}
       <form className="ax-sale-form ax-sale-form-full" onSubmit={requestConfirmation}>
         <section className="form-section ax-erp-section">
           <div className="ax-section-heading">
-            <h2>Tipo y revendedor</h2>
+            <h2>Tipo de cliente</h2>
             <div className="ax-quick-filters">
               <button type="button" className={saleForm.sale_type === 'direct' ? 'active' : ''} disabled={commercialLocked || Boolean(webReference)} onClick={() => changeSaleType('direct')}>Cliente final</button>
               <button type="button" className={saleForm.sale_type === 'wholesale' ? 'active' : ''} disabled={commercialLocked || Boolean(webReference)} onClick={() => changeSaleType('wholesale')}>Mayorista</button>
@@ -615,8 +614,7 @@ export function SaleForm() {
             <label>Fecha de operacion<input type="date" value={saleForm.operation_date || ''} disabled={commercialLocked} onChange={(event) => setSale('operation_date', event.target.value)} required /></label>
             <div className="ax-quick-filters">{[[businessDate(), 'Hoy'], [shiftDate(businessDate(), 1), 'Mañana']].map(([date, label]) => <button key={date} type="button" disabled={commercialLocked} className={saleForm.operation_date === date ? 'active' : ''} onClick={() => setSale('operation_date', date)}>{label}</button>)}</div>
           </div>
-          <label>Notas internas<textarea value={saleForm.admin_notes || ''} onChange={(event) => setSale('admin_notes', event.target.value)} /></label>
-          <label>Notas visibles para revendedor<textarea value={saleForm.reseller_visible_notes || ''} onChange={(event) => setSale('reseller_visible_notes', event.target.value)} /></label>
+          <details className="desk-disclosure"><summary>Notas del pedido</summary><label>Notas internas<textarea value={saleForm.admin_notes || ''} onChange={(event) => setSale('admin_notes', event.target.value)} /></label><label>Notas para el revendedor<textarea value={saleForm.reseller_visible_notes || ''} onChange={(event) => setSale('reseller_visible_notes', event.target.value)} /></label></details>
         </section>
 
         <section className="form-section ax-erp-section">
@@ -681,7 +679,7 @@ export function SaleForm() {
           {saleForm.sale_type === 'reseller' && <div><span>Comision total</span><strong>{formatGs(totals.commission)}</strong></div>}
           <div><span>Ganancia operativa</span><strong className={netProfit < 0 ? 'ax-negative' : ''}>{formatGs(netProfit)}</strong></div>
         </div>
-        <AdminStatusBadge tone="success">Estado inicial: Coordinado</AdminStatusBadge>
+
       </AdminModal>
     </div>
   )

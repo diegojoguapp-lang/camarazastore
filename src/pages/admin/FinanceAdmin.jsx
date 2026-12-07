@@ -1,4 +1,5 @@
 import { matchesWords } from '../../lib/recordSearch'
+import { businessDate } from '../../lib/operationDates'
 import { saleCode } from '../../lib/businessOperations'
 import { formatDatePy } from '../../lib/dateUtils'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -29,6 +30,7 @@ export function FinanceAdmin() {
   const [accounts, setAccounts] = useState([])
   const [movements, setMovements] = useState([])
   const [filters, setFilters] = useState({ search: '', account_id: '', direction: '' })
+  const [period,setPeriod] = useState({from:'',to:'',source:''})
   const [accountForm, setAccountForm] = useState(emptyAccount)
   const [movementForm, setMovementForm] = useState(emptyMovement)
   const [transferForm, setTransferForm] = useState(emptyTransfer)
@@ -122,27 +124,28 @@ export function FinanceAdmin() {
   const movementColumns = [
     { key: 'date', label: 'Movimiento', render: row => <div>{formatDatePy(row.occurred_at,{dateStyle:'short',timeStyle:'medium'})}<br/>{row.movement_operator}</div> },
     { key: 'type', label: 'Tipo', render: (row) => row.destination ? 'Transferencia interna' : movementNames[row.movement_type] || row.movement_type },
-    { key: 'description', label: 'Descripcion' },
+    { key: 'description', label: 'Descripción' },
     { key: 'account', label: 'Cuenta', render: (row) => row.destination ? row.account.name + ' → ' + row.destination.account.name : row.account?.name || '-' },
-    { key: 'income', label: 'Entrada', align: 'right', render: (row) => (row.direction === 'income' || row.destination) ? <span className={row.transfer_id ? '' : 'finance-income'}><MoneyCell value={row.amount} /></span> : '-' },
-    { key: 'expense', label: 'Salida', align: 'right', render: (row) => row.direction === 'expense' ? <span className={row.transfer_id ? '' : 'finance-expense'}><MoneyCell value={row.amount} /></span> : '-' },
+    { key: 'income', label: 'Entrada', align: 'right', render: (row) => (row.direction === 'income' || row.destination) ? <span className={row.transfer_id ? '' : 'finance-income'}>{!row.transfer_id && '+ '}<MoneyCell value={row.amount} /></span> : '-' },
+    { key: 'expense', label: 'Salida', align: 'right', render: (row) => row.direction === 'expense' ? <span className={row.transfer_id ? '' : 'finance-expense'}>{!row.transfer_id && '− '}<MoneyCell value={row.amount} /></span> : '-' },
     { key: 'source', label: 'Origen', render: row => row.sale_number ? <div><Link to={'/admin/ventas/'+row.source_id}>{saleCode(row)}</Link><br/><small>Creado {formatDatePy(row.order_created_at,{dateStyle:'short',timeStyle:'medium'})} · {row.order_creator}</small></div> : ({manual:'Manual',sale:'Venta',transfer:'Entre cuentas',expense:'Gasto',purchase:'Compra',cash_session:'Turno de caja',commission_payment:'Comisiones'})[row.source_type] || row.source_type }
   ]
 
   return (
     <div className="admin-page ax-page">
-      <AdminPageHeader eyebrow="Finanzas" title={showMovements ? 'Movimientos' : 'Cuentas'} />
-      <nav className="row-actions" aria-label="Finanzas"><Link className={showMovements ? 'secondary-button' : 'primary-button'} to="/admin/finanzas">Cuentas</Link>
-        <Link className={showMovements ? 'primary-button' : 'secondary-button'} to="/admin/finanzas?vista=movimientos">Movimientos</Link></nav>
+      <AdminPageHeader title={showMovements ? 'Movimientos' : 'Cuentas'} actions={showMovements && <>
+        <button className="secondary-button" type="button" onClick={() => setModal('transfer')}><Repeat size={14}/> Transferir</button>
+        <button className="primary-button" type="button" onClick={() => setModal('movement')}><Plus size={14}/> Registrar movimiento</button>
+      </>}/>
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
 
-      <div className="ax-metric-grid">
+      {!showMovements && <div className="ax-metric-grid">
         <AdminMetric label="Dinero actual" value={formatGs(totals.money)} featured />
         <AdminMetric label="Ingresos del mes" value={<span className="finance-income"><MoneyCell value={dashboard.month_income || 0} /></span>} />
         <AdminMetric label="Egresos del mes" value={<span className="finance-expense"><MoneyCell value={dashboard.month_expense || 0} /></span>} />
         <AdminMetric label="Ganancia neta mes" value={<MoneyCell value={dashboard.month_net_profit || 0} />} />
-      </div>
+      </div>}
 
       {!showMovements && <><section className="ax-panel">
         <div className="ax-panel-header"><h2>Cuentas del negocio</h2><button className="secondary-button" onClick={() => {setAccountForm(emptyAccount);setModal('account')}}><Landmark size={14}/> Nueva cuenta</button></div>
@@ -186,28 +189,24 @@ export function FinanceAdmin() {
         {accountAction?.action === 'delete' && <p>Solo se elimina si no tiene operaciones ni relaciones registradas.</p>}
         {error && <div className="error-box" role="alert">{error}</div>}
       </AdminModal>
-      {showMovements && <><section className="ax-panel">
-        <div className="ax-panel-header">
-          <div>
-            <h2>Operaciones</h2>
-          </div>
-          <div className="ax-actions">
-            <button className="primary-button" type="button" onClick={() => setModal('movement')}><Plus size={14} /> Movimiento</button>
-            <button className="secondary-button" type="button" onClick={() => setModal('transfer')}><Repeat size={14} /> Transferir</button>
-          </div>
-        </div>
-      </section>
+      {showMovements && <>
 
       <FilterToolbar>
         <label className="ax-search-field"><Search size={15} /><input placeholder="Buscar movimientos" value={filters.search} onChange={(e) => setFilters((p) => ({ ...p, search: e.target.value }))} /></label>
         <label>Cuenta<select value={filters.account_id} onChange={(e) => setFilters((p) => ({ ...p, account_id: e.target.value }))}><option value="">Todas</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
-        <label>Direccion<select value={filters.direction} onChange={(e) => setFilters((p) => ({ ...p, direction: e.target.value }))}><option value="">Todas</option><option value="income">Ingresos</option><option value="expense">Egresos</option></select></label>
+        <label>Tipo de flujo<select value={filters.direction} onChange={(e) => setFilters((p) => ({ ...p, direction: e.target.value }))}><option value="">Todas</option><option value="income">Ingresos</option><option value="expense">Egresos</option></select></label>
         <button className="secondary-button" type="button" onClick={load}>Filtrar</button>
       </FilterToolbar>
 
+      <details className="desk-disclosure"><summary>Período y origen</summary><div className="desk-filters">
+        <label>Desde<input type="date" max={period.to || undefined} value={period.from} onChange={e=>setPeriod({...period,from:e.target.value})}/></label>
+        <label>Hasta<input type="date" min={period.from || undefined} value={period.to} onChange={e=>setPeriod({...period,to:e.target.value})}/></label>
+        <label>Origen<select value={period.source} onChange={e=>setPeriod({...period,source:e.target.value})}><option value="">Todos</option>
+          {Object.entries({sale:'Venta',transfer:'Entre cuentas',expense:'Gasto',purchase:'Compra',cash_session:'Turno de caja',commission_payment:'Comisiones',manual:'Manual'}).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+      </div></details>
       {expenseId && <p>Movimiento del gasto seleccionado · <Link to="/admin/finanzas?vista=movimientos">Ver todos</Link></p>}
       {saleId && <p>Cobros del pedido seleccionado · <Link to="/admin/finanzas?vista=movimientos">Ver todos</Link></p>}
-      <AdminDataTable columns={movementColumns} rows={pairTransfers(movements).filter(r=>matchesWords([r.sale_number && saleCode(r),r.movement_operator,r.order_creator,r.description,r.reference,r.account?.name,r.destination?.account?.name,r.amount,movementNames[r.movement_type]].join(' '),filters.search))} loading={loading} empty="Sin movimientos para esta búsqueda." />
+      <AdminDataTable columns={movementColumns} rows={pairTransfers(movements).filter(r=>(!period.from || businessDate(r.occurred_at)>=period.from) && (!period.to || businessDate(r.occurred_at)<=period.to) && (!period.source || (r.transfer_id ? 'transfer' : r.source_type==='pos_split' ? 'sale' : r.source_type)===period.source)).filter(r=>matchesWords([r.sale_number && saleCode(r),r.movement_operator,r.order_creator,r.description,r.reference,r.account?.name,r.destination?.account?.name,r.amount,movementNames[r.movement_type]].join(' '),filters.search))} loading={loading} empty="Sin movimientos para esta búsqueda." />
 
       </>}
       <AdminModal

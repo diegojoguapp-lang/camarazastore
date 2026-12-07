@@ -76,7 +76,6 @@ export function ProductList() {
     <div className="admin-page ax-page">
       <AdminPageHeader
         title="Productos"
-        description="Catalogo, precios y estados comerciales."
         actions={<Link className="primary-button" to="/admin/productos/nuevo"><Plus size={16} /> Agregar producto</Link>}
       />
 
@@ -106,7 +105,7 @@ export function ProductList() {
           { key: 'product', label: 'Producto', render: (product) => (
             <div className="table-product">
               <img src={product.main_image_url || '/placeholder.svg'} alt={product.name} width="44" height="44" loading="lazy" decoding="async" onError={imageFallback} />
-              <div><strong>{product.name}</strong><span>{product.admin_details?.sku || product.model}</span></div>
+              <div><Link to={`/admin/productos/${product.id}/editar`}><strong>{product.name}</strong></Link><span>{product.admin_details?.sku || product.model}</span></div>
             </div>
           ) },
           { key: 'retail', label: 'Minorista', align: 'right', render: p => p.admin_details?.retail_price ? <MoneyCell value={p.admin_details.retail_price}/> : '—' },
@@ -118,9 +117,9 @@ export function ProductList() {
             <RowActions>
               <Link className="icon-link" to={`/producto/${product.slug}`} title="Ver"><Eye size={16} /></Link>
               <Link className="icon-link" to={`/admin/productos/${product.id}/editar`} title="Editar"><Pencil size={16} /></Link>
-              <button type="button" onClick={() => changeStatus(product.id, product.internal_status === 'active' ? 'hidden' : 'active')}>{product.internal_status === 'active' ? 'Ocultar' : 'Activar'}</button>
+              <details className="desk-row-more"><summary>Más</summary><button type="button" onClick={() => changeStatus(product.id, product.internal_status === 'active' ? 'hidden' : 'active')}>{product.internal_status === 'active' ? 'Ocultar' : 'Activar'}</button>
               <button type="button" onClick={() => changeStatus(product.id, 'sold_out')}>Agotado</button>
-              <button type="button" className="danger-action" onClick={() => removeProduct(product)}><Trash2 size={14} /></button>
+              <button type="button" className="danger-action" onClick={() => removeProduct(product)}><Trash2 size={14} /> Eliminar</button></details>
             </RowActions>
           ) }
         ]}

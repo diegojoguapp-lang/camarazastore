@@ -92,7 +92,7 @@ function LoginPage(){
   return state?.from==='/admin/caja'||state?.requireAdmin ? <Login registerOnly/> : <Public><Login/></Public>
 }
 function Admin({ children }) {
-  return <AdminRoute><AdminLayout>{children}</AdminLayout></AdminRoute>
+  return <AdminRoute>{profile => <AdminLayout profile={profile}>{children}</AdminLayout>}</AdminRoute>
 }
 function Panel({ children }) {
   return <ResellerRoute>{children}</ResellerRoute>

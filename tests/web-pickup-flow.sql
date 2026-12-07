@@ -37,6 +37,8 @@ begin
  receipt:=public.pos_checkout(turn,payment,body);
  assert receipt->>'channel'='pickup' and (receipt->>'number')::bigint=order_no and (receipt->>'change')::numeric=20000;
  assert public.pos_checkout(turn,payment,body)=receipt;
+ assert (select value->>'number' from public.pos_receipts(order_no) value)=order_no::text;
+ assert (select value->>'client_code' from public.pos_receipts(order_no) value)='MI';
  assert (select count(*) from public.pos_find_pickups(turn,'0981000000','phone'))=0;
  rejected:=false;
  begin perform public.pos_checkout(turn,gen_random_uuid(),body); exception when others then rejected:=true; end;
@@ -46,6 +48,12 @@ begin
  assert (select count(*) from public.admin_movement_details)=0;
  perform set_config('test.actor',owner_id::text,true);
  assert (select count(*) from public.admin_movement_details where sale_number=order_no and order_creator='Ventas QA' and movement_operator='Caja QA' and amount=100000 and order_created_at is not null and occurred_at is not null)=1;
+ assert (select count(*) from public.pos_receipts())=0;
+ assert (select value->>'number' from public.pos_receipts(order_no) value)=order_no::text;
+ perform set_config('test.actor',outsider::text,true);
+ assert (select count(*) from public.pos_receipts(order_no))=0;
+ assert (select count(*) from public.financial_movements)=1;
+ assert (select stock_quantity from public.products where id=prod)=3;
  assert not has_function_privilege('anon','public.web_create_pickup(uuid,text,text,jsonb)','execute');
 end $test$;
 rollback;

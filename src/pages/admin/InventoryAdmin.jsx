@@ -433,7 +433,6 @@ export function InventoryAdmin() {
       <AdminPageHeader
         eyebrow="Catalogo"
         title="Inventario"
-        description="Carga rapida de stock, codigos y proveedores."
         actions={quickEdit ? (
           <>
             <button className="secondary-button" type="button" onClick={cancelQuickEdit} disabled={saving}><X size={16} /> Cancelar edicion</button>
@@ -449,7 +448,7 @@ export function InventoryAdmin() {
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
 
-      <div className="inventory-kpis">
+      <details className="desk-disclosure"><summary>Totales del inventario</summary><div className="inventory-kpis">
         <AdminMetric label="Productos" value={counts.all} />
         <AdminMetric label="Fisico" value={counts.units} />
         <AdminMetric label="Reservado" value={counts.reserved} />
@@ -457,10 +456,10 @@ export function InventoryAdmin() {
         <AdminMetric label="Stock bajo" value={counts.low} />
         <AdminMetric label="Agotados" value={counts.out} />
         <AdminMetric label="Valor inventario" value={formatGs(counts.value)} featured />
-      </div>
+      </div></details>
 
       <FilterToolbar>
-        <label className="ax-search-field"><Search size={15} /><input placeholder="Buscar codigo, nombre, marca, modelo o proveedor" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+        <label className="ax-search-field"><Search size={15} /><input placeholder="Buscar código, nombre, marca, modelo o proveedor" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
         <div className="ax-quick-filters inventory-tabs">
           {statusFilters.map(([key, label]) => <button className={status === key ? 'active' : ''} type="button" key={key} onClick={() => setStatus(key)}>{label}</button>)}
         </div>

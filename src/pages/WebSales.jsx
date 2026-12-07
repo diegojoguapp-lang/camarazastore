@@ -82,7 +82,7 @@ export function WebSales({profile}) {
         }
         throw result.error
       }
-      setSaved({sale_number:result.data,phone:request.p_phone})
+      setSaved({sale_number:result.data,phone:request.p_phone,name:request.p_name,total:request.p_items.reduce((sum,item)=>sum+item.price*Number(item.qty),0)})
       sessionStorage.removeItem(key);setPending(null);setCreating(false)
       setLines([]);setName('');setPhone('');setTerm('');setOffset(0);setSearch('');setNotice('');setRefresh(n=>n+1)
     } catch (err) { setError(err.message || 'Reintentá para recuperar el mismo pedido.') }
@@ -95,7 +95,7 @@ export function WebSales({profile}) {
       <div className="row-actions">{profile.role==='admin' && <Link to="/admin">Administración</Link>}
       <button onClick={async()=>{try { await signOut();window.location.assign('/login') } catch {setError('No se pudo cerrar la sesión.')}}}>Cerrar sesión</button></div></header>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
-    {saved && !creating && <section><h2>Pedido {saleCode(saved)}</h2><p>Reservado para retirar y pagar en Caja.</p>
+    {saved && !creating && <section className="web-confirmation" role="status"><h2>{saleCode(saved)}</h2><p>{saved.name} · {saved.phone}</p><p><strong>{formatGs(saved.total)}</strong> · Pendiente de cobro en Caja</p>
       <div className="row-actions"><button onClick={async()=>{try {await navigator.clipboard.writeText(saleCode(saved));setNotice('Número copiado.')} catch {setNotice(saleCode(saved))}}}>Copiar número</button>
       {share && <a href={share+'?text='+encodeURIComponent('Tu pedido '+saleCode(saved)+' de Camaraza Store es para retiro en el local. En Caja podés indicar este número o tu celular.')} target="_blank" rel="noreferrer">Enviar por WhatsApp</a>}</div></section>}
     {creating ? <form onSubmit={submit}>
@@ -114,7 +114,9 @@ export function WebSales({profile}) {
       <label>Buscar pedido<input type="search" placeholder="Número, nombre o celular" value={search} onChange={e=>{setOffset(0);setSearch(e.target.value)}}/></label>
       {loading ? <p>Cargando retiros…</p> : !orders.length ? <p>Sin retiros para esta búsqueda.</p> :
       <div className="web-table"><table><thead><tr>{['Pedido','Creado','Cliente','Celular','Total','Estado'].map(label=><th key={label}>{label}</th>)}</tr></thead>
-      <tbody>{orders.map(o=><tr key={o.sale_number}><td>{saleCode(o)}</td><td>{formatDateTimePy(o.created_at)}</td><td>{o.customer}</td><td>{o.phone}</td><td>{formatGs(o.total)}</td><td>{saleStatusLabel(o.status)}</td></tr>)}</tbody></table></div>}
+      <tbody>{orders.map(o=><tr key={o.sale_number}><td><details><summary>{saleCode(o)}</summary><strong>{o.customer}</strong><small>{o.phone}</small><small>{formatGs(o.total)} · {saleStatusLabel(o.status)}</small>
+          <button type="button" onClick={async()=>{try {await navigator.clipboard.writeText(saleCode(o));setNotice('Número copiado.')} catch {setNotice(saleCode(o))}}}>Copiar número</button>
+          {profile.role==='admin' && o.status==='confirmed' && <Link to={'/admin/caja?pedido='+o.sale_number}>Abrir en Caja</Link>}</details></td><td>{formatDateTimePy(o.created_at)}</td><td>{o.customer}</td><td>{o.phone}</td><td>{formatGs(o.total)}</td><td>{saleStatusLabel(o.status)}</td></tr>)}</tbody></table></div>}
       {(offset>0 || orders.length===50) && <div className="row-actions"><button disabled={!offset || loading} onClick={()=>setOffset(n=>n-50)}>Anterior</button><button disabled={orders.length<50 || loading} onClick={()=>setOffset(n=>n+50)}>Siguiente</button></div>}
     </section>}
   </main>

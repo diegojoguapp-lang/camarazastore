@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowUpRight, Banknote, BookOpen, Boxes, Building2, ChartNoAxesColumnIncreasing,
   ChevronRight, CircleDollarSign, ClipboardList, CreditCard, GalleryHorizontal,
@@ -9,13 +9,15 @@ import {
 import { supabase } from '../lib/supabase'
 import { AdminSearch } from '../pages/admin/AdminSearch'
 import '../pages/admin/adminWorkspace.css'
+import '../pages/admin/desktop.css'
 
 export { ResellerPublicLayout as Layout } from './ResellerPublicLayout'
 
+const desks = [
+  ['/admin/caja', 'Caja', CreditCard], ['/ventas-web', 'Ventas web', ReceiptText], ['/admin', 'Admin', LayoutDashboard]
+]
+
 const groups = [
-  ['Puestos', [
-    ['/admin/caja','Caja',CreditCard], ['/ventas-web','Ventas web',ReceiptText], ['/admin','Admin',LayoutDashboard]
-  ]],
   ['Operación', [
     ['/admin', 'Resumen', LayoutDashboard],
     ['/admin/operacion', 'Operación de hoy', Truck],
@@ -30,7 +32,8 @@ const groups = [
     ['/admin/proveedores', 'Proveedores', Building2]
   ]],
   ['Finanzas', [
-    ['/admin/finanzas', 'Cuentas y movimientos', Banknote],
+    ['/admin/finanzas', 'Cuentas', Banknote],
+    ['/admin/finanzas?vista=movimientos', 'Movimientos', ClipboardList],
     ['/admin/gastos', 'Gastos', BookOpen],
     ['/admin/comisiones', 'Comisiones', CircleDollarSign],
     ['/admin/reportes', 'Reportes', ChartNoAxesColumnIncreasing]
@@ -48,40 +51,49 @@ const destinations = [
   {path:'/admin/productos/nuevo', title:'Nuevo producto', group:'Acciones', Icon:Boxes},
   {path:'/admin/compras/nueva', title:'Nueva compra', group:'Acciones', Icon:ShoppingBag},
   {path:'/admin/comisiones/pagos', title:'Pagos de comisiones', group:'Finanzas', Icon:ClipboardList},
+  ...desks.slice(0,2).map(([path,title,Icon]) => ({path,title,Icon,group:'Puestos'})),
   ...groups.flatMap(([group, items]) => items.map(([path,title,Icon]) => ({path,title,group,Icon})))
 ]
 
-function AdminNavigation({ onNavigate, onLogout }) {
+function AdminNavigation({ onNavigate, onLogout, current, profile }) {
   return <>
     <nav className="cz-admin-nav" aria-label="Secciones administrativas">
+      <section className="desk-selector">
+        <h2>Puestos de trabajo</h2>
+        <div>{desks.map(([path,label]) => <Link key={path} className={label === 'Admin' ? 'current-desk' : ''} to={path} onClick={onNavigate}>{label}</Link>)}</div>
+      </section>
       {groups.map(([group,items]) => <section key={group}>
         <h2>{group}</h2>
         {items.map(([path,label,Icon]) =>
-          <NavLink key={path} to={path} end={path === '/admin'} onClick={onNavigate}>
-            <Icon size={17} aria-hidden="true" /><span>{label}</span>
-          </NavLink>
+          <Link key={path} to={path} className={current?.path === path ? 'active' : undefined}
+            aria-current={current?.path === path ? 'page' : undefined} onClick={onNavigate}>
+            <Icon size={16} aria-hidden="true" /><span>{label}</span>
+          </Link>
         )}
       </section>)}
-    </nav>
-    <div className="cz-admin-rail-foot">
       <details className="catalog-previews"><summary>Vista previa de catálogos</summary>
       <Link to="/catalogo" onClick={onNavigate}><Store size={17} /> Catálogo de reventa <ArrowUpRight size={14} /></Link>
       <a href="https://www.camarazastore.com" target="_blank" rel="noreferrer"><Store size={17}/> Tienda minorista <ArrowUpRight size={14}/></a>
       <Link to="/admin/catalogo-mayorista" onClick={onNavigate}><Store size={17}/> Catálogo mayorista</Link></details>
+    </nav>
+    <div className="cz-admin-rail-foot">
+      <span className="desk-user">{profile?.full_name || profile?.email || 'Administración'}</span>
       <button type="button" onClick={onLogout}><LogOut size={17} /> Cerrar sesión</button>
     </div>
   </>
 }
 
-export function AdminLayout({ children }) {
+export function AdminLayout({ children, profile }) {
   const [overlay, setOverlay] = useState(null)
   const [logoutError, setLogoutError] = useState('')
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const params = new URLSearchParams(search)
+  const activePath = pathname === '/admin/finanzas' && (params.has('pedido') || params.has('gasto') || params.get('vista') === 'movimientos') ? pathname + '?vista=movimientos' : pathname
   const menu = useRef(null)
   const close = () => setOverlay(null)
   const current = groups.flatMap(([group,items]) => items.map(([path,title]) => ({path,title,group})))
-    .find(({path}) => pathname === path || (path !== '/admin' && pathname.startsWith(path + '/')))
+    .find(({path}) => activePath === path || (path !== '/admin' && pathname.startsWith(path + '/')))
 
   useEffect(() => {
     function shortcut(event) {
@@ -121,7 +133,7 @@ export function AdminLayout({ children }) {
       <Link className="cz-admin-brand" to="/admin" aria-label="Camaraza Store · Resumen">
         <span>Camaraza<span className="cz-brand-stop">.</span></span><small>Administración</small>
       </Link>
-      <AdminNavigation onLogout={logout} />
+      <AdminNavigation current={current} profile={profile} onLogout={logout} />
     </aside>
     <div className="admin-main ax-main cz-admin-main">
       <header className="cz-admin-bar">
@@ -137,7 +149,7 @@ export function AdminLayout({ children }) {
     {overlay === 'menu' && <dialog ref={menu} className="cz-admin-mobile-nav" aria-label="Navegación administrativa" onCancel={close} onClick={event => { if (event.target === event.currentTarget) close() }}>
       <div className="cz-mobile-nav-inner">
         <div className="cz-mobile-nav-heading"><strong>Administración</strong><button type="button" aria-label="Cerrar navegación" onClick={close}><X size={20}/></button></div>
-        <AdminNavigation onNavigate={close} onLogout={logout} />
+        <AdminNavigation current={current} profile={profile} onNavigate={close} onLogout={logout} />
       </div>
     </dialog>}
     {overlay === 'search' && <AdminSearch destinations={destinations} onClose={close} />}
