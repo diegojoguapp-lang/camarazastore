@@ -5,6 +5,7 @@ import { AdminDataTable, AdminMetric, AdminPageHeader, AdminStatusBadge, MoneyCe
 import { getFinancialAccounts } from '../../lib/adminFinanceApi'
 import { createBulkCommissionPayments, getCommissionBatch, getCommissionBatchOverview, getPaymentsForBatch } from '../../lib/adminCommissionsApi'
 import { batchStatusLabel, paymentStatusLabel } from '../../lib/commissionConstants'
+import { businessDate } from '../../lib/operationDates'
 import { formatDatePy } from '../../lib/dateUtils'
 
 export function CommissionBatchDetail() {
@@ -101,7 +102,7 @@ export function CommissionBatchDetail() {
         batchId: batch.id,
         resellerIds: selected,
         form: {
-          payment_date: new Date().toISOString().slice(0, 10),
+          payment_date: businessDate(),
           payment_method: 'transferencia',
           financial_account_id: bulkAccountId,
           notes: 'Pago multiple desde lote'
@@ -134,7 +135,7 @@ export function CommissionBatchDetail() {
       <AdminPageHeader
         eyebrow="Comisiones"
         title="Lote semanal"
-        description={`${formatDatePy(batch.period_start)} al ${formatDatePy(batch.period_end)} - ${batchStatusLabel(batch.status)}`}
+        description={`${formatDatePy(batch.period_start)} al ${formatDatePy(batch.period_end)} · Pago programado ${formatDatePy(batch.payment_day)} · ${batchStatusLabel(batch.status)}`}
         actions={<><select value={bulkAccountId} onChange={(event) => setBulkAccountId(event.target.value)}><option value="">Cuenta de pago</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select><button className="primary-button" type="button" disabled={!selected.length || paying || !bulkAccountId} onClick={paySelected}><WalletCards size={16} /> {paying ? 'Pagando...' : 'Pagar seleccionados'}</button><Link className="secondary-button" to="/admin/comisiones"><ArrowLeft size={16} /> Volver</Link></>}
       />
       {error && <div className="error-box">{error}</div>}

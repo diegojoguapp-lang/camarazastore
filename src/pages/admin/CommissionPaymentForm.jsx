@@ -13,7 +13,7 @@ const emptyForm = {
   adjustments: 0,
   discounts: 0,
   payment_method: 'transferencia',
-  payment_date: businessDate(),
+  payment_date: '',
   voucher_url: '',
   voucher_number: '',
   financial_account_id: '',
@@ -28,7 +28,7 @@ export function CommissionPaymentForm() {
   const [overview, setOverview] = useState(null)
   const [bankAccount, setBankAccount] = useState(null)
   const [accounts, setAccounts] = useState([])
-  const [form, setForm] = useState(emptyForm)
+  const [form, setForm] = useState(() => ({ ...emptyForm, payment_date: businessDate() }))
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -107,7 +107,7 @@ export function CommissionPaymentForm() {
       <AdminPageHeader
         eyebrow="Crear pago"
         title={reseller?.full_name || 'Revendedor'}
-        description={batch ? `${formatDatePy(batch.period_start)} al ${formatDatePy(batch.period_end)}` : 'Preparacion de pago'}
+        description={batch ? `${formatDatePy(batch.period_start)} al ${formatDatePy(batch.period_end)} · Pago programado ${formatDatePy(batch.payment_day)}` : 'Preparacion de pago'}
         actions={<Link className="secondary-button" to={`/admin/comisiones/${batchId}`}><ArrowLeft size={16} /> Volver</Link>}
       />
       {error && <div className="error-box">{error}</div>}
@@ -142,7 +142,7 @@ export function CommissionPaymentForm() {
             <div className="form-grid">
               <label>Ajuste positivo<input type="number" min="0" value={form.adjustments} onChange={(e) => setField('adjustments', e.target.value)} /></label>
               <label>Descuento<input type="number" min="0" value={form.discounts} onChange={(e) => setField('discounts', e.target.value)} /></label>
-              <label>Fecha<input type="date" value={form.payment_date} onChange={(e) => setField('payment_date', e.target.value)} /></label>
+              <label>Fecha<input type="date" disabled={form.prepare_only} required={!form.prepare_only} min={batch?.payment_day} max={businessDate()} value={form.payment_date} onChange={(e) => setField('payment_date', e.target.value)} /></label>
               <label>Metodo<input value={form.payment_method} onChange={(e) => setField('payment_method', e.target.value)} /></label>
               <label>Cuenta Camaraza *
                 <select value={form.financial_account_id} onChange={(e) => setField('financial_account_id', e.target.value)} required={!form.prepare_only} disabled={form.prepare_only}>

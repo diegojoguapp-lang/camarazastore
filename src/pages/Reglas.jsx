@@ -13,7 +13,7 @@ const rules = [
     'Camaraza contacta al cliente, coordina la entrega y cobra el pedido.'
   ]],
   ['Comisiones y garantías', [
-    'El período de comisiones va de lunes a sábado. Los domingos no trabajamos.',
+    'Las ventas de reventa entregadas y cobradas se liquidan de lunes a domingo.',
     'El pago se realiza el lunes de 10:00 a 17:00. Si es feriado, se paga el martes en el mismo horario.',
     'La garantía depende de cada producto. Si hay una devolución o una garantía pendiente, la comisión queda en revisión.'
   ]]

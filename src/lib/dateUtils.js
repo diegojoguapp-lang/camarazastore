@@ -28,30 +28,10 @@ export function getCurrentCommissionPeriod(now = new Date()) {
   const start = new Date(todayStart)
   start.setUTCDate(start.getUTCDate() - daysSinceMonday)
 
-  const endExclusive = new Date(start.getTime() + 6 * dayMs)
+  const days = start >= new Date('2026-12-07T03:00:00Z') ? 7 : 6
+  const endExclusive = new Date(start.getTime() + days * dayMs)
 
   return { start, endExclusive }
-}
-
-export function getNextCommissionPayment(now = new Date()) {
-  const todayStart = paraguayMidnightUtc(now)
-  const day = todayStart.getUTCDay()
-  let paymentDate
-
-  if (day === 0) {
-    paymentDate = new Date(todayStart.getTime() + dayMs)
-  } else if (day === 1) {
-    paymentDate = todayStart
-  } else {
-    const { endExclusive } = getCurrentCommissionPeriod(now)
-    paymentDate = new Date(endExclusive.getTime() + dayMs)
-  }
-
-  return {
-    date: paymentDate,
-    label: 'Pago: lunes de 10:00 a 17:00',
-    holidayNote: 'Si el lunes es feriado, se paga el martes en el mismo horario.'
-  }
 }
 
 export function formatDatePy(value, options = { dateStyle: 'short' }) {

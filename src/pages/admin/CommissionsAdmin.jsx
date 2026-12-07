@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Eye, Plus, Send } from 'lucide-react'
 import { AdminDataTable, AdminMetric, AdminModal, AdminPageHeader, AdminStatusBadge, DateCell, FilterToolbar, MoneyCell, RowActions } from '../../components/AdminUX'
 import { createCommissionBatch, getCommissionBatches, getResellerCommissionDetail, getResellerCommissionOverview, getSundayCommissionWarnings } from '../../lib/adminCommissionsApi'
 import { getCurrentCommissionPeriod } from '../../lib/dateUtils'
 import { formatGs } from '../../lib/utils'
 import { getAdminCommissionBalances } from '../../lib/operationApi'
+import { CommissionCalendar } from './CommissionCalendar'
 import { CommissionBalances } from '../../components/CommissionBalances'
 
 const emptyFilters = { period: 'this_week', date_from: '', date_to: '' }
@@ -51,6 +52,7 @@ function whatsappUrl(summary, details) {
 }
 
 export function CommissionsAdmin() {
+  const navigate = useNavigate()
   const [rows, setRows] = useState([])
   const [batches, setBatches] = useState([])
   const [warnings, setWarnings] = useState([])
@@ -99,11 +101,10 @@ export function CommissionsAdmin() {
       setCreating(true)
       setError('')
       setMessage('')
-      await createCommissionBatch(getCurrentCommissionPeriod(), 'Cierre semanal de comisiones')
-      setMessage('Lote creado correctamente.')
-      load(filters)
+      const batch = await createCommissionBatch(getCurrentCommissionPeriod(), 'Cierre semanal de comisiones')
+      navigate('/admin/comisiones/' + batch.id)
     } catch (err) {
-      setError(err.message || 'No se pudo crear el lote. Puede que ya exista para este periodo.')
+      setError(err.message || 'No se pudo abrir el lote del período.')
     } finally {
       setCreating(false)
     }
@@ -163,7 +164,8 @@ export function CommissionsAdmin() {
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
       <nav className="desk-tabs" aria-label="Comisiones"><Link aria-current="page" to="/admin/comisiones">Por liquidar</Link><Link to="/admin/comisiones/pagos">Liquidaciones</Link><Link to="/admin/comisiones/pagos?estado=paid">Historial de pagos</Link></nav>
-      {warnings.length > 0 && <details className="warning-box"><summary>Revisar ventas sin período ({warnings.length})</summary>{warnings.map(w => <p key={w.sale_id}><Link to={'/admin/ventas/' + w.sale_id}>{w.reseller_name} · {w.product_name}</Link> · <MoneyCell value={w.reseller_commission}/></p>)}</details>}
+      <CommissionCalendar />
+      {warnings.length > 0 && <details className="warning-box"><summary>Domingos anteriores al 7/12/2026 pendientes de revisión ({warnings.length})</summary>{warnings.map(w => <p key={w.sale_id}><Link to={'/admin/ventas/' + w.sale_id}>{w.reseller_name} · {w.product_name}</Link> · <MoneyCell value={w.reseller_commission}/></p>)}</details>}
 
       <div className="ax-metric-grid">
         <AdminMetric label="En liquidación" value={<MoneyCell value={totals.today} />} />
@@ -211,7 +213,7 @@ export function CommissionsAdmin() {
         footer={(
           <>
             {selectedWhatsapp && <a className="secondary-button" href={selectedWhatsapp} target="_blank" rel="noreferrer"><Send size={16} /> Enviar resumen por WhatsApp</a>}
-            <Link className={`primary-button ${!selected?.can_pay ? 'disabled-link' : ''}`} to="/admin/comisiones/pagos">Pagar comision</Link>
+            <Link className="primary-button" to="/admin/comisiones/pagos">Ver liquidaciones</Link>
           </>
         )}
       >
@@ -238,7 +240,7 @@ export function CommissionsAdmin() {
               <section>
                 <h3>Contacto</h3>
                 <p><strong>WhatsApp:</strong> {selected.reseller_phone || '-'}</p>
-                <p><strong>Estado de pago:</strong> {selected.can_pay ? 'Listo para pagar' : selected.reason || 'No disponible'}</p>
+                <p><strong>Liquidación:</strong> {selected.can_pay ? 'Saldo para liquidar. Consultá la fecha programada del lote.' : selected.reason || 'Sin saldo disponible'}</p>
               </section>
             </div>
             <AdminDataTable columns={detailColumns} rows={detailRows} loading={detailLoading} empty="No hay ventas entregadas para este revendedor." />

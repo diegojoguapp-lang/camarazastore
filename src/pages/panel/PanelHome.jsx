@@ -6,6 +6,7 @@ import { CompactPageHeader, OrderListItem } from '../../components/ResellerUX'
 import { getCurrentProfile } from '../../lib/roles'
 import { getMyOperationHome } from '../../lib/operationApi'
 import { CommissionBalances } from '../../components/CommissionBalances'
+import { formatDatePy } from '../../lib/dateUtils'
 import { formatGs } from '../../lib/utils'
 
 export function PanelHome() {
@@ -59,8 +60,8 @@ export function PanelHome() {
             </section>
 
             <CommissionBalances balances={summary?.balances} />
-            <section className="ov-period-grid">{summary?.weeks?.map((week, index) => <div key={week.start_date}><h3>{index === 0 ? 'Esta semana' : 'Semana anterior'}</h3><p>{week.orders} pedidos · {week.delivered} entregados</p><p>{week.out_for_delivery || 0} en camino</p><p>Ventas: {formatGs(week.sales)}</p><p>Comision: {formatGs(week.commission)}</p></div>)}</section>
-            <p className="cz-payment-note">Las comisiones se calculan de lunes a sábado. El pago se realiza el lunes de 10:00 a 17:00, o el martes si el lunes es feriado.</p>
+            <section className="ov-period-grid">{summary?.weeks?.map((week, index) => <div key={week.start_date}><h3>{index === 0 ? 'Esta semana' : 'Semana anterior'}</h3><p>{week.orders} pedidos · {week.delivered} entregados</p><p>{week.out_for_delivery || 0} en camino</p><p>Ventas: {formatGs(week.sales)}</p><p>Comisión: {formatGs(week.commission)}</p>{week.payment_day && <p>Pago programado · {formatDatePy(week.payment_day)}</p>}</div>)}</section>
+            <p className="cz-payment-note">Las comisiones se calculan de lunes a domingo. El pago se realiza el lunes de 10:00 a 17:00, o el martes si el lunes es feriado.</p>
           </>
         )}
       </div>

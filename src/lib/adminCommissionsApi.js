@@ -1,7 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabase'
 import { getCurrentSession } from './roles'
-import { getNextCommissionPayment } from './dateUtils'
-import { businessDate } from './operationDates'
+import { businessDate, shiftDate } from './operationDates'
 
 function requireSupabase() {
   if (!isSupabaseConfigured) throw new Error('Supabase no esta configurado.')
@@ -38,16 +37,18 @@ export async function ensureCommissionBatches() {
 export async function createCommissionBatch(period, notes = '') {
   requireSupabase()
   const createdBy = await currentUserId()
-  const payment = getNextCommissionPayment(period.endExclusive)
   const payload = {
     period_start: toDateOnly(period.start),
-    period_end: toDateOnly(new Date(period.endExclusive.getTime() - 1)),
-    payment_day: toDateOnly(payment.date),
     status: 'draft',
     created_by: createdBy,
     notes: notes.trim() || null
   }
   const { data, error } = await supabase.from('commission_batches').insert(payload).select('*').single()
+  if (error?.code === '23505') {
+    const existing = await supabase.from('commission_batches').select('*').eq('period_start',payload.period_start).single()
+    if (existing.error) throw existing.error
+    return existing.data
+  }
   if (error) throw error
   return data
 }
@@ -77,8 +78,7 @@ export async function getCommissionBatch(id) {
 
 export async function getEligibleSalesForBatch(batch) {
   requireSupabase()
-  const endExclusive = new Date(`${batch.period_end}T00:00:00`)
-  endExclusive.setDate(endExclusive.getDate() + 1)
+  const endExclusive = shiftDate(batch.period_end, 1)
 
   const { data, error } = await supabase
     .from('sales')
@@ -94,8 +94,8 @@ export async function getEligibleSalesForBatch(batch) {
     .eq('status', 'delivered_paid')
     .eq('sale_type', 'reseller')
     .eq('commission_paid', false)
-    .gte('delivered_at', `${batch.period_start}T00:00:00`)
-    .lt('delivered_at', `${endExclusive.toISOString().slice(0, 10)}T00:00:00`)
+    .gte('delivered_at', `${batch.period_start}T00:00:00-03:00`)
+    .lt('delivered_at', `${endExclusive}T00:00:00-03:00`)
     .order('delivered_at', { ascending: true })
   if (error) throw error
   return data || []

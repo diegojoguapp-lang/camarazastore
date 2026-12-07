@@ -38,6 +38,8 @@ export const supabase = { ...operations, async rpc(name,args) {
       transfer_slip:{amount:body.bank,at:body.confirmed_at,bank:'Banco QA',payer:body.payer,reference:body.reference}}}
   }
   if(name === 'trade_catalog') return {data:[{id:'p1',name:'Auto QA',price:45000,available:2}]}
+  if(['admin_ensure_commission_batches','admin_get_reseller_commission_overview','admin_get_sunday_commission_warnings'].includes(name)) return {data:[]}
+  if(name==='admin_set_commission_calendar') { window.__calendarChange=args; return {data:null} }
   if(name === 'admin_drawer_funds') return {data:[]}
   if(name === 'get_admin_business_dashboard') return business.rpc(name,args)
   if(name === 'admin_commission_balances_v2') return {data:[{available:120000}]}
@@ -164,6 +166,15 @@ try {
   await until("document.querySelector('[role=option]')?.innerText.includes('Cliente de prueba')")
   await press('Escape')
   await until("!document.querySelector('.cz-admin-search[open]')")
+  await open('/admin/comisiones')
+  await until("document.querySelector('.desk-disclosure summary')?.textContent.includes('Calendario')")
+  await click('.desk-disclosure summary')
+  const monday = await evaluate("(() => { const day=new Date(document.querySelector('.desk-filters input[type=date]').min+'T12:00Z'); day.setUTCDate(day.getUTCDate()+7+(8-day.getUTCDay())%7); return day.toISOString().slice(0,10) })()")
+  await type('.desk-filters input[type=date]',monday)
+  await type('.desk-filters input[maxlength]','Decreto QA')
+  await click('form.desk-filters button')
+  await until("document.body.innerText.includes('Calendario guardado')")
+  assert.deepEqual(await evaluate('window.__calendarChange'),{p_monday:monday,p_holiday:true,p_reference:'Decreto QA'})
   await open('/admin/ventas')
   await until("document.querySelectorAll('.sales-workspace tbody tr').length === 3")
   assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.sales-workspace th'), th => th.innerText)"),

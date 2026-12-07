@@ -55,6 +55,7 @@ export function CommissionPayments() {
     <section className="ax-panel"><h2>Lotes semanales</h2><AdminDataTable searchLabel="Buscar lote por fecha" searchText={r=>[r.period_start,r.period_end,formatDatePy(r.period_start),formatDatePy(r.period_end)].join(' ')} rows={batches} loading={loading} empty="Sin lotes registrados." columns={[
       { key: 'period_start', label: 'Desde', render: (b) => formatDatePy(b.period_start) },
       { key: 'period_end', label: 'Hasta', render: (b) => formatDatePy(b.period_end) },
+      { key: 'payment_day', label: 'Pago programado', render: (b) => formatDatePy(b.payment_day) },
       { key: 'detail', label: 'Accion', render: (b) => <Link to={`/admin/comisiones/${b.id}`}>Ver ventas y preparar liquidacion</Link> }
     ]} /></section>
   </div>

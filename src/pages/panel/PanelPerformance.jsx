@@ -45,7 +45,7 @@ export function PanelPerformance() {
               <MetricCard icon={WalletCards} label="Comision disponible" value={formatGs(data.pending_commission)} hint="Pendiente de liquidar" />
               <MetricCard icon={BarChart3} label="Promedio por venta" value={formatGs(data.average_commission)} hint="Comision promedio" />
               <MetricCard icon={PackageCheck} label="Tasa de entrega" value={`${data.success_rate || 0}%`} hint="Entregadas sobre cerradas" />
-              <MetricCard icon={TrendingUp} label="Racha actual" value={`${data.current_sales_week_streak || 0} semanas`} hint="Semanas lunes a sabado con ventas" />
+              <MetricCard icon={TrendingUp} label="Racha actual" value={`${data.current_sales_week_streak || 0} semanas`} hint="Semanas con ventas entregadas" />
             </section>
 
             <section className="reseller-two-column">

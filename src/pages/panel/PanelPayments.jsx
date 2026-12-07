@@ -54,7 +54,7 @@ export function PanelPayments() {
               <article className="reseller-metric-card featured tone-success"><WalletCards size={22} /><span>Pendiente de cobrar</span><strong>{formatGs(summary?.unpaidConfirmedCommission)}</strong><p>Disponible para proximo cierre</p></article>
               <article className="reseller-metric-card"><Banknote size={22} /><span>Total cobrado</span><strong>{formatGs(summary?.totalPaidCommission)}</strong><p>Pagos con estado pagado</p></article>
               <article className="reseller-metric-card"><ReceiptText size={22} /><span>Ultimo pago</span><strong>{lastPayment ? formatGs(lastPayment.net_paid) : '-'}</strong><p>{lastPayment ? formatDatePy(lastPayment.payment_date) : 'Sin pagos aun'}</p></article>
-              <article className="reseller-metric-card"><CalendarClock size={22} /><span>Proximo pago</span><strong>{formatDatePy(summary?.nextPaymentDate)}</strong><p>Lunes de 10:00 a 17:00</p></article>
+              <article className="reseller-metric-card"><CalendarClock size={22} /><span>Proximo pago</span><strong>{formatDatePy(summary?.nextPaymentDate)}</strong><p>De 10:00 a 17:00 en la fecha programada</p></article>
             </section>
 
             <section className="panel reseller-sales-table-panel">

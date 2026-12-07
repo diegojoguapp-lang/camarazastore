@@ -92,7 +92,7 @@ export function PanelProgress() {
             <CompactMetricCard featured label="Comision generada" value={formatGs(performance.generated_commission)} hint="Historico entregado" />
             <CompactMetricCard label="Comision cobrada" value={formatGs(performance.paid_commission)} hint="Pagos recibidos" />
             <CompactMetricCard label="Promedio por venta" value={formatGs(performance.average_commission)} hint="Ventas entregadas" />
-            <CompactMetricCard label="Mejor semana" value={`${performance.best_week_sales || 0} ventas`} hint="Periodo lunes a sabado" />
+            <CompactMetricCard label="Mejor semana" value={`${performance.best_week_sales || 0} ventas`} hint="Ventas entregadas por semana" />
             <CompactMetricCard label="Racha actual" value={`${performance.current_sales_week_streak || 0} semanas`} hint="Semanas con ventas" />
             <CompactMetricCard label="Producto mas vendido" value={performance.top_product || '-'} hint="Segun ventas entregadas" />
           </section>

@@ -62,16 +62,17 @@ export function CommissionPaymentDetail() {
       />
       {error && <div className="error-box">{error}</div>}
       {payment.status === 'pending' && <section className="ax-panel"><h2>Confirmar pago de liquidacion</h2>
+        <p>Pago programado · {formatDatePy(payment.batch?.payment_day)}</p>
         <form className="form-grid" onSubmit={async (event) => {
           event.preventDefault(); setSaving(true); setError('')
           try { setPayment(await confirmCommissionPayment(id, form)) } catch (err) { setError(err.message) } finally { setSaving(false) }
         }}>
           <label>Cuenta de origen<select required value={form.financial_account_id} onChange={(e) => setForm((prev) => ({ ...prev, financial_account_id: e.target.value }))}><option value="">Seleccionar</option>{accounts.map((a) => <option value={a.id} key={a.id}>{a.name}</option>)}</select></label>
-          <label>Fecha<input type="date" required value={form.payment_date} onChange={(e) => setForm((prev) => ({ ...prev, payment_date: e.target.value }))} /></label>
+          <label>Fecha<input type="date" required min={payment.batch?.payment_day} max={businessDate()} value={form.payment_date} onChange={(e) => setForm((prev) => ({ ...prev, payment_date: e.target.value }))} /></label>
           <label>Metodo<select value={form.payment_method} onChange={(e) => setForm((prev) => ({ ...prev, payment_method: e.target.value }))}><option value="transferencia">Transferencia</option><option value="efectivo">Efectivo</option></select></label>
           <label>Numero de comprobante<input value={form.voucher_number} onChange={(e) => setForm((prev) => ({ ...prev, voucher_number: e.target.value }))} /></label>
           <label>URL del comprobante<input type="url" value={form.voucher_url} onChange={(e) => setForm((prev) => ({ ...prev, voucher_url: e.target.value }))} /></label>
-          <button className="primary-button" disabled={saving}>{saving ? 'Guardando...' : 'Confirmar pago'}</button>
+          <button className="primary-button" disabled={saving || businessDate() < payment.batch?.payment_day}>{saving ? 'Guardando...' : 'Confirmar pago'}</button>
           <button className="secondary-button" type="button" disabled={saving} onClick={async () => {
             if (!window.confirm('Cancelar esta liquidacion pendiente y liberar las ventas y ajustes?')) return
             setSaving(true); setError('')

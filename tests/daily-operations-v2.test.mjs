@@ -30,13 +30,20 @@ test('cambio de mes y de ano', () => {
   assert.deepEqual(operationRange('this_week', '2027-01-01'), { from: '2026-12-28', to: '2027-01-03' })
   assert.deepEqual(operationRange('month', '2026-09-08'), { from: '2026-09-01', to: '2026-09-30' })
 })
-test('lunes incluido, sabado incluido, domingo excluido en comision', () => {
+test('el período histórico de comisión cierra el sábado', () => {
   const { start, endExclusive } = getCurrentCommissionPeriod(new Date('2026-09-09T12:00Z'))
   const inPeriod = (date) => new Date(date) >= start && new Date(date) < endExclusive
   assert.equal(inPeriod('2026-09-07T03:00:00Z'), true)
   assert.equal(inPeriod('2026-09-13T02:59:59.999Z'), true)
   assert.equal(inPeriod('2026-09-13T03:00:00Z'), false)
   assert.equal(businessDate(new Date(endExclusive.getTime() - 1)), '2026-09-12')
+})
+test('la nueva semana incluye el domingo completo de Asunción y cambia a medianoche', () => {
+  const start = getCurrentCommissionPeriod(new Date('2026-12-14T02:59:59.999Z'))
+  assert.equal(start.start.toISOString(), '2026-12-07T03:00:00.000Z')
+  assert.equal(start.endExclusive.toISOString(), '2026-12-14T03:00:00.000Z')
+  assert.equal(getCurrentCommissionPeriod(start.endExclusive).start.toISOString(), start.endExclusive.toISOString())
+  assert.equal(businessDate(getCurrentCommissionPeriod(new Date('2026-12-31T16:00Z')).endExclusive), '2027-01-04')
 })
 test('vuelto: opcional, exacto, positivo; rechaza insuficiente y NaN', () => {
   assert.equal(changeDue(120000, null), null)
