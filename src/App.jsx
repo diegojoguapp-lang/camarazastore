@@ -29,6 +29,7 @@ const Redes = lazyNamed(() => import('./pages/Redes'), 'Redes')
 
 const AdminDashboard = lazyNamed(() => import('./pages/admin/AdminDashboard'), 'AdminDashboard')
 const ProductList = lazyNamed(() => import('./pages/admin/ProductList'), 'ProductList')
+const ProductDrafts = lazyNamed(() => import('./pages/admin/ProductDrafts'), 'ProductDrafts')
 const ProductForm = lazyNamed(() => import('./pages/admin/ProductForm'), 'ProductForm')
 const RetailCategoriesAdmin = lazyNamed(() => import('./pages/admin/RetailCategoriesAdmin'), 'RetailCategoriesAdmin')
 const RetailBannersAdmin = lazyNamed(() => import('./pages/admin/RetailBannersAdmin'), 'RetailBannersAdmin')
@@ -133,6 +134,7 @@ export default function App() {
           <Route path="/ventas-web" element={<RoleRoute role={webSalesRoles}>{profile => <WebSales profile={profile}/>}</RoleRoute>} />
           <Route path="/admin/catalogo-mayorista" element={<Admin><TradeCatalog preview /></Admin>} />
           <Route path="/admin/productos" element={<Admin><ProductList /></Admin>} />
+          <Route path="/admin/productos/sin-terminar" element={<Admin><ProductDrafts /></Admin>} />
           <Route path="/admin/productos/nuevo" element={<Admin><ProductForm /></Admin>} />
           <Route path="/admin/productos/:id/editar" element={<Admin><ProductForm /></Admin>} />
           <Route path="/admin/categorias-retail" element={<Admin><RetailCategoriesAdmin /></Admin>} />

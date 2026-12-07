@@ -76,7 +76,7 @@ export function ProductList() {
     <div className="admin-page ax-page">
       <AdminPageHeader
         title="Productos"
-        actions={<Link className="primary-button" to="/admin/productos/nuevo"><Plus size={16} /> Agregar producto</Link>}
+        actions={<><Link className="secondary-button" to="/admin/productos/sin-terminar">Productos sin terminar</Link><Link className="primary-button" to="/admin/productos/nuevo"><Plus size={16} /> Agregar producto</Link></>}
       />
 
       {savedProduct && <div className="ax-panel" role="status"><strong>{savedProduct.name} · Guardado</strong> {eanBars(savedProduct.barcode || '') && <button type="button" onClick={() => { try { printBarcode(savedProduct.name,savedProduct.barcode) } catch(reason) { setError(reason.message) } }}>Imprimir etiqueta</button>} <Link to="/admin/productos/nuevo">Agregar otro producto</Link></div>}

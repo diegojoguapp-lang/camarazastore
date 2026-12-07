@@ -47,6 +47,7 @@ const groups = [
   ]]
 ]
 const destinations = [
+  {path:'/admin/productos/sin-terminar', title:'Productos sin terminar', group:'Mercadería', Icon:Boxes},
   {path:'/admin/ventas/nueva', title:'Crear pedido', group:'Acciones', Icon:ReceiptText},
   {path:'/admin/productos/nuevo', title:'Nuevo producto', group:'Acciones', Icon:Boxes},
   {path:'/admin/compras/nueva', title:'Nueva compra', group:'Acciones', Icon:ShoppingBag},
