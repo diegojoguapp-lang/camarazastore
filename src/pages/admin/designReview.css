@@ -1,0 +1,15 @@
+.design-review .review-controls {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem;
+}
+.review-controls label, .review-controls a { display: inline-flex; align-items: center; gap: .45rem; }
+.review-controls a { color: var(--cam-ink); text-underline-offset: 3px; }
+.review-controls select {
+  padding: .45rem .65rem; font: inherit; color: var(--cam-ink); background: white;
+  border: 1px solid var(--cam-line); border-radius: 5px;
+}
+.design-review .review-preview {
+  width: 100%; min-width: 0; margin: 0; border: 1px solid var(--cam-line); border-radius: 8px;
+  background: white; overflow: hidden; box-sizing: border-box;
+}
+.design-review .review-preview[data-device="celular"] { max-width: 392px; margin-inline: auto; }
+.review-preview img { display: block; width: 100%; height: auto; }

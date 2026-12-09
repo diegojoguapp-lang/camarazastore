@@ -47,6 +47,7 @@ const HelpVideosAdmin = lazyNamed(() => import('./pages/admin/HelpVideosAdmin'),
 const SocialLinksAdmin = lazyNamed(() => import('./pages/admin/SocialLinksAdmin'), 'SocialLinksAdmin')
 const ResellersAdmin = lazyNamed(() => import('./pages/admin/ResellersAdmin'), 'ResellersAdmin')
 const AdminSecurity = lazyNamed(() => import('./pages/admin/AdminSecurity'), 'AdminSecurity')
+const DesignReview = lazyNamed(() => import('./pages/admin/DesignReview'), 'DesignReview')
 const SalesAdmin = lazyNamed(() => import('./pages/admin/SalesAdmin'), 'SalesAdmin')
 const DailyOperations = lazyNamed(() => import('./pages/admin/DailyOperations'), 'DailyOperations')
 const SaleForm = lazyNamed(() => import('./pages/admin/SaleForm'), 'SaleForm')
@@ -165,6 +166,7 @@ export default function App() {
           <Route path="/admin/redes" element={<Admin><SocialLinksAdmin /></Admin>} />
           <Route path="/admin/revendedores" element={<Admin><ResellersAdmin /></Admin>} />
           <Route path="/admin/seguridad" element={<Admin><AdminSecurity /></Admin>} />
+          <Route path="/admin/maquetas" element={<Admin><DesignReview /></Admin>} />
           <Route path="*" element={<Public><div className="page"><div className="container"><h1>Página no encontrada</h1></div></div></Public>} />
         </Routes>
       </Suspense>

@@ -43,7 +43,8 @@ const groups = [
     ['/admin/banners-retail', 'Banners', GalleryHorizontal],
     ['/admin/videos', 'Videos de ayuda', Video],
     ['/admin/redes', 'Redes sociales', Share2],
-    ['/admin/seguridad', 'Cuentas y accesos', LockKeyhole]
+    ['/admin/seguridad', 'Cuentas y accesos', LockKeyhole],
+    ['/admin/maquetas', 'Maquetas', LayoutDashboard]
   ]]
 ]
 const destinations = [
