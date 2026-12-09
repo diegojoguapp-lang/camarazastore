@@ -1,0 +1,74 @@
+/* Screen rules only: the thermal receipt has its own physical paper layout. */
+@media screen {
+  .cam-workspace {
+    --cam-paper: #f8f8f5;
+    --cam-panel: #f1f3ed;
+    --cam-line: #d9dcd2;
+    --cam-ink: #202820;
+    --cam-muted: #526052;
+    --cam-accent: #a73727;
+    --cam-font: 'DM Sans Variable', 'Segoe UI', sans-serif;
+    color: var(--cam-ink);
+    font-family: var(--cam-font);
+    font-variant-numeric: tabular-nums;
+  }
+  body:has(.cam-workspace), .cz-admin:has(.cam-workspace) .cz-admin-main { background: #f8f8f5; }
+  :is(.cz-admin,.register-admin) .ax-page.cam-workspace .ax-page-header h1,
+  .web-desk.cam-workspace h1, .cashier-workspace.cam-workspace h1 {
+    font: 620 clamp(1.75rem, 2.5vw, 2.5rem)/1.12 var(--cam-font);
+    letter-spacing: -.045em; color: var(--cam-ink);
+  }
+  .cam-workspace :is(button,a,input,summary,select):focus-visible { outline: 2px solid var(--cam-accent); outline-offset: 2px; }
+  :is(.cz-admin,.register-admin) .ax-page.cam-workspace .primary-button,
+  .cam-workspace.web-desk .primary-button, .cam-workspace.cashier-workspace button.primary-button {
+    background: var(--cam-accent); color: #fff; border: 1px solid var(--cam-accent); border-radius: 6px; box-shadow: none;
+  }
+  .cam-workspace .cam-tabs {
+    display: flex; flex-wrap: wrap; gap: 1.25rem; border-bottom: 1px solid var(--cam-line);
+  }
+  .cam-tabs :is(button,a) {
+    display: inline-flex; align-items: center; min-height: 42px; padding: .45rem 0;
+    font: 600 .9rem/1.3 var(--cam-font); border: 0; background: transparent;
+    border-bottom: 2px solid transparent; border-radius: 0; color: var(--cam-muted); text-decoration: none; cursor: pointer;
+  }
+  .cam-tabs :is([aria-pressed=true],[aria-current=page]) { color: var(--cam-ink); border-bottom-color: var(--cam-accent); }
+  .cam-workspace .desk-cell { display: grid; gap: .2rem; }
+  .cam-workspace .desk-cell small { color: var(--cam-muted); }
+  .cam-workspace .desk-cell a { color: var(--cam-ink); text-decoration: underline; text-underline-offset: 3px; }
+  .cz-admin .ax-page.cam-workspace .cz-data-wrap { border: 1px solid var(--cam-line); border-radius: 8px; background: white; }
+  .cz-admin .ax-page.cam-workspace .ax-table th, .web-desk.cam-workspace .web-table th {
+    background: var(--cam-panel); letter-spacing: 0; text-transform: none; color: var(--cam-muted); font-weight: 600;
+  }
+  .cz-admin .ax-page.cam-workspace .ax-table td { border-color: var(--cam-line); }
+  .sales-workspace.cam-workspace .desk-sales-tools { background: transparent; padding: 0; border: 0; }
+  .sales-workspace.cam-workspace .desk-paid { color: #27593b; }
+  .web-desk.cam-workspace section, .cz-admin .ax-page.finance-workspace .ax-panel {
+    border: 1px solid var(--cam-line); border-radius: 8px; background: white;
+  }
+  .web-desk.cam-workspace .web-heading, .web-desk.cam-workspace > header { border-bottom: 1px solid var(--cam-line); padding-bottom: .8rem; }
+  .web-desk.cam-workspace section > label:has(input[type=search]) { max-width: 32rem; }
+  .finance-workspace.cam-workspace .ax-metric-grid, .cam-workspace.register-shift .ax-metric-grid {
+    display: flex; flex-wrap: wrap; gap: 0; background: white; border: 1px solid var(--cam-line); border-radius: 8px; overflow: hidden;
+  }
+  .cz-admin .finance-workspace.cam-workspace .ax-metric, .register-admin .register-shift.cam-workspace .ax-metric {
+    flex: 1 1 145px; padding: 1rem 1.2rem; border: 0; border-inline-end: 1px solid var(--cam-line); border-radius: 0; background: white;
+  }
+  .cz-admin .finance-workspace.cam-workspace .ax-metric.featured, .register-admin .register-shift.cam-workspace .ax-metric.featured { background: var(--cam-panel); }
+  .finance-workspace.cam-workspace .finance-income { color: #24603c; }
+  .finance-workspace .finance-account-filter { display: flex; gap: .65rem; align-items: center; width: fit-content; font-size: .88rem; }
+  .finance-account-filter select { padding: .35rem .5rem; border: 1px solid var(--cam-line); border-radius: 5px; background: white; font: inherit; }
+  .finance-workspace.cam-workspace .finance-expense { color: #96372a; }
+  .cz-admin .finance-workspace.cam-workspace .ax-account-card { background: var(--cam-paper); border: 1px solid var(--cam-line); border-radius: 6px; }
+  .cashier-workspace.cam-workspace > header { border-bottom: 1px solid var(--cam-line); }
+  .cashier-workspace.cam-workspace .register-mark { border-radius: 9px; background: var(--cam-ink); }
+  .cashier-workspace.cam-workspace .pos-columns > section { border-color: var(--cam-line); border-radius: 8px; box-shadow: none; }
+  .cashier-workspace.cam-workspace .register-switch { background: transparent; padding: 0; border-radius: 0; gap: 1rem; border-bottom: 1px solid var(--cam-line); }
+  .cashier-workspace.cam-workspace .register-switch button { flex: 0 1 auto; padding-inline: .2rem; border-radius: 0; border-bottom: 2px solid transparent; box-shadow: none; }
+  .cashier-workspace.cam-workspace .register-switch button[aria-pressed=true] { border-bottom-color: var(--cam-accent); }
+  .cashier-workspace.cam-workspace .register-total { background: var(--cam-panel); border-radius: 5px; border: 0; padding: 1rem 1.15rem; }
+  .cashier-workspace.cam-workspace .register-total h2 { color: var(--cam-ink); font: 625 clamp(1.9rem,3.5vw,3.15rem)/1.12 var(--cam-font); letter-spacing: -.055em; }
+  .cashier-workspace.cam-workspace .register-change { background: transparent; border-block: 1px solid var(--cam-line); border-radius: 0; padding: .8rem 0; }
+  .cashier-workspace.cam-workspace .register-empty { color: var(--cam-muted); }
+  .cashier-workspace.cam-workspace .register-last-added { background: var(--cam-panel); }
+  .cashier-workspace.cam-workspace .register-results button[aria-selected=true] { outline-color: var(--cam-accent); }
+}

@@ -130,7 +130,7 @@ function ProductPhoto({ item }) {
 
 export function RegisterTerminal({ turn, onRefresh, onBack }) {
   const [locked, setLocked] = useState(false)
-  return <div className="cashier-workspace pos-terminal">
+  return <div className="cashier-workspace pos-terminal cam-workspace">
     <header>
       <div className="register-brand"><span className="register-mark"><ShoppingBag size={24}/></span><div><h1>Caja</h1><small>{turn.account} · Turno abierto</small></div></div>
       <div><FullscreenButton /><button type="button" disabled={locked} onClick={onBack}>Ver turno</button></div>

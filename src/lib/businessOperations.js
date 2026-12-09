@@ -1,3 +1,9 @@
+export function canCollectPickup(sale) {
+  return sale.fulfillment_type === 'pickup' && ['confirmed', 'preparing'].includes(sale.status) &&
+    !sale.financial_income_movement_id && Number(sale.amount_received ?? 0) === 0 &&
+    sale.payment_timing !== 'prepaid'
+}
+
 export const cancellationReasons = [
   ['customer_changed_mind', 'Cliente se arrepintio'],
   ['no_response', 'Cliente no respondio'],

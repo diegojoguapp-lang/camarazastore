@@ -90,7 +90,7 @@ export function WebSales({profile}) {
   }
   const total=lines.reduce((sum,line)=>sum+line.price*Number(line.qty),0)
   const share=saved && customerWhatsApp(saved.phone)
-  return <main className="web-desk">
+  return <main className="web-desk cam-workspace">
     <header><div><small>{profile.full_name}</small><h1>Ventas web</h1></div>
       <div className="row-actions">{profile.role==='admin' && <Link to="/admin">Administración</Link>}
       <button onClick={async()=>{try { await signOut();window.location.assign('/login') } catch {setError('No se pudo cerrar la sesión.')}}}>Cerrar sesión</button></div></header>

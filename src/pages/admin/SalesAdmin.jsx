@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { Plus, Search, SlidersHorizontal } from 'lucide-react'
 import { AdminDataTable, AdminPageHeader, MoneyCell } from '../../components/AdminUX'
 import { getAdminSales } from '../../lib/adminSalesApi'
-import { saleCode } from '../../lib/businessOperations'
+import { canCollectPickup, saleCode } from '../../lib/businessOperations'
 import { formatDatePy } from '../../lib/dateUtils'
 import { businessDate, operationRange, shiftDate } from '../../lib/operationDates'
 import { matchesWords } from '../../lib/recordSearch'
@@ -69,7 +69,8 @@ export function SalesAdmin() {
     if (period === 'custom') { from = params.get('desde'); to = params.get('hasta') }
     return sales.filter(sale => {
       const date = sale.created_at && businessDate(sale.created_at)
-      return (!from || (date && date >= from)) && (!to || (date && date <= to)) &&
+      return (params.get('cola') !== 'retiros' || canCollectPickup(sale)) &&
+        (!from || (date && date >= from)) && (!to || (date && date <= to)) &&
         (!status || sale.status === status) &&
         (!params.get('tarifa') || customerType(sale) === params.get('tarifa')) &&
         (!params.get('origen') || (sale.register_origin || 'unspecified') === params.get('origen')) &&
@@ -94,8 +95,12 @@ export function SalesAdmin() {
     {key:'payment',label:'Cobro',render:s=><span className={paymentLabel(s) === 'Cobrado' ? 'desk-paid' : ''}>{paymentLabel(s)}</span>},
     {key:'total',label:'Total',align:'right',render:s=><MoneyCell value={s.total_collected ?? s.product_sale_price}/>},
   ]
-  return <div className="admin-page ax-page sales-workspace">
+  return <div className="admin-page ax-page sales-workspace cam-workspace">
     <AdminPageHeader title="Ventas" actions={<Link className="primary-button" to="/admin/ventas/nueva"><Plus size={16}/> Crear pedido</Link>}/>
+    <div className="cam-tabs" role="group" aria-label="Vista de pedidos">
+      <button type="button" aria-pressed={params.get('cola') !== 'retiros'} onClick={()=>filter('cola','')}>Todos los pedidos</button>
+      <button type="button" aria-pressed={params.get('cola') === 'retiros'} onClick={()=>filter('cola','retiros')}>Retiros por cobrar</button>
+    </div>
     <div className="desk-sales-tools">
       <label className="desk-search"><Search size={17}/><input type="search" aria-label="Buscar pedidos" placeholder="Buscar pedido, cliente, celular o producto" value={term}
         onChange={e=>navigate(location.pathname+location.search,{replace:true,state:{...location.state,term:e.target.value}})}/></label>

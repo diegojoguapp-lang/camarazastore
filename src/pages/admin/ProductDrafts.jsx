@@ -118,24 +118,25 @@ function DraftRow({ row, hidden, onSaved, onMissing }) {
     finally { setBusy(false) }
   }
 
-  return <article className="draft-item" aria-label={row.name} hidden={hidden}>
-    <header>
-      <img src={row.image_url || '/placeholder.svg'} alt={row.name} onError={imageFallback} loading="lazy"/>
-      <div><h2>{row.name}</h2><p>{row.sku}</p></div>
-    </header>
-    {row.description && <p className="draft-description">{row.description}</p>}
+  const savedValues = draftValues(row)
+  const dirty = Object.keys(savedValues).some(key => values[key] !== savedValues[key])
+  return <article className="draft-item draft-inspector" aria-label={row.name} hidden={hidden}>
+    <header className="draft-identity"><div><p>{row.sku}</p><h2>{row.name}</h2></div></header>
     <section className="draft-stock" aria-label="Stock del borrador">
       <div className="draft-stock-bar">
-        <div><span>Stock disponible en el borrador</span><strong>{units(row.opening_stock)}</strong></div>
+        <div><span>Stock disponible</span><strong>{units(row.opening_stock)}</strong></div>
+        <details className="draft-adjust" key={row.id}><summary>Ajustar stock</summary>
         <div className="draft-stock-actions">{stockActions.map(([mode,label]) =>
           <button className="secondary-button" key={mode} type="button" aria-pressed={stockMode === mode}
             disabled={busy || stale || (mode === 'remove' && !row.opening_stock) || (mode === 'add' && row.opening_stock === maxStock)}
             onClick={() => { setStockMode(mode); setError(''); setNotice('') }}>{label}</button>
-        )}</div>
+        )}</div></details>
       </div>
       {stockMode && !stale && <StockAdjustment key={stockMode} mode={stockMode} stock={row.opening_stock} busy={busy}
         onCancel={() => setStockMode(null)} onApply={applyStock}/>}
     </section>
+    <div className="draft-media"><img src={row.image_url || '/placeholder.svg'} alt={row.name} onError={imageFallback} loading="lazy"/>
+      {row.description && <p className="draft-description">{row.description}</p>}</div>
     <fieldset disabled={busy || stale} className="draft-fields"><legend>Precios en guaraníes</legend>
       <div className="draft-prices">{prices.map(([key, label]) => <label key={key}>{label}
         <input type="text" inputMode="numeric" maxLength={18}
@@ -146,7 +147,8 @@ function DraftRow({ row, hidden, onSaved, onMissing }) {
             if (digits.length <= 12) set(key, digits ? Number(digits) : null)
           }}/>
       </label>)}</div>
-      <div className="draft-settings">
+    </fieldset>
+    <fieldset disabled={busy || stale} className="draft-settings" aria-label="Identificación y publicación">
         <div><label>Código de barras<input value={values.barcode} maxLength={80} autoComplete="off" placeholder="Escaneá o escribí el código"
           onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }}
           onChange={event => set('barcode', event.target.value)}/></label>
@@ -155,10 +157,9 @@ function DraftRow({ row, hidden, onSaved, onMissing }) {
         <fieldset className="draft-channels"><legend>Canales de publicación</legend>
           {channels.map(([key,label]) => <label key={key}><input type="checkbox" checked={values[key]} onChange={event => set(key,event.target.checked)}/>{label}</label>)}
         </fieldset>
-      </div>
     </fieldset>
     <footer>
-      <span aria-live="polite" className={error ? 'draft-error' : ''}>{error || notice}</span>
+      <span aria-live="polite" className={error ? 'draft-error' : ''}>{error || [notice, dirty && 'Cambios pendientes de guardar.'].filter(Boolean).join(' ')}</span>
       {stale && <button type="button" className="secondary-button" disabled={busy} onClick={reload}>Descartar cambios locales y recargar ficha</button>}
       <button type="button" className="secondary-button" disabled={busy || stale || Boolean(stockMode)} onClick={() => save(false)}>Guardar avances</button>
       <button type="button" className="primary-button" disabled={busy || stale || Boolean(stockMode)} onClick={() => save(true)}>Publicar</button>
@@ -193,20 +194,34 @@ export function ProductDrafts() {
       setRows(previous => previous.map(p => p.id === row.id ? { ...p, ...values, revision } : p))
     }
   }
-  const visibleIds = new Set(rows.filter(row => matchesWords([row.name,row.sku,row.barcode].join(' '),query)).map(row => row.id))
-  return <div className="admin-page ax-page draft-page">
+  const [selectedId, setSelectedId] = useState(null)
+  const visible = rows.filter(row => matchesWords([row.name,row.sku,row.barcode].join(' '),query))
+  const active = visible.find(row => row.id === selectedId) ?? visible[0]
+  return <div className="admin-page ax-page draft-page cam-workspace">
     <Link className="draft-link" to="/admin/productos"><ArrowLeft size={15}/> Productos</Link>
-    <AdminPageHeader title="Productos sin terminar" description="Al publicar, el stock inicial pasa al inventario y la ficha aparece en los canales elegidos." actions={<button type="button" className="primary-button" onClick={() => setCreating(v => !v)} aria-expanded={creating}><Plus size={16}/> Nuevo borrador</button>}/>
+    <AdminPageHeader title="Productos sin terminar" actions={<>
+      {!loading && !error && <span className="draft-count">{rows.length} {rows.length === 1 ? 'borrador' : 'borradores'} · {units(rows.reduce((sum,row) => sum + Number(row.opening_stock || 0), 0))}</span>}
+      <button type="button" className="secondary-button" onClick={() => setCreating(v => !v)} aria-expanded={creating}><Plus size={16}/> Nuevo borrador</button></>}/>
     {creating && <DraftForm onCancel={() => setCreating(false)} onCreated={row => {
-      setRows(previous => [row,...previous]); setCreating(false); setQuery(''); setNotice('Borrador guardado.')
+      setRows(previous => [row,...previous]); setSelectedId(row.id); setCreating(false); setQuery(''); setNotice('Borrador guardado.')
     }}/>}
     {error && <p role="alert" className="error-box">{error}</p>}
-    <div className="draft-toolbar"><label><Search size={16}/><input type="search" value={query} placeholder="Buscar por nombre o código" aria-label="Buscar borrador" onChange={event => setQuery(event.target.value)}/></label>
-    {!loading && <span>{rows.length} {rows.length === 1 ? 'pendiente' : 'pendientes'}</span>}</div>
     {notice && <p role="status">{notice}</p>}
-    {loading ? <p>Cargando productos…</p> : !visibleIds.size && !error ? <p>{query ? 'Sin coincidencias.' : 'No hay productos pendientes.'}</p> : null}
-    {rows.map(row => <DraftRow key={row.id} row={row} hidden={!visibleIds.has(row.id)} onSaved={saved} onMissing={id => {
+    <div className="draft-desk"><aside className="draft-queue" aria-label="Borradores">
+      <header><h2>Pendientes</h2><span>{visible.length}</span></header>
+      <div className="draft-toolbar"><label><Search size={16}/><input type="search" value={query} placeholder="Nombre o código" aria-label="Buscar borrador" onChange={event => setQuery(event.target.value)}/></label></div>
+      {!!visible.length && <label className="draft-mobile-choice">Producto
+        <select value={active.id} onChange={event => setSelectedId(visible.find(row => String(row.id) === event.target.value)?.id)}>
+          {visible.map(row => <option key={row.id} value={row.id}>{row.sku} · {row.name}</option>)}
+        </select></label>}
+      <div className="draft-queue-list">{visible.map(row => <button type="button" key={row.id} aria-current={active?.id === row.id ? 'true' : undefined} onClick={() => setSelectedId(row.id)}>
+        <img src={row.image_url || '/placeholder.svg'} alt="" loading="lazy" onError={imageFallback}/>
+        <span><strong>{row.name}</strong><small>{row.sku} · {units(row.opening_stock)}</small></span>
+      </button>)}</div>
+    </aside><div className="draft-sheet">
+    {loading ? <p role="status">Cargando productos…</p> : !visible.length && !error ? <p>{query ? 'Sin coincidencias.' : 'No hay productos pendientes.'}</p> : null}
+    {rows.map(row => <DraftRow key={row.id} row={row} hidden={row.id !== active?.id} onSaved={saved} onMissing={id => {
       setRows(previous => previous.filter(p => p.id !== id)); setNotice('La ficha ya no está en Productos sin terminar.')
-    }}/>)}
+    }}/>)}</div></div>
   </div>
 }

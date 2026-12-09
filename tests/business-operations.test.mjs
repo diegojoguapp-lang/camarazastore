@@ -2,7 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { readFile } from 'node:fs/promises'
-import { goalProgress, saleCode } from '../src/lib/businessOperations.js'
+import { canCollectPickup, goalProgress, saleCode } from '../src/lib/businessOperations.js'
+
+test('la vista de retiros por cobrar usa los mismos criterios que Caja', () => {
+  const pickup = { fulfillment_type: 'pickup', status: 'confirmed', amount_received: 0 }
+  assert.equal(canCollectPickup(pickup), true)
+  assert.equal(canCollectPickup({ ...pickup, status: 'preparing' }), true)
+  for (const change of [
+    { fulfillment_type: 'delivery' }, { status: 'cancelled' }, { status: 'delivered_paid' },
+    { financial_income_movement_id: 'movimiento' }, { amount_received: 50000 }, { payment_timing: 'prepaid' }
+  ]) assert.equal(canCollectPickup({ ...pickup, ...change }), false)
+})
 
 test('meta diaria: falta, cumplimiento exacto y superacion', () => {
   assert.equal(goalProgress(6,10).percent,60)

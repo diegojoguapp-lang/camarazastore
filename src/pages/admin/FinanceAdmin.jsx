@@ -122,7 +122,7 @@ export function FinanceAdmin() {
   }
 
   const movementColumns = [
-    { key: 'date', label: 'Movimiento', render: row => <div>{formatDatePy(row.occurred_at,{dateStyle:'short',timeStyle:'medium'})}<br/>{row.movement_operator}</div> },
+    { key: 'date', label: 'Fecha y operador', render: row => <div className="desk-cell"><time dateTime={row.occurred_at}>{formatDatePy(row.occurred_at,{dateStyle:'short',timeStyle:'medium'})}</time><small>{row.movement_operator}</small></div> },
     { key: 'type', label: 'Tipo', render: (row) => row.destination ? 'Transferencia interna' : movementNames[row.movement_type] || row.movement_type },
     { key: 'description', label: 'Descripción' },
     { key: 'account', label: 'Cuenta', render: (row) => row.destination ? row.account.name + ' → ' + row.destination.account.name : row.account?.name || '-' },
@@ -132,11 +132,15 @@ export function FinanceAdmin() {
   ]
 
   return (
-    <div className="admin-page ax-page">
+    <div className="admin-page ax-page finance-workspace cam-workspace">
       <AdminPageHeader title={showMovements ? 'Movimientos' : 'Cuentas'} actions={showMovements && <>
         <button className="secondary-button" type="button" onClick={() => setModal('transfer')}><Repeat size={14}/> Transferir</button>
         <button className="primary-button" type="button" onClick={() => setModal('movement')}><Plus size={14}/> Registrar movimiento</button>
       </>}/>
+      <nav className="cam-tabs" aria-label="Vistas de finanzas">
+        <Link to="/admin/finanzas" aria-current={!showMovements ? 'page' : undefined}>Cuentas</Link>
+        <Link to="/admin/finanzas?vista=movimientos" aria-current={showMovements ? 'page' : undefined}>Movimientos</Link>
+      </nav>
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
 
@@ -149,7 +153,7 @@ export function FinanceAdmin() {
 
       {!showMovements && <><section className="ax-panel">
         <div className="ax-panel-header"><h2>Cuentas del negocio</h2><button className="secondary-button" onClick={() => {setAccountForm(emptyAccount);setModal('account')}}><Landmark size={14}/> Nueva cuenta</button></div>
-        <label>Mostrar<select value={accountScope} onChange={(e) => setAccountScope(e.target.value)}><option value="active">Activas</option><option value="archived">Archivadas</option><option value="all">Todas</option></select></label>
+        <label className="finance-account-filter">Mostrar cuentas<select value={accountScope} onChange={(e) => setAccountScope(e.target.value)}><option value="active">Activas</option><option value="archived">Archivadas</option><option value="all">Todas</option></select></label>
         <div className="ax-account-grid">
           {accounts.filter((a) => accountScope === 'all' || (accountScope === 'active' ? a.is_active : !a.is_active)).map((account) => (
             <div className="ax-account-card" key={account.id}>

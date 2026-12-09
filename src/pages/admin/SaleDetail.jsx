@@ -10,7 +10,7 @@ import { formatDateTimePy } from '../../lib/dateUtils'
 import { formatGs } from '../../lib/utils'
 import { fulfillmentTypeLabel, paymentMethodLabel, paymentTimingLabel, saleStatusLabel } from '../../lib/salesConstants'
 import { CancellationFields } from '../../components/CancellationFields'
-import { saleCode, cancellationLabel } from '../../lib/businessOperations'
+import { canCollectPickup, saleCode, cancellationLabel } from '../../lib/businessOperations'
 import { customerWhatsApp } from '../../lib/operationDates'
 
 const OPERATIONAL_STATUSES = ['confirmed', 'out_for_delivery', 'delivered_paid', 'cancelled']
@@ -112,7 +112,7 @@ export function SaleDetail() {
         actions={(
           <>
             <button className="secondary-button" onClick={() => location.state?.fromSales ? navigate(-1) : navigate('/admin/ventas')}><ArrowLeft size={16} /> Ventas</button>
-            {sale.fulfillment_type === 'pickup' && ['confirmed','preparing'].includes(sale.status) && !sale.financial_income_movement_id && !Number(sale.amount_received) && sale.payment_timing !== 'prepaid' && <Link className="primary-button" to={'/admin/caja?pedido=' + sale.sale_number}>Cobrar pedido</Link>}
+            {canCollectPickup(sale) && <Link className="primary-button" to={'/admin/caja?pedido=' + sale.sale_number}>Cobrar pedido</Link>}
             <Link className="secondary-button" to={`/admin/ventas/${sale.id}/editar`}><Pencil size={16} /> Editar</Link>
           </>
         )}

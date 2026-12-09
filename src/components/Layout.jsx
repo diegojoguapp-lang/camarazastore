@@ -89,6 +89,7 @@ export function AdminLayout({ children, profile }) {
   const [logoutError, setLogoutError] = useState('')
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
+  const draftDesk = pathname.replace(/\/$/, '') === '/admin/productos/sin-terminar'
   const params = new URLSearchParams(search)
   const activePath = pathname === '/admin/finanzas' && (params.has('pedido') || params.has('gasto') || params.get('vista') === 'movimientos') ? pathname + '?vista=movimientos' : pathname
   const menu = useRef(null)
@@ -128,7 +129,7 @@ export function AdminLayout({ children, profile }) {
     }
   }
 
-  return <div className="admin-shell ax-shell cz-admin">
+  return <div className={'admin-shell ax-shell cz-admin' + (draftDesk ? ' cz-draft-desk' : '')}>
     <a className="cz-admin-skip" href="#cz-admin-content">Ir al contenido</a>
     <aside className="cz-admin-rail">
       <Link className="cz-admin-brand" to="/admin" aria-label="Camaraza Store · Resumen">
@@ -139,6 +140,7 @@ export function AdminLayout({ children, profile }) {
     <div className="admin-main ax-main cz-admin-main">
       <header className="cz-admin-bar">
         <button className="cz-menu-button" type="button" aria-label="Abrir navegación" onClick={() => setOverlay('menu')}><Menu size={21} /></button>
+        {draftDesk && <Link className="draft-wordmark" to="/admin" aria-label="Camaraza · Administración">Camaraza<span>.</span></Link>}
         <div className="cz-admin-crumb"><span>{current?.group || 'Administración'}</span><ChevronRight size={14} /><strong>{current?.title || 'Resumen'}</strong></div>
         <button className="cz-admin-search-trigger" type="button" onClick={() => setOverlay('search')} aria-haspopup="dialog">
           <Search size={17}/><span>Buscar en el panel</span><kbd>{/Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '') ? '⌘ K' : 'Ctrl K'}</kbd>

@@ -86,7 +86,7 @@ export function Cashier() {
       openingAmount.current?.focus()
     }
   }
-  return <main className="cashier-workspace"><header><div><h1>Caja</h1><small>{turn?.account || 'Camaraza'}</small></div><div>
+  return <main className="cashier-workspace cam-workspace"><header><div><h1>Caja</h1><small>{turn?.account || 'Camaraza'}</small></div><div>
     <button type="button" className="primary-button pos-new-sale" disabled={!turn || occupied || busy} onClick={startSale}>Vender en mostrador</button>
     <FullscreenButton/> <button disabled={busy} onClick={async()=>{if(open && !window.confirm('Tu turno seguirá abierto. ¿Cerrar sesión?'))return;await signOut();navigate('/admin/caja',{replace:true});window.location.reload()}}>Cerrar sesión</button></div></header>
     {message&&<p role="status">{message}</p>}

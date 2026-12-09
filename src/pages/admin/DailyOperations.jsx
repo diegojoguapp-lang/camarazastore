@@ -4,6 +4,7 @@ import { Plus, RefreshCw } from 'lucide-react'
 import { AdminPageHeader } from '../../components/AdminUX'
 import { getDailyOperations, operationRpc } from '../../lib/operationApi'
 import { businessDate, customerWhatsApp, orderCode } from '../../lib/operationDates'
+import { canCollectPickup } from '../../lib/businessOperations'
 import { formatGs } from '../../lib/utils'
 import { formatDatePy } from '../../lib/dateUtils'
 import './dailyOperations.css'
@@ -80,7 +81,7 @@ export function DailyOperations() {
         const contact=customerWhatsApp(phone)
         const pickup=sale.fulfillment_type==='pickup'
         const paid=sale.status==='delivered_paid' || Boolean(sale.financial_income_movement_id)
-        const payable=pickup && ['confirmed','preparing'].includes(sale.status) && !paid && !Number(sale.amount_received) && sale.payment_timing!=='prepaid'
+        const payable=canCollectPickup(sale)
         return <article className="op-row op-order" data-status={sale.status} key={sale.id}>
           <div><strong><Link to={'/admin/ventas/'+sale.id}>{orderCode(sale)}</Link></strong>
           <small>{formatDatePy(sale.created_at,{hour:'2-digit',minute:'2-digit',hour12:false})}</small></div>

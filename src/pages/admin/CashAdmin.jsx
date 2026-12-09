@@ -111,7 +111,7 @@ export function CashAdmin({ operatorId }) {
       onRefresh={load} onBack={() => setParams({ caja: openSession.id }, { replace: true })} />
   }
   return (
-    <div className="admin-page ax-page">
+    <div className="admin-page ax-page register-shift cam-workspace">
       <AdminPageHeader eyebrow="Finanzas" title={`Turnos de caja · ${formatDatePy(businessDate())}`} actions={<>
         <button type="button" className="primary-button pos-new-sale" disabled={loading} onClick={startSale}>Vender en mostrador</button>
         <FullscreenButton/><Link className="secondary-button" to="/admin">Volver al panel</Link>
