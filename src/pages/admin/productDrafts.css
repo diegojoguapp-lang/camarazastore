@@ -53,6 +53,20 @@
 .draft-queue-list strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:.87rem; font-weight:620; line-height:1.3; }
 .draft-queue-list small { display:block; margin-top:4px; }
 .draft-sheet { min-width:0; container-type:inline-size; }
+.draft-queue-tabs { display:flex; flex-wrap:wrap; gap:4px; margin:12px 0; }
+.draft-queue-tabs button,.draft-category-toggle { cursor:pointer; color:var(--cam-ink); font:inherit; }
+.draft-queue-tabs button { min-height:44px; padding:6px 12px; border:1px solid var(--cam-line); border-radius:6px; background:white; }
+.draft-queue-tabs button[aria-pressed=true] { background:var(--cam-panel); border-color:var(--cam-ink); font-weight:650; }
+.draft-queue-tabs button span { margin-left:5px; font-variant-numeric:tabular-nums; }
+.draft-inspector .draft-categories { grid-column:1/-1; }
+.draft-category-toggle { display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between; width:100%; padding:10px 0; min-height:44px; background:transparent; border:0; border-bottom:1px solid var(--cam-line); text-align:left; }
+.draft-category-toggle span { color:var(--cam-muted); font-size:.86rem; text-decoration:underline; text-underline-offset:3px; }
+.draft-item .draft-category-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); gap:4px 12px; margin-top:8px; }
+.draft-item .draft-category-options label { display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; }
+.draft-category-options input { flex:none; width:18px; height:18px; }
+.draft-catalog-item .draft-identity { grid-column:1/-1; }
+.draft-catalog-fields { display:grid; align-content:start; gap:14px; }
+.draft-catalog-fields .draft-link { min-height:40px; }
 .draft-sheet > p { margin:2rem; color:var(--cam-muted); }
 .draft-item.draft-inspector { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); gap:22px; border:0; border-radius:0; padding:clamp(16px,3%,36px); }
 .draft-item.draft-inspector[hidden] { display:none; }
