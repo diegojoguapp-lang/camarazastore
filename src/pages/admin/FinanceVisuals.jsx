@@ -1,31 +1,70 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDownLeft, ArrowUpRight, CircleDollarSign, Landmark, ListOrdered, Target, Wallet } from 'lucide-react'
+import { CalendarDays, ArrowRightLeft, Target, Wallet } from 'lucide-react'
 import { formatDatePy } from '../../lib/dateUtils'
 import { formatGs } from '../../lib/utils'
-import { shareOf } from '../../lib/financeCharts'
 import './financeVisuals.css'
+import './financeDesk.css'
 
 const number = new Intl.NumberFormat('es-PY')
-const percent = new Intl.NumberFormat('es-PY',{style:'percent',maximumFractionDigits:1})
-const shortDate = day => formatDatePy(day,{day:'numeric',month:'short'})
-export function FinanceTabs({ current }) {
-  return <nav className="fin-tabs" aria-label="Vistas de finanzas">
-    {[[Wallet,'Cuentas','/admin/finanzas'],[ListOrdered,'Movimientos','/admin/finanzas?vista=movimientos'],[Target,'Meta mensual','/admin/meta-mensual']].map(([Icon,name,url]) =>
-      <Link key={name} to={url} aria-current={current === name ? 'page' : undefined}><Icon size={15} aria-hidden="true"/>{name}</Link>)}
-  </nav>
+export const num = n => n == null ? '—' : number.format(Math.round(n))
+export const pct = n => n == null ? '—' : (n*100).toLocaleString('es-PY',{maximumFractionDigits:1})+' %'
+export const gs = n => n == null ? '—' : formatGs(Math.round(n))
+export const shortDate = day => formatDatePy(day,{day:'numeric',month:'short'})
+export const pctCss = n => Math.min(100,Math.max(0,n*100))+'%'
+const tabs = [[Wallet,'Cuentas','/admin/finanzas'],[ArrowRightLeft,'Movimientos','/admin/finanzas?vista=movimientos'],[Target,'Meta mensual','/admin/meta-mensual']]
+export function FinanceHeader({title,today,children,tools}) {
+  return <>
+    <div className="topnav"><nav aria-label="Finanzas" className="fin-tabs">{tabs.map(([Icon,name,url])=>
+      <Link key={name} to={url} aria-current={title===name?'page':undefined}><Icon/>{name}</Link>)}</nav>{tools}</div>
+    <div className="heading"><div><h1>{title}</h1><span className="date"><CalendarDays/>{formatDatePy(today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</span></div>
+      <div className="actions">{children}</div>
+    </div>
+  </>
 }
 
-export function Amount({ value }) {
-  return value == null ? <strong className="fin-figure fin-unavailable">Sin estimación</strong> :
-    <strong className="fin-figure">{number.format(value)} <small>Gs.</small></strong>
+export function Money({value,hidden=false}) {
+  if (value == null && !hidden) return <span className="bigvalue unavailable">Sin estimación</span>
+  return <span className="bigvalue">{hidden?'••••••••':num(value)} <small>Gs.</small></span>
+}
+export function Toggle({title,items,value,onChange}) {
+  return <div className="switches" role="group" aria-label={title}>{items.map(([key,name])=>
+    <button type="button" key={key} aria-pressed={value===key} onClick={()=>onChange(key)}>{name}</button>)}</div>
+}
+export function Metric({label,value,detail,kind,Icon}) {
+  return <div className="stat"><span>{Icon && <Icon size={15}/>}{label}</span><b className={kind}>{value}</b>{detail&&<small>{detail}</small>}</div>
 }
 
-export function GoalStage({ name, value, goal }) {
-  const fraction = shareOf(value,goal)
-  return <div className="fin-stage"><div><span>{name}</span><b>{goal > 0 ? percent.format(fraction) : 'Sin compromisos'}</b></div>
-    <progress aria-label={name} max="1" value={fraction}/>
-    <small>{formatGs(value)} de {formatGs(goal)}</small>
+export function LineChart({values,dates,small=false,color='var(--green)',stroke=3}) {
+  const id=useId().replaceAll(':','')
+  const [picked,setPicked]=useState(null)
+  const low=Math.min(...values),high=Math.max(...values)
+  const points=values.map((n,i)=>[values.length===1?300:i*600/(values.length-1),high===low?65:116-100*(n-low)/(high-low)])
+  const path=points.map(([x,y],i)=>{
+    if(!i)return 'M'+x+' '+y
+    const [px,py]=points[i-1]
+    return ' C'+(px+(x-px)*.34)+' '+py+','+(x-(x-px)*.34)+' '+y+','+x+' '+y
+  }).join('')
+  const active=Math.min(picked??points.length-1,points.length-1)
+  const [x,y]=points[active]
+  return <div className={small?'mini-line':'curve'} style={{'--tint':color}}>
+    <svg viewBox="0 0 600 130" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient x1="0" x2="0" y1="0" y2="1" id={'fill'+id}><stop stopColor={color} stopOpacity={small ? .19 : .24}/><stop offset="1" stopColor={color} stopOpacity=".015"/></linearGradient></defs>
+      {!small && [18,68,118].map(y=><line key={y} x1="0" x2="600" y1={y} y2={y} stroke="var(--line)" vectorEffect="non-scaling-stroke"/>)}
+      <path d={path+' L600 130 H0Z'} fill={'url(#fill'+id+')'}/>
+      <path d={path} fill="none" stroke={color} strokeWidth={small?1.6:stroke} strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+      {!small && <line x1={x} x2={x} y1={y} y2="130" stroke={color} strokeDasharray="3 4" vectorEffect="non-scaling-stroke"/>}
+    </svg>
+    {!small && <><span className="curve-dot" style={{left:x/6+'%',top:y/1.3+'%'}}/>
+      {picked!==null && <span className="chart-tip" style={{left:'clamp(78px,'+x/6+'%,100% - 78px)'}}>{shortDate(dates[active])} · {gs(values[active])}</span>}
+      <input type="range" min="0" max={values.length-1} aria-label="Saldo por día" value={active}
+        aria-valuetext={shortDate(dates[active])+', '+gs(values[active])}
+        onChange={e=>setPicked(Number(e.target.value))} onBlur={()=>setPicked(null)}
+        onPointerMove={e=>{const rect=e.currentTarget.getBoundingClientRect();setPicked(Math.max(0,Math.min(values.length-1,Math.round((e.clientX-rect.left)*(values.length-1)/rect.width))))}}
+        onPointerLeave={()=>setPicked(null)}/>
+      <div className="x-axis">{dates.map((d,i)=>(i===0 || i===dates.length-1 || i%Math.ceil(dates.length/7)===0 && i<dates.length-2) &&
+        <span key={d}>{i===dates.length-1?'Hoy':i===0?shortDate(d):Number(d.slice(-2))}</span>)}</div>
+    </>}
   </div>
 }
 
@@ -64,46 +103,4 @@ export function SalesTrend({ trend, data }) {
       </div> : <p className="fin-empty">{!trend ? 'El historial diario no está disponible.' : 'Sin ventas entregadas en este período.'}</p>}
     {canPlot && <div className="fin-axis"><span>1 {formatDatePy(point.day,{month:'short'})}</span><span>15</span><span>{monthLength}</span></div>}
   </section>
-}
-
-export function AccountsOverview({ accounts, dashboard, total }) {
-  const cash = accounts.filter(a=>a.account_type==='cash').reduce((n,a)=>n+Number(a.current_balance),0)
-  const bank = accounts.filter(a=>a.account_type==='bank').reduce((n,a)=>n+Number(a.current_balance),0)
-  const groups = [['Efectivo',cash],['Bancos',bank]]
-  if (accounts.some(a=>!['cash','bank'].includes(a.account_type))) groups.push(['Otras cuentas',total-cash-bank])
-  const max = Math.max(1,...groups.map(([,v])=>Math.abs(v)))
-  return <div className="fin-spread"><section className="fin-cover">
-    <div className="fin-caption"><Wallet size={18}/> Saldo en cuentas activas</div><Amount value={total}/>
-    <div className="fin-cover-foot"><div><span>Ingresos del mes</span><b>{dashboard.month_income == null ? 'Sin datos' : formatGs(dashboard.month_income)}</b></div>
-      <div><span>Egresos del mes</span><b>{dashboard.month_expense == null ? 'Sin datos' : formatGs(dashboard.month_expense)}</b></div></div>
-  </section><section className="fin-paper fin-distribution"><header className="fin-chart-head"><h2>Dónde está el dinero</h2><span>{accounts.length} {accounts.length===1?'cuenta activa':'cuentas activas'}</span></header>
-    {groups.map(([label,value])=><div key={label} className="fin-balance-row"><div><span>{label}</span><b>{formatGs(value)}</b></div>
-      <div className="fin-track" aria-hidden="true"><i className={value<0?'negative':label==='Bancos'?'bank':''} style={{width:Math.abs(value)/max*100+'%'}}/></div></div>)}
-    <div className="fin-net"><CircleDollarSign size={16}/> Ganancia neta del mes <b>{dashboard.month_net_profit == null ? 'Sin datos' : formatGs(dashboard.month_net_profit)}</b></div>
-  </section></div>
-}
-
-export function AccountIdentity({ account }) {
-  const Icon = account.account_type==='cash' ? Wallet : Landmark
-  return <div className="fin-account-id"><i><Icon size={18}/></i><div><strong>{account.name}</strong><small>{account.account_type==='cash'?'Efectivo':account.bank_name || 'Banco'}</small></div>
-    <span>{account.is_active?'Activa':'Archivada'}</span></div>
-}
-
-export function FlowChart({ flow }) {
-  const [selected,setSelected] = useState(null)
-  const { income,expense,bins } = flow
-  const peak = Math.max(1,...bins.flatMap(b=>[b.income,b.expense]))
-  const bin = bins.find(b=>b.from===selected)
-  const dateRange = b => b.from===b.to ? shortDate(b.from) : shortDate(b.from)+' – '+shortDate(b.to)
-  return <div className="fin-spread"><section className="fin-cover"><div className="fin-caption"><ListOrdered size={18}/> Flujo neto de la selección</div>
-    <Amount value={income-expense}/><div className="fin-cover-foot"><div><span><ArrowDownLeft size={14}/> Entradas</span><b>{formatGs(income)}</b></div>
-    <div><span><ArrowUpRight size={14}/> Salidas</span><b>{formatGs(expense)}</b></div></div></section>
-    <section className="fin-paper fin-flow"><header className="fin-chart-head"><h2>Entradas y salidas</h2><div className="fin-legend"><span>Entradas</span><span>Salidas</span></div></header>
-    {bins.length ? <>
-      <div className="fin-bars" role="group" aria-label="Flujo por período">{bins.map(b=><button key={b.from} aria-label={dateRange(b)+', entradas '+formatGs(b.income)+', salidas '+formatGs(b.expense)}
-        aria-pressed={selected===b.from} onClick={()=>setSelected(b.from)} onFocus={()=>setSelected(b.from)} onMouseEnter={()=>setSelected(b.from)}>
-        <i style={{height:b.income/peak*84+'%'}}/><i style={{height:b.expense/peak*84+'%'}}/></button>)}</div>
-      <div className="fin-axis"><span>{shortDate(bins[0].from)}</span><span>{shortDate(bins.at(-1).to)}</span></div>
-      <div className="fin-flow-detail">{bin ? dateRange(bin)+' · Entradas '+formatGs(bin.income)+' · Salidas '+formatGs(bin.expense) : 'Flujo externo, sin saldos iniciales ni transferencias internas.'}</div>
-    </> : <p className="fin-empty">Sin entradas ni salidas externas para esta selección.</p>}</section></div>
 }

@@ -59,6 +59,7 @@ export async function getFinancialMovements(filters = {}) {
   if (filters.expenseId) query = query.eq('source_type','expense').eq('source_id',filters.expenseId)
   if (filters.saleId) query = query.in('source_type',['sale','pos_split']).eq('source_id',filters.saleId)
   if (filters.movement_type) query = query.eq('movement_type', filters.movement_type)
+  if (filters.sinceDay) query = query.gte('occurred_at', filters.sinceDay + ' 00:00:00 America/Asuncion')
   if (filters.date_from) query = query.gte('occurred_at', `${filters.date_from}T00:00:00`)
   if (filters.date_to) query = query.lt('occurred_at', `${filters.date_to}T23:59:59`)
   const data = await allPages(query.order('id'))

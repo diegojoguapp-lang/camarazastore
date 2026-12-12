@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Circle, CircleDashed, Flag, Pencil, Plus, RefreshCw } from 'lucide-react'
-import { AdminDataTable, AdminModal, AdminPageHeader } from '../../components/AdminUX'
+import { Check, CircleCheck, CircleDashed, Pencil, Plus, RefreshCw, SlidersHorizontal } from 'lucide-react'
+import { AdminDataTable, AdminModal } from '../../components/AdminUX'
 import { assignPlanPayment, getFinanceMonth, saveFinanceCommitment } from '../../lib/monthlyFinanceApi'
-import { shareOf } from '../../lib/financeCharts'
-import { SalesPace } from './SalesPace'
-import { FinanceInsights,MonthProgress } from './FinanceInsights'
+import { SalesPace, ClosingScenario } from './SalesPace'
+import { FinanceInsights } from './FinanceInsights'
 import { CommitmentPayment } from './CommitmentPayment'
 import { allocateTreasury } from '../../lib/monthlyInsights'
-import { Amount, FinanceTabs, GoalStage, SalesTrend } from './FinanceVisuals'
-import { commitmentStatus, monthlyCashGoal, monthlyFinanceSummary } from '../../lib/monthlyFinancePlan'
+import { FinanceHeader, Toggle, SalesTrend, pctCss } from './FinanceVisuals'
+import { GoalCard, DayBreakdown } from './FinanceGoals'
+import { commitmentStatus } from '../../lib/monthlyFinancePlan'
+import { monthEconomics } from '../../lib/salesPace'
 import { businessDate } from '../../lib/operationDates'
 import { formatDatePy } from '../../lib/dateUtils'
 import { formatGs } from '../../lib/utils'
@@ -96,40 +97,93 @@ function MonthlyPlanPeriod({ month,onMonth }) {
     } catch (err) { setError(err.message) }
     finally { setBusy(false) }
   }
-  const summary = data && monthlyFinanceSummary(data, month, schedule)
-  const reserves = currentMonth && data.insights ? allocateTreasury(summary.items,data.insights.treasury) : null
-  const amt = value => value === null ? 'Sin estimación' : formatGs(value)
-  const done = summary?.items.filter(i=>i.amount>0 && i.pending===0).length || 0
-  const visibleItems = summary?.items.filter(i=>scope==='Todos' || (scope==='Por pagar' ? i.pending>0 : i.amount>0 && i.pending===0)) || []
+
+  const [scenario,setScenario]=useState(false)
+  const model=data&&monthEconomics(data,month,schedule)
+  const summary=model?.plan
+  const reserves=currentMonth&&data.insights?allocateTreasury(summary.items,data.insights.treasury):null
+  const done=summary?.items.filter(i=>i.amount>0&&i.pending===0).length||0
+  const visibleItems=summary?.items.filter(i=>scope==='Todos'||(scope==='Por pagar'?i.pending>0:i.amount>0&&i.pending===0))||[]
+  const today=data?.today||businessDate()
+  const jumped=useRef(false)
+  useEffect(()=>{
+    if (!jumped.current && data && !loading && window.location.hash==='#deudas-mensuales') {
+      document.getElementById('deudas-mensuales')?.scrollIntoView({block:'center'})
+      jumped.current=true
+    }
+  },[data,loading])
   return <>
-    <div className="fin-view-bar"><FinanceTabs current="Meta mensual"/><div className="plan-tools">
-      <label>Días de venta <select value={schedule} onChange={e => setSchedule(e.target.value)}>
-        <option value="all">Todos los días</option><option value="mon-sat">Lunes a sábado</option><option value="mon-fri">Lunes a viernes</option>
-      </select></label>
-      <button className="fin-refresh" title="Actualizar ventas" aria-label="Actualizar ventas" disabled={loading || busy} onClick={()=>load()}><RefreshCw size={16}/></button>
-    </div></div>
+    <div id="finance-desk">
+      <FinanceHeader title="Meta mensual" today={today} tools={<div className="month-tools">
+        <label>Mes del plan<input type="month" required value={month}
+          onChange={e=>{if(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)) onMonth(e.target.value)}}/></label>
+        {month!==today.slice(0,7)&&<button className="text-button" onClick={()=>onMonth(today.slice(0,7))}>Mes actual</button>}
+        <button className="plain" title="Actualizar ventas" aria-label="Actualizar ventas" disabled={loading||busy} onClick={()=>load()}><RefreshCw/></button>
+      </div>}>
+        <select aria-label="Días de venta" value={schedule} onChange={e=>setSchedule(e.target.value)}>
+          <option value="all">Todos los días</option><option value="mon-sat">Lunes a sábado</option><option value="mon-fri">Lunes a viernes</option>
+        </select>
+        <button className="primary" disabled={!summary?.days||loading} onClick={()=>setScenario(true)}><SlidersHorizontal/> Simular cierre</button>
+      </FinanceHeader>
     {error && <div role="alert" className="error-box">{error}</div>}
     {refreshIssue && <p role="status">La última actualización falló. Se muestran los datos de las {formatDatePy(updated,{hour:'2-digit',minute:'2-digit'})}.</p>}
     {notice && <p role="status">{notice}</p>}
     {loading && <p role="status">Consultando ventas y compromisos…</p>}
-    {!loading && summary && <>
-      <MonthProgress month={month} today={data.today} onToday={onMonth} profit={Number(data.contribution)} target={monthlyCashGoal+summary.posted+summary.pending}/>
-      <nav className="ins-jumps" aria-label="Ir a una sección del plan"><a href="#venta-diaria">Ventas y objetivo</a><a href="#analisis-financiero">Productos, stock y canales</a><a href="#deudas-mensuales">Deudas y reservas</a></nav>
-      <div className="fin-spread" id="venta-diaria"><section className="fin-cover plan-highlight" aria-label="Venta diaria necesaria">
-        <h2 className="fin-caption"><Flag size={17}/> Falta vender por día</h2><Amount value={summary.dailySales}/>
-        <p>{summary.gap === 0 ? 'Meta cubierta para este mes.' : summary.days === 0 ? 'Sin días de venta restantes en el período.' :
-          summary.margin === null ? 'Todavía no hay ventas de referencia para estimar el margen.' :
-          summary.margin <= 0 ? 'El margen real debe ser positivo para estimar las ventas necesarias.' :
-          summary.days + ' días de venta restantes'}</p>
-        <div className="fin-cover-foot"><div><span>Ventas que faltan</span><b>{amt(summary.remainingSales)}</b></div>
-          <div><span>Margen de referencia</span><b>{summary.margin===null?'Sin datos':summary.margin.toLocaleString('es-PY',{style:'percent',maximumFractionDigits:2})}</b></div></div>
-      </section><SalesTrend trend={data.trend} data={data}/></div>
-      <section className="fin-progress-board fin-paper"><div className="fin-section-intro"><h2>Avance hacia la meta</h2>
-        <span>Ganancia libre objetivo</span><b>{formatGs(monthlyCashGoal)}</b></div>
-        <GoalStage name="Cubrir los gastos del mes" value={Math.max(0,Math.min(Number(data.contribution),summary.posted+summary.pending))} goal={summary.posted+summary.pending}/>
-        <GoalStage name="Acumular ganancia libre" value={Math.max(0,summary.free)} goal={monthlyCashGoal}/>
-      </section>
-      <details className="fin-breakdown"><summary>Ver cálculo de la meta</summary>
+
+      {!loading&&summary&&<div className="page">
+        <GoalCard data={data} month={month} schedule={schedule} model={model} onSheet={()=>document.getElementById('venta-diaria')?.scrollIntoView({block:'start'})}/>
+        <div className="pair goals">
+          <DayBreakdown data={data} model={model} month={month} schedule={schedule}/>
+          <section className="paper bills" id="deudas-mensuales">
+            <div className="between"><h2>Deudas y gastos</h2><button className="outline" onClick={()=>edit(null)}><Plus/> Agregar</button></div>
+            <div className="between debt-summary"><span><CircleCheck/> {done} de {summary.items.filter(i=>i.amount>0).length} pagados</span><b>{formatGs(summary.pending)} pendientes</b></div>
+            <div className="track paid-track"><i style={{width:summary.planned?pctCss(1-summary.pending/summary.planned):0}}/></div>
+            <Toggle title="Filtrar compromisos" items={['Todos','Por pagar','Cubiertos'].map(k=>[k,k])} value={scope} onChange={setScope}/>
+            <ul className="checklist">{visibleItems.map(i=>{
+              const status=commitmentStatus(i,month,data.today)
+              const covered=status==='Cubierto'&&i.amount>0
+              const reserve=reserves?.get(i.item_key)
+              const managed=data.entries.some(e=>e.item_key===i.item_key && data.insights?.managed.includes(e.id))
+              const canPay=data.insights && month<=today.slice(0,7) && (i.pending>0||covered||managed)
+              const action=covered?'Volver a pendiente':'Marcar pagado'
+              const label=covered?'Pagado':status==='Pendiente'?'':status
+              return <li className={'debt'+(covered?' done':'')} key={i.item_key}>
+                <button className="pay-row" disabled={!canPay} title={action} aria-label={action+' · '+i.name}
+                  onClick={()=>setPayment({item:i,undo:i.pending===0,data})}>
+                  <span className="tick">{covered?<Check/>:i.paid?<CircleDashed/>:null}</span>
+                  <span className="debt-name"><b>{covered?<s>{i.name}</s>:i.name}</b>
+                    <small className={status==='Vencido'?'minus':''}>{label?label+' · ':''}{dueLabel(i)}</small>
+                    {i.paid>0&&i.paid!==i.amount&&<small>{formatGs(i.paid)} de {formatGs(i.amount)}</small>}
+                  </span>
+                  <span className="debt-sum"><b>{formatGs(covered?i.amount:i.pending)}</b>
+                    {reserve&&i.pending>0&&<small className={reserve.missing?'minus':''}>{reserve.missing?'Falta reservar '+formatGs(reserve.missing):'Con cobertura'}</small>}
+                  </span>
+                </button>
+                <button className="plain" title={'Editar '+i.name} aria-label={'Editar '+i.name} onClick={()=>edit(i)}><Pencil/></button>
+                {managed&&i.pending>0&&<button className="text-button correction" onClick={()=>setPayment({item:i,undo:true,data})}>Corregir pago parcial</button>}
+              </li>
+            })}</ul>
+            {!visibleItems.length&&<p className="empty">Sin compromisos en esta selección.</p>}
+            <details className="coverage-details"><summary>Ver cobertura de tesorería</summary>
+              {reserves?<div className="reserve-info">
+                <div><span>Tesorería disponible</span><b>{formatGs(data.insights.treasury)}</b></div>
+                <div><span>Presupuesto del mes</span><b>{formatGs(summary.planned)}</b></div>
+                {summary.items.filter(i=>i.pending>0).map(i=><div key={i.item_key}><span>{i.name}</span><b>{formatGs(reserves.get(i.item_key).covered)} con cobertura</b></div>)}
+                <div><span>Falta reservar</span><b>{formatGs(Math.max(0,summary.pending-data.insights.treasury))}</b></div>
+                <small>Distribución sugerida por vencimiento. Excluye el efectivo en turno. Cada guaraní se asigna una sola vez.</small>
+              </div>:<p>{currentMonth?'No se pudo consultar la tesorería. Actualizá para reintentar.':'La cobertura se muestra en el mes actual.'}</p>}
+            </details>
+            {!data.insights&&<p className="minus">Actualizá para poder registrar pagos.</p>}
+          </section>
+        </div>
+        <FinanceInsights data={data} month={month}/>
+      </div>}
+    </div>
+    {!loading&&summary&&<>
+      {scenario&&<AdminModal open title="Simular el cierre" onClose={()=>setScenario(false)}><ClosingScenario model={model}/></AdminModal>}
+      <div id="venta-diaria"><SalesPace month={month} data={data} schedule={schedule}/></div>
+      <div className="finance-calculation"><SalesTrend trend={data.trend} data={data}/>
+      <details className="fin-breakdown" open><summary>Ver cálculo de la meta</summary>
         <dl className="business-facts">
           {[
             ['Ventas entregadas y cobradas',formatGs(data.revenue)],['Ganancia de esas ventas',formatGs(data.contribution)],
@@ -142,38 +196,8 @@ function MonthlyPlanPeriod({ month,onMonth }) {
         <p>{summary.reference ? 'Sin pedidos entregados en el mes. La referencia toma hasta 30 días anteriores al período o al último día transcurrido.' :
           'La proyección usa el margen de los pedidos entregados y pagados de este mes.'}</p>
       </details>
-      <FinanceInsights insights={data.insights} month={month}/>
-      <SalesPace month={month} data={data} schedule={schedule}/>
-      <section id="deudas-mensuales" className="fin-commitments fin-paper">
-        <div className="fin-section-head plan-heading"><div><h2>Deudas y gastos mensuales</h2><p>{done} de {summary.items.filter(i=>i.amount>0).length} cubiertos · {formatGs(summary.planned)} previstos</p></div>
-          <button className="primary-button" onClick={() => edit(null)}><Plus size={15}/> Agregar compromiso</button></div>
-        {reserves?<div className="ins-reserve"><div><span>Tesorería disponible hoy</span><b>{formatGs(data.insights.treasury)}</b></div>
-          <div><span>Alcanza a cubrir</span><b>{formatGs(Math.min(summary.pending,data.insights.treasury))}</b></div>
-          <div><span>Falta reservar</span><b>{formatGs(Math.max(0,summary.pending-data.insights.treasury))}</b></div>
-          <small>Distribución sugerida del saldo de caja y bancos por vencimiento. Excluye el efectivo de turnos abiertos. Cada guaraní se asigna a una sola deuda.</small></div>:
-          <p className="ins-note">{currentMonth?'La tesorería no está disponible. Actualizá para consultar la cobertura.':'La cobertura de tesorería se muestra en el mes actual.'}</p>}
-        <div className="fin-switch fin-list-switch" aria-label="Filtrar compromisos">{['Todos','Por pagar','Cubiertos'].map(s=><button key={s} aria-pressed={scope===s} onClick={()=>setScope(s)}>{s}</button>)}</div>
-        <div className="fin-checklist ins-debts"><div className="fin-check-head" aria-hidden="true"><span>Compromiso</span><span>Pago registrado</span><span>Saldo y cobertura</span><span>Acciones</span></div>
-        <ul>{visibleItems.map(i=>{
-          const status=commitmentStatus(i,month,data.today)
-          const covered=status==='Cubierto' && i.amount>0
-          const Icon=covered?Check:i.paid>0?CircleDashed:Circle
-          const reserve=reserves?.get(i.item_key)
-          const managedPaid=data.entries.filter(e=>e.item_key===i.item_key && data.insights?.managed.includes(e.id)).reduce((n,e)=>n+Number(e.amount),0)
-          return <li key={i.item_key} className={covered?'fin-complete':''}>
-            <div className="fin-item-name"><i><Icon size={18} aria-hidden="true"/></i><div>{covered?<s>{i.name}</s>:<b>{i.name}</b>}
-              <small><span className={status==='Vencido'?'fin-overdue':''}>{status}</span> · {dueLabel(i)}</small></div></div>
-            <div className="fin-paid"><small>{formatGs(i.paid)} de {formatGs(i.amount)}</small><progress aria-label={'Pago de '+i.name} max="1" value={shareOf(i.paid,i.amount)}/></div>
-            <div className="ins-debt-money"><b>{formatGs(i.pending)} por pagar</b>{reserve && i.pending>0 && <>
-              <small>{formatGs(reserve.covered)} con tesorería</small><small>Falta reservar <strong>{formatGs(reserve.missing)}</strong></small>
-              <progress aria-label={'Cobertura de '+i.name} value={reserve.covered} max={i.pending}/></>}</div>
-            <div className="ins-debt-actions">{data.insights && month<=data.today.slice(0,7) && <>
-              {i.pending>0 && <button className="secondary-button" onClick={()=>setPayment({item:i,undo:false,data})}>Marcar pagado</button>}
-              {(covered || managedPaid>0) && <button className="secondary-button" onClick={()=>setPayment({item:i,undo:true,data})}>{managedPaid>0 && i.paid>managedPaid?'Corregir pago':'Volver a pendiente'}</button>}</>}
-              <button className="fin-edit" title={'Editar '+i.name} aria-label={'Editar '+i.name} onClick={()=>edit(i)}><Pencil size={15}/></button></div>
-          </li>})}</ul></div>
-          {visibleItems.length===0 && <p className="fin-empty">{scope==='Todos'?'Todavía no hay compromisos para este mes.':'Sin compromisos en esta selección.'}</p>}
-      </section>
+
+      </div>
       <section className="fin-payments fin-paper">
         <div className="fin-section-head"><h2>Pagos registrados</h2><Link className="secondary-button" to="/admin/gastos">Registrar gasto</Link></div>
         <p>Asigná cada gasto o egreso manual a su compromiso para descontarlo del saldo pendiente. Dejá los gastos adicionales como «Fuera del presupuesto».</p>
@@ -207,8 +231,7 @@ function MonthlyPlanPeriod({ month,onMonth }) {
 export function MonthlyFinancePlan() {
   const [month, setMonth] = useState(() => businessDate().slice(0, 7))
   return <div className="admin-page ax-page business-page cam-workspace fin-workspace monthly-plan">
-    <AdminPageHeader eyebrow="Finanzas" title="Meta mensual" actions={<label>Mes del plan<input type="month" required value={month}
-      onChange={e => { if (/^\d{4}-\d{2}$/.test(e.target.value)) setMonth(e.target.value) }}/></label>}/>
+
     <MonthlyPlanPeriod key={month} month={month} onMonth={setMonth}/>
   </div>
 }

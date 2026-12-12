@@ -40,10 +40,10 @@ function MonthOutlook({model}) {
       <div className="pace-levels"><span>Hitos de ganancia libre</span><div>{milestones.map(m=><div key={m}>
         <progress aria-label={'Hito de '+m+' millones'} value={Math.max(0,Math.min(1,(available/goal*100-(m-25))/25))} max="1"/><small>{m} M</small>
       </div>)}</div></div>
-    </div>{plan.days>0 && <ClosingScenario model={model}/>}</section>
+    </div></section>
 }
 
-function ClosingScenario({model}) {
+export function ClosingScenario({model}) {
   const {reference,plan,ordersPerDay,goal}=model
   const [orders,setOrders]=useState(null)
   const [ticket,setTicket]=useState(null)
@@ -54,16 +54,21 @@ function ClosingScenario({model}) {
   const read=n=>n===''?null:Number(n)
   const result=simulateClose(plan,read(orderInput),read(ticketInput),marginInput===''?null:Number(marginInput)/100)
   const progress=Math.min(100,Math.max(0,(result?.projected || 0)/goal*100))
-  return <details className="pace-scenario"><summary>Simular mi cierre de mes</summary><fieldset><legend>Supuestos para los {plan.days} días de venta restantes</legend>
-    <label>Pedidos adicionales por día<input type="number" min="0" step="0.1" value={orderInput} onChange={e=>setOrders(e.target.value)}/></label>
-    <label>Ticket con delivery (Gs.)<input type="number" min="0" step="1" value={ticketInput} onChange={e=>setTicket(e.target.value)}/></label>
-    <label>Margen de venta (%)<input type="number" max="100" step="0.01" value={marginInput} onChange={e=>setMargin(e.target.value)}/></label>
+  return <div className="pace-scenario"><fieldset><legend>Supuestos para los {plan.days} días de venta restantes</legend>
+    {[
+      ['Pedidos adicionales por día',orderInput,setOrders,0,Math.max(100,Math.ceil(ordersPerDay||0)*2),.1],
+      ['Ticket con delivery (Gs.)',ticketInput,setTicket,0,Math.max(1000000,(reference?.orders?Math.round(reference.collected/reference.orders):0)*2),1],
+      ['Margen de venta (%)',marginInput,setMargin,-100,100,.01]
+    ].map(([label,value,set,min,max,step])=><label key={label}>{label}
+      <input type="number" min={min} max={set===setMargin?100:undefined} step={step} value={value} onChange={e=>set(e.target.value)}/>
+      <input aria-label={'Ajustar '+label} type="range" min={min} max={max} step={step===1?1000:step} value={value||0} onChange={e=>set(e.target.value)}/>
+    </label>)}
   </fieldset><div className="pace-sim-result" aria-live="polite">
     {result?<><b>Ganancia libre simulada <strong>{cash(result.projected)}</strong></b><div className="pace-sim-track" role="meter" aria-label="Meta simulada" aria-valuemin="0" aria-valuemax="100" aria-valuenow={progress}>
       <i style={{width:progress+'%'}}/></div><span>{result.gap>0?'Faltarían '+cash(result.gap):'Alcanzarías la meta del mes.'}
       {result.needed!==null?' · Necesitarías '+count(result.needed)+' pedidos por día con ese ticket y margen.':''}</span></>:
       <span>Ingresá los tres supuestos para calcular el cierre.</span>}
-  </div><small>El escenario suma solo las ventas que esperás concretar desde ahora. Podés probar valores sin modificar el plan.</small></details>
+  </div><small>El escenario suma solo las ventas que esperás concretar desde ahora. Podés probar valores sin modificar el plan.</small></div>
 }
 
 const actualColumns = [
