@@ -15,10 +15,19 @@ export async function getMonthlySalesHistory(month) {
     .order('delivered_at').order('id'))
 }
 
-export async function getFinanceMonth(month) {
-  const [data,history] = await Promise.all([getMonthlyFinancePlan(month),getMonthlySalesHistory(month).catch(()=>null)])
-  return {...data, trend:history && monthlyTrend(history,month,data.today),
+export async function getFinanceMonth(month, withInsights=false) {
+  const [data,history,insights] = await Promise.all([getMonthlyFinancePlan(month),getMonthlySalesHistory(month).catch(()=>null),
+    withInsights ? operationRpc('admin_finance_month_insights',{p_month:month+'-01'}).catch(()=>null) : null])
+  return {...data, insights, trend:history && monthlyTrend(history,month,data.today),
     ledger:history && dailySalesLedger(history,data.entries,data.today)}
+}
+
+export function setMonthlyPayment(month,item,entries,paid,form) {
+  return operationRpc('admin_set_monthly_payment',{
+    p_month:month+'-01',p_key:item.item_key,p_revision:item.revision,p_paid:paid,p_expected:item.pending,
+    p_entries:entries.map(e=>e.kind+':'+e.id).sort(),p_account:form.account || null,
+    p_category:form.category || null,p_day:form.day || null
+  })
 }
 
 export function saveFinanceCommitment(month, item) {

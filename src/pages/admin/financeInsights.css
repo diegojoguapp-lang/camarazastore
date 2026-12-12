@@ -1,0 +1,61 @@
+.ins-month,.ins-panel { padding:clamp(16px,2vw,28px); }
+.ins-month { display:flex; align-items:center; gap:20px; flex-wrap:wrap; background:#f0f4ec; }
+.ins-month>div:first-child,.ins-panel .fin-switch button { display:flex; align-items:center; gap:8px; }
+.ins-month>div:first-child>svg { color:var(--fin-green); }
+.ins-month>div:first-child span,.ins-calendar span,.ins-title p,.ins-note,.ins-foot small,.ins-debt-money small,.ins-reserve span,.ins-reserve small { color:var(--fin-muted); font-size:12px; }
+.ins-month h2::first-letter { text-transform:uppercase; }
+.ins-calendar { flex:1 1 240px; }
+.ins-calendar>div:first-child,.ins-foot,.ins-title { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:5px 14px; }
+.ins-calendar b { font-size:14px; }
+.ins-days { display:flex; gap:clamp(1px,.22vw,4px); margin-top:8px; }
+.ins-days i { flex:1; height:9px; border-radius:2px; background:#dbe2d6; }
+.ins-days .elapsed { background:#6f9879; }
+.ins-days i[data-today=true] { background:var(--fin-forest); outline:1px solid var(--fin-forest); }
+.ins-comparison { display:flex; justify-content:space-between; flex-wrap:wrap; gap:3px 12px; margin-top:7px; }
+.ins-calendar .ins-comparison b { font-size:12px; }
+.ins-profit-progress { width:100%; display:block; height:5px; margin-top:3px; border:0; appearance:none; }
+.ins-jumps { display:flex; gap:5px 18px; flex-wrap:wrap; font-size:13px; }
+.ins-jumps a { color:var(--fin-green); text-underline-offset:3px; }
+.ins-panel,.fin-workspace [id] { scroll-margin-top:65px; }
+.ins-title { margin:20px 0 13px; }
+.ins-title h3 { font:650 16px/1.3 var(--cam-font); margin:0 0 3px; }
+.ins-leader { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; padding:12px; margin-bottom:10px; background:#edf3ea; color:var(--fin-forest); border-radius:5px; }
+.ins-leader span { font-size:12px; }
+.ins-leader strong { margin-left:auto; }
+.ins-title input { font:inherit; font-size:13px; min-width:0; max-width:100%; border:1px solid var(--fin-line); border-radius:5px; padding:7px 9px; }
+.ins-scroll { overflow-x:auto; max-width:100%; scrollbar-width:thin; }
+.ins-scroll table { width:100%; border-collapse:collapse; font-size:13px; }
+.ins-scroll :is(th,td) { padding:9px 10px; text-align:right; border-bottom:1px solid #e2e6de; white-space:nowrap; }
+.ins-scroll th:first-child { text-align:left; white-space:normal; min-width:130px; }
+.ins-scroll thead { color:var(--fin-muted); background:#f1f4ed; font-size:12px; }
+.ins-scroll tbody th { font-weight:550; }
+.ins-bar { display:block; height:4px; margin:4px 0 0 auto; border-radius:4px; width:min(100%,145px); background:#e5eae1; }
+.ins-bar i { display:block; background:var(--fin-green); height:100%; border-radius:inherit; }
+.ins-bar.loss i { background:var(--fin-rust); }
+.ins-foot,.ins-scroll .ins-note { margin-top:10px; }
+.ins-reserve { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 16px; background:#eff3ec; padding:14px; border-radius:6px; margin:12px 0; }
+.ins-reserve>div,.ins-debt-money { display:grid; gap:3px; }
+.ins-reserve b { font-size:clamp(16px,1.7vw,23px); letter-spacing:-.035em; overflow-wrap:anywhere; }
+.ins-reserve small { grid-column:1/-1; }
+.ins-debts .fin-check-head,.ins-debts li { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr) minmax(125px,.8fr); gap:12px; }
+.ins-debts .fin-check-head span:nth-child(3) { text-align:left; }
+.ins-debt-money b,.ins-debt-actions button { font-size:13px; }
+.ins-debt-money progress { display:block; width:min(100%,160px); height:4px; border:0; appearance:none; }
+.ins-debt-actions { display:flex; align-items:center; gap:3px; flex-wrap:wrap; }
+.ins-debt-actions .secondary-button { font-size:12px; padding:5px 8px; min-height:33px; white-space:normal; max-width:100%; }
+@media(min-width:671px) and (max-width:1020px){
+  .ins-debts .fin-check-head { display:none; }
+  .fin-checklist.ins-debts li { grid-template-columns:1fr 1fr; gap:8px 12px; }
+  .ins-debt-actions { justify-content:flex-end; }
+}
+@media(max-width:670px){
+  .ins-month { gap:10px; }
+  .ins-calendar { flex-basis:100%; }
+  .ins-reserve { grid-template-columns:1fr; }
+  .ins-reserve>div { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+  .ins-debts li { grid-template-columns:minmax(0,1fr); gap:6px; }
+  .ins-debts .fin-paid { grid-row:auto; grid-column:auto; margin:0; }
+  .ins-debt-actions { justify-content:space-between; }
+  .ins-debt-money { background:#f3f5ef; padding:7px 9px; border-radius:5px; }
+  .ins-scroll th:first-child { min-width:120px; }
+}

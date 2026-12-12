@@ -31,6 +31,10 @@ const defaults=[['rent','Alquiler',900000,10],['loan','Cuota comercial',1450000,
 const entries=[{id:'p1',kind:'expense',item_key:'light',description:'Pago de electricidad',day:monthPrefix+'-05',amount:350000},
   {id:'p2',kind:'expense',item_key:'rent',description:'Pago parcial de alquiler',day:monthPrefix+'-08',amount:400000}]
 export const supabase = { ...operations, from(name) {
+  if(name==='expense_categories') {
+    const builder={select:()=>builder,order:()=>builder,eq:()=>Promise.resolve({data:[{id:'cat',name:'Alquiler'}]})}
+    return builder
+  }
   const original=operations.from(name)
   if(name!=='sales')return original
   return {select(fields){
@@ -43,6 +47,17 @@ export const supabase = { ...operations, from(name) {
     window.__qaPlanReads=(window.__qaPlanReads || 0)+1
     const items=JSON.parse(sessionStorage.getItem('qa-plan-'+args.p_month)||JSON.stringify(defaults))
     return {data:{today:monthPrefix+'-12',orders:3,revenue:840000,contribution:386000,items,entries}}
+  }
+  if(name==='admin_finance_month_insights') return {data:{
+    today:monthPrefix+'-12',treasury:600000,managed:entries.filter(e=>e.id==='plan-payment').map(e=>e.id),
+    products:[{id:'p1',name:'Parlante portátil',units:5,gross:425000,profit:230000,stock:2,units30:10,active:true},
+      {id:'p2',name:'Auricular',units:3,gross:255000,profit:112000,stock:0,units30:9,active:true},
+      {id:'p3',name:'Lámpara LED',units:2,gross:130000,profit:44000,stock:5,units30:2,active:true}],
+    channels:[{channel:'Caja',orders:2,gross:555000,profit:274000,returns:0},{channel:'Tienda web',orders:1,gross:255000,profit:112000,returns:1}]}}
+  if(name==='admin_set_monthly_payment') {
+    if(args.p_paid) entries.push({id:'plan-payment',kind:'expense',item_key:args.p_key,description:'Pago de prueba',day:args.p_day,amount:args.p_expected})
+    else {const pos=entries.findIndex(e=>e.id==='plan-payment'); if(pos>=0)entries.splice(pos,1)}
+    return {data:null}
   }
   if(name==='admin_save_finance_plan_item') {
     const key='qa-plan-'+args.p_month
@@ -171,7 +186,8 @@ try {
     await send('Emulation.setDeviceMetricsOverride',{width,height:860,deviceScaleFactor:1,mobile:width<700})
     await open('/admin/meta-mensual')
     await until("document.querySelector('.plan-highlight strong')")
-    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'),'Meta mensual overflow '+width)
+    const overflow=await evaluate("document.documentElement.scrollWidth<=innerWidth+1 ? [] : [...document.querySelectorAll('.fin-workspace *')].filter(el=>el.getBoundingClientRect().right>innerWidth+1 && !el.parentElement?.closest('.ins-scroll,.pace-sheet-scroll,.ax-table-wrap')).map(el=>[el.tagName,el.className,Math.round(el.getBoundingClientRect().right)]).slice(0,28)")
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'),'Meta mensual overflow '+width+' '+JSON.stringify(overflow))
     await until("document.querySelector('.fin-line') && document.querySelector('.fin-checklist s')?.textContent==='Electricidad'")
     const capture = async name => {
       const shot=await send('Page.captureScreenshot',{format:'png'})
@@ -180,6 +196,25 @@ try {
     await capture('meta')
     if (width === 1366) {
       const choose = (selector,label) => evaluate('Array.from(document.querySelectorAll('+JSON.stringify(selector)+')).find(b=>b.textContent==='+JSON.stringify(label)+').click()')
+      await until("document.querySelector('.ins-calendar')?.innerText.includes('12 de 31') && document.querySelector('.ins-reserve')?.innerText.includes('600.000')")
+      await until("document.querySelector('.ins-panel tbody tr:first-child')?.innerText.includes('Parlante')")
+      await choose('.ins-panel .fin-switch button','Stock')
+      await until("document.querySelector('.ins-panel tbody tr:first-child')?.innerText.includes('Agotado')")
+      await choose('.ins-panel .fin-switch button','Canales')
+      await until("document.querySelector('.ins-leader')?.innerText.includes('274.000')")
+      const panel=await evaluate("(() => {const r=document.querySelector('.ins-panel').getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height,scale:1}})()")
+      const channelCapture=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:panel})
+      await writeFile(join(profile,'canales-finanzas.png'),Buffer.from(channelCapture.data,'base64'))
+      await choose('.ins-panel .fin-switch button','Productos')
+      await click('.ins-debts li:first-child .ins-debt-actions .secondary-button')
+      await until("document.querySelector('dialog[open] input[type=date]') && document.querySelectorAll('dialog select')[2]?.options.length>1")
+      for(const index of [1,2]) await evaluate('(()=>{const s=document.querySelectorAll("dialog select")['+index+'];s.selectedIndex=1;s.dispatchEvent(new Event("change",{bubbles:true}))})()')
+      await click('dialog form button')
+      await until("!document.querySelector('dialog[open]') && document.querySelector('.ins-debts li:first-child s')?.textContent==='Alquiler'")
+      await click('.ins-debts li:first-child .ins-debt-actions .secondary-button')
+      await until("document.querySelector('dialog[open] form')?.innerText.includes('500.000')")
+      await click('dialog form button')
+      await until("!document.querySelector('dialog[open]') && !document.querySelector('.ins-debts li:first-child s')")
       await until("document.querySelector('.pace-stats')?.innerText.includes('335.000')")
       await click('.pace-scenario summary')
       await type('.pace-scenario label:first-of-type input','50')
