@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { BarChart3, Calendar, PackageCheck, TrendingUp, WalletCards } from 'lucide-react'
-import { ResellerPanelLayout } from '../../components/ResellerPanelLayout'
-import { EmptyState, MetricCard, PageHeader, ProgressBar } from '../../components/design'
+import { CompactMetricCard } from '../../components/ResellerUX'
+import { ProgressBar } from '../../components/design'
 import { getMyPerformance } from '../../lib/resellerExperienceApi'
 import { formatDatePy } from '../../lib/dateUtils'
 import { formatGs } from '../../lib/utils'
@@ -28,53 +27,37 @@ export function PanelPerformance() {
   const weeks = data?.weeks || []
   const maxSales = Math.max(...weeks.map((week) => Number(week.sales || 0)), 1)
 
-  return (
-    <ResellerPanelLayout>
-      <div className="reseller-dashboard-page">
-        <PageHeader eyebrow="Centro de rendimiento" title="Mi rendimiento" description="Evolucion personal de tus ventas y comisiones. No se compara con otros revendedores." />
-        {error && <div className="error-box">{error} <button className="secondary-button" type="button" onClick={load}>Reintentar</button></div>}
-        {loading && <div className="panel">Cargando rendimiento...</div>}
-        {!loading && data && (
-          <>
-            <section className="reseller-metrics-grid">
-              <MetricCard icon={PackageCheck} label="Ventas totales" value={data.total_sales || 0} hint="Todos tus pedidos registrados" />
-              <MetricCard icon={Calendar} label="Ultimos 7 dias" value={data.sales_last_7_days || 0} hint="Pedidos recientes" />
-              <MetricCard icon={TrendingUp} label="Ultimos 30 dias" value={data.sales_last_30_days || 0} hint="Rendimiento mensual" />
-              <MetricCard icon={WalletCards} label="Comision generada" value={formatGs(data.generated_commission)} hint="Ventas entregadas" featured tone="success" />
-              <MetricCard icon={WalletCards} label="Comision cobrada" value={formatGs(data.paid_commission)} hint="Pagos depositados" />
-              <MetricCard icon={WalletCards} label="Comision disponible" value={formatGs(data.pending_commission)} hint="Pendiente de liquidar" />
-              <MetricCard icon={BarChart3} label="Promedio por venta" value={formatGs(data.average_commission)} hint="Comision promedio" />
-              <MetricCard icon={PackageCheck} label="Tasa de entrega" value={`${data.success_rate || 0}%`} hint="Entregadas sobre cerradas" />
-              <MetricCard icon={TrendingUp} label="Racha actual" value={`${data.current_sales_week_streak || 0} semanas`} hint="Semanas con ventas entregadas" />
-            </section>
-
-            <section className="reseller-two-column">
-              <article className="panel">
-                <h2>Ventas por semana</h2>
-                <div className="week-chart">
-                  {weeks.length ? weeks.map((week) => (
-                    <div key={week.week_start}>
-                      <span>{formatDatePy(week.week_start)}</span>
-                      <ProgressBar value={week.sales} max={maxSales} />
-                      <strong>{week.sales} ventas - {formatGs(week.commission)}</strong>
-                    </div>
-                  )) : <EmptyState title="Sin semanas con ventas" description="Cuando tengas ventas entregadas, tu evolucion aparecera aca." />}
-                </div>
-              </article>
-              <article className="panel">
-                <h2>Datos clave</h2>
-                <div className="profile-summary">
-                  <div><span>Primera venta</span><strong>{formatDatePy(data.first_sale_at)}</strong></div>
-                  <div><span>Ultima venta</span><strong>{formatDatePy(data.last_sale_at)}</strong></div>
-                  <div><span>Producto mas vendido</span><strong>{data.top_product || '-'}</strong></div>
-                  <div><span>Mejor semana</span><strong>{data.best_week_sales || 0} ventas</strong></div>
-                  <div><span>Cancelados / fallidos</span><strong>{data.cancelled_or_failed || 0}</strong></div>
-                </div>
-              </article>
-            </section>
-          </>
-        )}
-      </div>
-    </ResellerPanelLayout>
-  )
+  if (error) return <div className="error-box" role="alert">{error} <button onClick={load}>Reintentar</button></div>
+  if (loading || !data) return <p role="status">Cargando el resumen…</p>
+  return <>
+    <section className="rx-metric-grid">
+      <CompactMetricCard label="Comisión generada" value={formatGs(data.generated_commission)} featured />
+      <CompactMetricCard label="Disponible" value={formatGs(data.pending_commission)}/>
+      <CompactMetricCard label="En liquidación" value={formatGs(data.liquidating_commission)}/>
+      <CompactMetricCard label="Cobrado" value={formatGs(data.paid_commission)}/>
+    </section>
+    <div className="rx-pair">
+      <section className="rx-section">
+        <h2>Ventas por semana</h2>
+        {weeks.length > 0 ? weeks.map(week=><div className="rx-week-line" key={week.week_start}>
+          <small>Desde el {formatDatePy(week.week_start)}</small>
+          <strong>{week.sales === 1 ? '1 venta' : week.sales+' ventas'} · {formatGs(week.commission)}</strong>
+          <ProgressBar value={week.sales} max={maxSales}/>
+        </div>) : <p>Tus ventas entregadas aparecerán acá.</p>}
+      </section>
+      <section className="rx-section">
+        <h2>Tu historial</h2>
+        <div className="rx-info-list">
+          {[
+            ['Pedidos totales',data.total_sales || 0],['Últimos 7 días',data.sales_last_7_days || 0],
+            ['Últimos 30 días',data.sales_last_30_days || 0],['Entregas exitosas',(data.success_rate || 0)+' %'],
+            ['Cancelados o fallidos',data.cancelled_or_failed || 0],['Comisión promedio',formatGs(data.average_commission)],
+            ['Producto más vendido',data.top_product || '—'],['Mejor semana',data.best_week_sales === 1 ? '1 venta' : (data.best_week_sales || 0)+' ventas'],
+            ['Semanas seguidas con ventas',data.current_sales_week_streak || 0],
+            ['Primera venta',formatDatePy(data.first_sale_at)],['Última venta',formatDatePy(data.last_sale_at)]
+          ].map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}
+        </div>
+      </section>
+    </div>
+  </>
 }

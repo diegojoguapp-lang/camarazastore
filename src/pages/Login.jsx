@@ -45,7 +45,7 @@ export function Login({registerOnly=false}) {
       return true
     }
     if (isActiveReseller(profile)) {
-      navigate(target === '/' ? '/' : '/panel', {replace:true})
+      navigate(target === '/' || /^\/panel(?:[/?]|$)/.test(target) ? target : '/panel', {replace:true})
       return true
     }
 

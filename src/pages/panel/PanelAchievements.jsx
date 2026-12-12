@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Award, LockKeyhole, Trophy } from 'lucide-react'
-import { ResellerPanelLayout } from '../../components/ResellerPanelLayout'
-import { EmptyState, PageHeader, ProgressBar } from '../../components/design'
+import { LockKeyhole, Trophy } from 'lucide-react'
+import { achievementMeta } from '../../lib/resellerDisplay'
+import { ProgressBar } from '../../components/design'
 import { getMyAchievements } from '../../lib/resellerExperienceApi'
 import { formatDatePy } from '../../lib/dateUtils'
 import { formatGs } from '../../lib/utils'
@@ -30,33 +30,26 @@ export function PanelAchievements() {
 
   useEffect(() => { load() }, [])
 
-  return (
-    <ResellerPanelLayout>
-      <div className="reseller-dashboard-page">
-        <PageHeader eyebrow="Progreso personal" title="Mis logros" description="Insignias personales por ventas, comisiones y objetivos. Sin ranking ni comparaciones." />
-        {error && <div className="error-box">{error} <button className="secondary-button" type="button" onClick={load}>Reintentar</button></div>}
-        {loading && <div className="panel">Cargando logros...</div>}
-        {!loading && (
-          <section className="achievement-grid">
-            {achievements.map((item) => {
-              const unlocked = Boolean(item.unlocked_at)
-              return (
-                <article className={`achievement-card ${unlocked ? 'unlocked' : 'locked'}`} key={item.achievement_key}>
-                  <span className="achievement-icon">{unlocked ? <Trophy size={24} /> : <LockKeyhole size={24} />}</span>
-                  <div>
-                    <h2>{item.title}</h2>
-                    <p>{item.description}</p>
-                  </div>
-                  <ProgressBar value={item.current_value} max={item.target_value || 1} />
-                  <small>{displayValue(item.achievement_key, item.current_value)} de {displayValue(item.achievement_key, item.target_value)}</small>
-                  <strong>{unlocked ? `Desbloqueado: ${formatDatePy(item.unlocked_at)}` : 'Bloqueado'}</strong>
-                </article>
-              )
-            })}
-            {!achievements.length && <EmptyState title="Tu primer logro se desbloquea al completar una venta." action={<Award size={28} />} />}
-          </section>
-        )}
-      </div>
-    </ResellerPanelLayout>
-  )
+  if (error) return <div className="error-box" role="alert">{error} <button onClick={load}>Reintentar</button></div>
+  if (loading) return <p role="status">Cargando logros…</p>
+  if (!achievements.length) return <p className="rx-empty">Tu primer logro se desbloquea al completar una venta.</p>
+  return <section>
+    <div className="rx-section-head"><h2>{achievements.filter(item=>item.unlocked_at).length} de {achievements.length} logros</h2></div>
+    <div className="rx-achievement-list">
+      {achievements.map(item=>{
+        const meta = achievementMeta(item.achievement_key)
+        const unlocked = Boolean(item.unlocked_at)
+        return <article className={unlocked ? 'rx-achievement unlocked' : 'rx-achievement'} key={item.achievement_key}>
+          <span>{unlocked ? <Trophy size={21}/> : <LockKeyhole size={20}/>}</span>
+          <div>
+            <strong>{item.title || meta.title}</strong>
+            <p>{item.description || meta.description}</p>
+            <ProgressBar value={unlocked ? item.target_value || 1 : item.current_value || 0} max={item.target_value || 1}/>
+            <small>{unlocked ? 'Conseguido el '+formatDatePy(item.unlocked_at) :
+              displayValue(item.achievement_key,item.current_value)+' de '+displayValue(item.achievement_key,item.target_value)}</small>
+          </div>
+        </article>
+      })}
+    </div>
+  </section>
 }

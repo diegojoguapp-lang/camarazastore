@@ -474,9 +474,9 @@ try {
   await open('/')
   await until("document.querySelector('.reventa-links nav a')")
   assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.reventa-links nav a'),a=>a.textContent)"),
-    ['Ver catálogo','Precio mayorista','Videos de ayuda','Contactar por WhatsApp','Redes sociales','Reglas para revendedores'])
+    ['Ver catálogo','Precio mayorista','Mis ventas','Videos de ayuda','Contactar por WhatsApp','Redes sociales','Reglas para revendedores'])
   await click('a[href="/precio-mayorista"]')
-  await until("document.querySelector('.trade-minimum')?.innerText.includes('1.000.000 Gs') && document.querySelector('.cz-card-copy')?.innerText.includes('45.000')")
+  await until("document.querySelector('.trade-minimum')?.innerText.includes('1.000.000 Gs') && document.querySelector('.tr-info')?.innerText.includes('45.000')")
   assert.deepEqual(errors, [], 'Excepciones sin controlar')
   console.log('Retiro por celular, ticket, movimiento y navegación de Ventas verificados.')
   console.log('Caja para cajero y administrador, acceso restringido, foto, efectivo y consulta web verificados.');

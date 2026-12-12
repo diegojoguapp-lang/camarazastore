@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtemp } from 'node:fs/promises'
+import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'vite'
@@ -23,9 +23,26 @@ if (name === 'cashier_register') {
   const id = sessionStorage.getItem('qa-turn')
   return {data:{id,account:'Caja de prueba',state:id?'open':'closed',opening:500,net:200,expected:700}}
 }
-if (name === 'pos_find') return {data:p.p_term === '001234' ? [{product_id:'p1',name:'Artículo de prueba',price:100}] : []}
+if (name === 'pos_find_with_photo') return {data:p.p_term === '001234' ? [{product_id:'p1',name:'Artículo de prueba',code:'001234',price:100}] : []}
+if (name === 'pos_receipts') return {data:[]}
 if (name === 'pos_checkout') return {data:{number:11,at:new Date().toISOString(),register:'Caja de prueba',cashier:'Prueba',channel:p.p_body.channel,lines:[{name:'Artículo de prueba',qty:2,price:100,subtotal:200}],total:200,cash:200,bank:0,tender:p.p_body.tender,change:p.p_body.tender-200}}
-if (name === 'trade_catalog') return {data:[{id:'m1',name:'Mayorista QA',price:45000,available:2}]}
+if (name === 'trade_catalog') return {data:[
+  {id:'m1',name:'Mayorista QA',price:400000,available:2,main_image_url:product.main_image_url},
+  {id:'m2',name:'Parlante portátil con conexión Bluetooth y luz de colores',price:200000,available:4,main_image_url:product.main_image_url},
+  {id:'m3',name:'Cámara de prueba',price:200000,available:0,main_image_url:product.main_image_url}
+]}
+if (name === 'trade_create_pickup') {
+  const key = sessionStorage.getItem('qa-request')
+  if (!key) {sessionStorage.setItem('qa-request',p.p_request);return {error:{message:'Failed to fetch'}}}
+  return key===p.p_request ? {data:245} : {error:{message:'duplicado'}}
+}
+if (name==='get_my_payment_receipts_v2') return {data:[{id:'pay1',status:'paid',net_paid:50000,gross_commission:50000,payment_date:day,bank_name_snapshot:'Banco de prueba',batch:{period_start:day,period_end:day},items:[{id:'item1',sale:rows[2],commission_amount_snapshot:50000}]}]}
+if (name==='get_my_operation_sales_v2' && p.p_id) return {data:{rows:rows.filter(r=>r.id===p.p_id).map(r=>({...r,items:[{quantity:1,product_name:product.name,line_commission_total:50000,line_subtotal:150000}]}))}}
+if (name==='get_my_reseller_dashboard') return {data:[{current_period_delivered_sales:1,current_period_commission:50000,next_payment_date:day}]}
+if (name==='get_my_performance') return {data:{weeks:[{week_start:day,sales:1,commission:50000}],total_sales:3,generated_commission:50000}}
+if (name==='get_my_achievements') return {data:[{achievement_key:'first_sale',unlocked_at:day,target_value:1,current_value:1}]}
+if (name==='get_my_goals' || name==='update_my_goals') return {data:[{weekly_sales_goal:10,weekly_commission_goal:500000}]}
+if (name==='get_my_activity') return {data:[{id:1,activity_type:'payment',amount:50000,created_at:day}]}
 `
 const scratch = await mkdtemp(join(tmpdir(), 'camaraza-catalog-'))
 const server = await createServer({ configFile: false, envDir: false, cacheDir: join(scratch, 'vite'), optimizeDeps: { entries: ['index.html'] },
@@ -105,7 +122,7 @@ try {
       if (await evaluate('Boolean(' + expression + ')')) return
       await new Promise(resolve => setTimeout(resolve, 90))
     }
-    throw new Error('No se cumplió: ' + expression)
+    throw new Error('No se cumplió: ' + expression + ' · '+await evaluate("document.body.innerText.slice(0,700)"))
   }
   const click = selector => evaluate('document.querySelector(' + JSON.stringify(selector) + ').click()')
   const open = path => send('Page.navigate', { url: origin + path })
@@ -158,12 +175,102 @@ try {
   await until("document.querySelectorAll('.cz-card').length === 1 && document.querySelector('.cz-card h2').textContent === 'Parlante QA'")
   await evaluate("sessionStorage.setItem('qa-profile','wholesaler')")
   await open('/catalogo')
-  await until("document.querySelector('h1')?.textContent==='Catálogo mayorista' && document.querySelector('.cz-card h2')?.textContent==='Mayorista QA'")
+  await until("document.querySelector('h1')?.textContent==='Catálogo mayorista' && document.querySelector('.tr-product h2')?.textContent==='Mayorista QA'")
   assert.ok(!(await evaluate("document.body.innerText.includes('Base de reventa')")))
+  await verifyTradeAndAccount()
   console.log('Reventa: catálogo, ficha, ganancia por unidad, calculadora, filtros, fotos, guardados y acceso mayorista verificados.')
   await verifyMobileShelf()
   await verifySignup()
   if (!process.argv.includes('--catalog-only')) await verifyRegister()
+
+  async function verifyTradeAndAccount() {
+    const resize = width=>send('Emulation.setDeviceMetricsOverride',{width,height:845,deviceScaleFactor:1,mobile:width<700})
+    async function check(name,width) {
+      assert.ok(await evaluate('document.documentElement.scrollWidth')<=width+1,'Desborde en '+name+' a '+width)
+      if (!process.argv.includes('--capturas') || width===320) return
+      const shot=await send('Page.captureScreenshot',{format:'png'})
+      await writeFile(join(scratch,name+'-'+width+'.png'),Buffer.from(shot.data,'base64'))
+    }
+    if (process.argv.includes('--capturas')) console.log(scratch)
+    for(const width of [1366,390,320]) {
+      await resize(width)
+      await check('catalogo',width)
+    }
+    await resize(390)
+    assert.equal(await evaluate("document.querySelector('.tr-product:last-child .tr-add').disabled && !document.querySelector('input[type=number]')"),true)
+    await click('.tr-photo')
+    await until("document.querySelector('.tr-zoom[open]')")
+    await click('.tr-zoom header button')
+    await click('.tr-add')
+    await click('.tr-step button:last-child')
+    assert.equal(await evaluate("document.querySelector('.tr-step button:last-child').disabled"),true)
+    await click('.tr-cart')
+    assert.equal(await evaluate("document.querySelector('dialog footer .tr-primary').disabled && document.querySelector('dialog').innerText.includes('Faltan 200.000')"),true)
+    await click('.tr-remove')
+    await until("document.querySelector('dialog .tr-empty')")
+    await click('dialog header button')
+    await click('.tr-add')
+    await click('.tr-step button:last-child')
+    await click('.tr-product:nth-child(2) .tr-add')
+    await open('/precio-mayorista')
+    await until("location.pathname==='/precio-mayorista' && document.querySelector('.tr-dock b')?.innerText.includes('1.000.000')")
+    await click('.tr-dock button')
+    await until("document.querySelector('dialog[open] footer .tr-primary:enabled')")
+    await check('carrito',390)
+    await click('dialog footer .tr-primary')
+    await until("document.querySelector('dialog input[type=tel]')")
+    await evaluate("document.querySelector('dialog input[type=tel]').focus()")
+    await send('Input.insertText',{text:'abc'})
+    await click('dialog button[type=submit]')
+    await until("document.querySelector('dialog [role=alert]')?.innerText.includes('celular válido')")
+    assert.equal(await evaluate("window.__calls.some(c=>c.name==='trade_create_pickup')"),false)
+    await evaluate("document.querySelector('dialog input[type=tel]').select()")
+    await evaluate("document.querySelector('dialog input[type=tel]').focus()")
+    await send('Input.insertText',{text:'0981123456'})
+    await click('dialog button[type=submit]')
+    await until("document.querySelector('dialog [role=alert]')")
+    await open('/precio-mayorista')
+    await until("document.querySelector('dialog button[type=submit]')?.innerText==='Verificar pedido' && !document.querySelector('[role=alert]')")
+    await click('dialog button[type=submit]')
+    await until("document.querySelector('.tr-done strong')?.textContent.includes('245')")
+    assert.deepEqual(await evaluate("window.__calls.find(c=>c.name==='trade_create_pickup').p.p_items"),[{id:'m1',qty:2,price:400000},{id:'m2',qty:1,price:200000}])
+    await open('/catalogo')
+    await until("location.pathname==='/catalogo' && document.querySelector('.tr-last')?.innerText.includes('245')")
+    await click('.tr-last')
+    await until("document.querySelector('.tr-done strong')?.textContent.includes('245')")
+    assert.equal(await evaluate("window.__calls.some(c=>c.name==='trade_create_pickup')"),false)
+    await evaluate("sessionStorage.setItem('qa-profile','admin')")
+    await open('/admin/catalogo-mayorista')
+    await until("document.querySelector('.tr-note')?.innerText.includes('Vista previa')")
+    await click('.tr-add')
+    await click('.tr-cart')
+    assert.equal(await evaluate("!!document.querySelector('dialog footer') && !document.querySelector('dialog footer .tr-primary')"),true)
+    await evaluate("sessionStorage.setItem('qa-profile','reseller')")
+    await open('/')
+    await until("document.querySelector('.reventa-links nav a:nth-child(3)')?.pathname==='/panel/ventas'")
+    await click('.reventa-links nav a:nth-child(3)')
+    await until("document.querySelector('.rx-order-row')")
+    await evaluate("document.querySelector('.ov-sale-filters input').focus()")
+    await send('Input.insertText',{text:'PED-000001'})
+    await until("window.__calls.some(c=>c.name==='get_my_operation_sales_v2' && c.p.p_search==='1') && document.querySelector('.rx-order-row')")
+    await click('.rx-order-row')
+    await until("document.querySelector('.rx-timeline')")
+    await click('.back-link')
+    await until("document.querySelector('.ov-sale-filters input')?.value==='PED-000001'")
+    for(const [url,selector] of [['/panel','.rx-week'],['/panel/ventas','.rx-order-row'],['/panel/ventas/s1','.rx-timeline'],['/panel/pagos','.rx-payment'],['/panel/pagos/pay1','.rx-info-list'],['/panel/progreso','.rx-week-line'],['/panel/progreso?seccion=objetivos','.rx-goal-line'],['/panel/logros','.rx-achievement'],['/panel/perfil','.rx-activity-row'],['/panel/cuenta-bancaria','.rx-form']]) {
+      await open(url)
+      await until('document.querySelector('+JSON.stringify(selector)+')')
+      for(const width of [1366,390,320]) {
+        await resize(width)
+        await check(url.replace(/[^a-z0-9]/gi,'-'),width)
+      }
+      if(selector==='.rx-goal-line') {
+        await click('.rx-form button')
+        await until("document.body.innerText.includes('Objetivos guardados')")
+      }
+    }
+    console.log('Carrito mayorista, retiro, recuperación del pedido y secciones de Mi cuenta verificadas.')
+  }
 
   async function verifyMobileShelf() {
     await evaluate("sessionStorage.setItem('qa-profile','reseller');sessionStorage.setItem('qa-shelf','1')")
@@ -244,7 +351,7 @@ try {
     assert.ok(await evaluate("!window.__calls.some(x => ['open','close'].includes(x.p?.p_action))"))
     await evaluate("sessionStorage.removeItem('qa-occupied');document.dispatchEvent(new Event('visibilitychange'))")
     await until("document.querySelector('.cashier-workspace h2')?.textContent==='Abrir turno'")
-    await evaluate("document.querySelector('.cashier-workspace input[type=number]').focus()")
+    await evaluate("document.querySelector('.cashier-workspace form input[inputmode=numeric]').focus()")
     await send('Input.insertText', { text: '500' })
     await click('.cashier-workspace form button.primary-button')
     await until("document.querySelector('.pos-scan input')")
@@ -256,9 +363,9 @@ try {
         await send('Input.dispatchKeyEvent', { type: 'keyUp', key:'Enter', code:'Enter', windowsVirtualKeyCode:13 })
         await until("Number(document.querySelector('.pos-sale td input')?.value)===" + quantity)
       }
-      await evaluate("document.querySelector('.pos-payment input[type=number]').focus()")
+      await evaluate("document.querySelector('.pos-payment input[inputmode=numeric]').focus()")
       await send('Input.insertText', { text: '250' })
-      await click('.pos-payment button')
+      await click('.pos-payment button.primary-button')
       await until("document.querySelector('.pos-ticket')?.innerText.includes('Vuelto')")
       assert.equal(await evaluate("window.__calls.filter(x=>x.name==='pos_checkout').length"), 1)
       assert.equal(await evaluate("window.__calls.find(x=>x.name==='pos_checkout').p.p_body.expected"), 200)
@@ -281,8 +388,10 @@ try {
     await evaluate("sessionStorage.setItem('qa-profile','admin')")
     await send('Emulation.setDeviceMetricsOverride', {width:1060,height:900,deviceScaleFactor:1,mobile:false})
     await open('/admin/caja')
+    await until("document.querySelector('.pos-terminal')")
+    await click('.pos-terminal header button:last-child')
     await until("document.querySelector('.pos-new-sale') && !document.querySelector('.pos-new-sale').disabled")
-    assert.ok(await evaluate("document.body.innerText.includes('Caja diaria')"))
+    assert.ok(await evaluate("document.body.innerText.includes('Cerrar turno')"))
     await click('.pos-new-sale')
     await until("location.search==='?venta=admin-shift' && document.querySelector('.pos-scan input')===document.activeElement")
     assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"))

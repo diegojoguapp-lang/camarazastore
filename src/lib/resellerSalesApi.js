@@ -41,7 +41,7 @@ function statusForFilter(filter) {
 }
 
 export function commissionState(sale) {
-  if ('commission_bucket' in sale) return ({ estimated: 'Por confirmar', available: 'Disponible', liquidating: 'En liquidacion', paid: 'Pagado' })[sale.commission_bucket] || 'No aplica'
+  if ('commission_bucket' in sale) return ({ estimated: 'Por confirmar', available: 'Disponible', liquidating: 'En liquidación', paid: 'Pagado' })[sale.commission_bucket] || 'No aplica'
   if (sale.commission_paid) return 'Pagada'
   if (sale.status === COMMISSION_CONFIRMED_STATUS) return 'Confirmada pendiente'
   if (COMMISSION_ESTIMATED_STATUSES.includes(sale.status)) return 'Estimada'

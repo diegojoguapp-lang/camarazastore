@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Save, WalletCards } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Save, ArrowLeft } from 'lucide-react'
 import { ResellerPanelLayout } from '../../components/ResellerPanelLayout'
 import { getMyBankAccount, saveMyBankAccount } from '../../lib/resellerCommissionsApi'
 
@@ -18,14 +19,23 @@ export function BankAccount() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
+  const [retry,setRetry] = useState(0)
+  const [failed,setFailed] = useState(false)
   useEffect(() => {
+    let active = true
+    setLoading(true)
+    setFailed(false)
     getMyBankAccount()
-      .then((account) => { if (account) setForm({ ...emptyForm, ...account }) })
-      .catch((err) => setError(err.message || 'No se pudo cargar la cuenta bancaria.'))
-      .finally(() => setLoading(false))
-  }, [])
+      .then((account) => { if (active && account) setForm({ ...emptyForm, ...account }) })
+      .catch(() => { if (active) setFailed(true) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [retry])
 
-  const setField = (field, value) => setForm((prev) => ({ ...prev, [field]: value }))
+  const setField = (field, value) => {
+    setMessage('')
+    setForm((prev) => ({ ...prev, [field]: value }))
+  }
 
   const submit = async (event) => {
     event.preventDefault()
@@ -47,26 +57,24 @@ export function BankAccount() {
     }
   }
 
-  if (loading) return <ResellerPanelLayout><div className="reseller-dashboard-page"><div className="panel">Cargando cuenta bancaria...</div></div></ResellerPanelLayout>
-
-  return (
-    <ResellerPanelLayout>
-      <div className="reseller-dashboard-page">
-        <form className="panel reseller-security-card" onSubmit={submit}>
-          <p className="eyebrow">Mi panel</p>
-          <h1><WalletCards size={26} /> Cuenta bancaria</h1>
-          <p>Usamos estos datos para pagar tus comisiones. Solo puede haber una cuenta principal.</p>
-          {!form.id && <div className="notice-box">Completa tus datos bancarios para recibir tus comisiones.</div>}
-          {error && <div className="error-box">{error}</div>}
-          {message && <div className="toast">{message}</div>}
-          <label>Banco *<input value={form.bank_name || ''} onChange={(e) => setField('bank_name', e.target.value)} required /></label>
-          <label>Alias<input value={form.bank_alias || ''} onChange={(e) => setField('bank_alias', e.target.value)} /></label>
-          <label>Titular *<input value={form.bank_holder || ''} onChange={(e) => setField('bank_holder', e.target.value)} required /></label>
-          <label>Documento<input value={form.bank_document || ''} onChange={(e) => setField('bank_document', e.target.value)} /></label>
-          <label>Tipo de cuenta<input value={form.account_type || ''} onChange={(e) => setField('account_type', e.target.value)} /></label>
-          <button className="primary-button big full" type="submit" disabled={saving}><Save size={18} /> {saving ? 'Guardando...' : 'Guardar cuenta'}</button>
-        </form>
-      </div>
-    </ResellerPanelLayout>
-  )
+  return <ResellerPanelLayout><div className="rx-page rx-bank">
+    <Link className="back-link" to="/panel/perfil"><ArrowLeft size={16}/> Mi cuenta</Link>
+    <header className="rx-header"><div><h1>Cuenta bancaria</h1><p>Acá recibís el pago de tus comisiones.</p></div></header>
+    {loading ? <p role="status">Cargando tu cuenta…</p> :
+      failed ? <div role="alert" className="error-box">No se pudo consultar tu cuenta. <button onClick={()=>setRetry(n=>n+1)}>Reintentar</button></div> :
+      <form className="rx-section rx-form" onSubmit={submit}>
+        <div className="rx-pair">
+          {[
+            ['bank_name','Banco',true], ['account_type','Tipo de cuenta',false],
+            ['bank_holder','Nombre del titular',true], ['bank_document','Documento del titular',false],
+            ['bank_alias','Alias',false]
+          ].map(([key,label,required])=><label key={key}>{label}{!required && ' (opcional)'}
+            <input value={form[key] || ''} onChange={event=>setField(key,event.target.value)} required={required} disabled={saving}/>
+          </label>)}
+        </div>
+        {error && <div role="alert" className="error-box">{error}</div>}
+        {message && <p role="status">{message}</p>}
+        <button className="primary-button" type="submit" disabled={saving}><Save size={18}/> {saving ? 'Guardando…' : 'Guardar cuenta'}</button>
+      </form>}
+  </div></ResellerPanelLayout>
 }

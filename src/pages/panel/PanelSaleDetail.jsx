@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { ResellerPanelLayout } from '../../components/ResellerPanelLayout'
 import { OrderTimeline, StatusBadge } from '../../components/ResellerUX'
@@ -11,6 +11,8 @@ import { orderCode } from '../../lib/operationDates'
 
 export function PanelSaleDetail() {
   const { id } = useParams()
+  const from = useLocation().state?.from
+  const back = /^\/panel(?:\/ventas|\/pagos(?:\/[\w-]+)?)?(?:\?|$)/.test(from) ? from : '/panel/ventas'
   const [sale, setSale] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -18,9 +20,11 @@ export function PanelSaleDetail() {
   useEffect(() => {
     let active = true
     setLoading(true)
+    setError('')
+    setSale(null)
     operationRpc('get_my_operation_sales_v2', { p_id: id })
       .then((result) => { if (active) setSale(result.rows[0] || null) })
-      .catch((err) => setError(err.message || 'No se pudo cargar el pedido.'))
+      .catch(() => { if (active) setError('No se pudo cargar el pedido.') })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [id])
@@ -30,26 +34,26 @@ export function PanelSaleDetail() {
   return (
     <ResellerPanelLayout>
       <div className="rx-page">
-        <Link className="back-link" to="/panel/ventas"><ArrowLeft size={16} /> Volver</Link>
-        {error && <div className="error-box">{error}</div>}
+        <Link className="back-link" to={back}><ArrowLeft size={16} /> Volver</Link>
         {!sale ? (
-          <div className="rx-empty">Pedido no encontrado.</div>
+          <div className="rx-empty">{error || 'Pedido no encontrado.'}</div>
         ) : (
           <>
             <section className="rx-detail-hero">
               <div>
-                <span>{orderCode(sale)}</span>
-                <h1>{sale.product_name_snapshot}</h1>
+                <span>{formatDatePy(sale.operation_date || sale.created_at)}</span>
+                <h1>{orderCode(sale)}</h1>
+                {!sale.items?.length && <p>{sale.product_name_snapshot}</p>}
                 <p>{sale.customer_name} {sale.customer_phone_masked ? `- ${sale.customer_phone_masked}` : ''}</p>
               </div>
               <StatusBadge status={sale.status} />
             </section>
 
-            <section className="rx-metric-grid">
-              <div className="rx-finance-row"><span>Monto total</span><strong>{formatGs(sale.total_collected || sale.product_sale_price)}</strong></div>
-              <div className="rx-finance-row"><span>Comision</span><strong>{formatGs(sale.reseller_commission)}</strong></div>
-              <div className="rx-finance-row"><span>Estado comision</span><strong>{commissionState(sale)}</strong></div>
-              <div className="rx-finance-row"><span>Fecha</span><strong>{formatDatePy(sale.delivered_at || sale.created_at)}</strong></div>
+            <section className="rx-section">
+              <div className="rx-finance-row"><span>Monto total</span><strong>{formatGs(sale.total_collected ?? sale.product_sale_price)}</strong></div>
+              <div className="rx-finance-row"><span>Tu comisión</span><strong>{formatGs(sale.reseller_commission)}</strong></div>
+              <div className="rx-finance-row"><span>Estado de la comisión</span><strong>{commissionState(sale)}</strong></div>
+              {sale.delivered_at || sale.created_at ? <div className="rx-finance-row"><span>{sale.delivered_at ? 'Entregado el' : 'Creado el'}</span><strong>{formatDatePy(sale.delivered_at || sale.created_at)}</strong></div> : null}
             </section>
 
             {!!sale.items?.length && (
@@ -58,8 +62,8 @@ export function PanelSaleDetail() {
                 <div className="rx-sale-items-list">
                   {sale.items.map((item, index) => (
                     <div key={`${item.product_name}-${index}`} className="rx-finance-row">
-                      <span>{item.quantity} x {item.product_name}{item.product_model ? ` ${item.product_model}` : ''}</span>
-                      <strong>{formatGs(item.line_subtotal)}</strong>
+                      <span>{item.quantity} × {item.product_name}{item.product_model ? ` ${item.product_model}` : ''}</span>
+                      <strong>{formatGs(item.line_subtotal)}{item.line_commission_total != null && <small>Comisión · {formatGs(item.line_commission_total)}</small>}</strong>
                     </div>
                   ))}
                 </div>

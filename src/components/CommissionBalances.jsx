@@ -7,7 +7,7 @@ import { formatDatePy } from '../lib/dateUtils'
 import { formatGs } from '../lib/utils'
 import './operationUX.css'
 
-export const commissionBuckets = [['estimated', 'Por confirmar'], ['available', 'Disponible'], ['liquidating', 'En liquidacion'], ['paid', 'Pagado']]
+export const commissionBuckets = [['estimated', 'Por confirmar'], ['available', 'Disponible'], ['liquidating', 'En liquidación'], ['paid', 'Pagado']]
 
 export function CommissionBalances({ balances, resellerId = null, admin = false }) {
   const [bucket, setBucket] = useState('')
@@ -26,7 +26,7 @@ export function CommissionBalances({ balances, resellerId = null, admin = false 
     return () => { active = false }
   }, [bucket, resellerId, offset])
   return <div className="ov-commissions">
-    <div className="ov-balances">{commissionBuckets.map(([key, label]) => <button type="button" key={key} className={bucket === key ? 'selected' : ''} onClick={() => { setBucket(key); setOffset(0) }}><span>{label}</span><strong>{formatGs(balances?.[key])}</strong></button>)}</div>
+    <div className="ov-balances">{commissionBuckets.map(([key, label]) => <button type="button" key={key} aria-expanded={bucket === key} className={bucket === key ? 'selected' : ''} onClick={() => { setBucket(bucket === key ? '' : key); setOffset(0) }}><span>{label}</span><strong>{formatGs(balances?.[key])}</strong></button>)}</div>
     {Number(balances?.pending_adjustments || 0) !== 0 && <p>Ajustes pendientes: {formatGs(balances?.pending_adjustments)}</p>}
     {bucket && <section className="ov-breakdown">
       <header><h3>{commissionBuckets.find(([key]) => key === bucket)?.[1]} · Ventas</h3><button className="icon-button" aria-label="Cerrar detalle" onClick={() => setBucket('')}><X size={18} /></button></header>

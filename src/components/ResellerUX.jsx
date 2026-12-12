@@ -1,22 +1,21 @@
-import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
+import { ChevronRight } from 'lucide-react'
 import { formatDatePy } from '../lib/dateUtils'
-import { formatGs } from '../lib/utils'
-import { deliveryLine, humanActivity, orderStatusMeta } from '../lib/resellerDisplay'
+import { formatGs, getDisplayImageUrl, imageFallback } from '../lib/utils'
+import { humanActivity, orderStatusMeta } from '../lib/resellerDisplay'
 import { orderCode } from '../lib/operationDates'
 import './operationUX.css'
 
 export function CompactPageHeader({ profile, title = 'Inicio', subtitle, action }) {
-  const initials = (profile?.full_name || profile?.email || 'R').slice(0, 2).toUpperCase()
+  const initials = profile?.full_name?.trim().split(/\s+/).slice(0,2).map(word => word[0]).join('').toUpperCase()
   return (
     <header className="rx-header">
-      <div className="rx-avatar">{initials}</div>
+      {initials && <div className="rx-avatar" aria-hidden="true">{initials}</div>}
       <div>
         <h1>{title}</h1>
         {subtitle && <p>{subtitle}</p>}
         {profile?.reseller_code && <span>{profile.reseller_code}</span>}
       </div>
-      {profile && <b className={`rx-account-dot ${profile.is_active ? 'active' : ''}`}>{profile.is_active ? 'Activo' : 'Inactivo'}</b>}
       {action}
     </header>
   )
@@ -44,21 +43,22 @@ export function StatusBadge({ status }) {
 }
 
 export function OrderListItem({ sale, to }) {
+  const {pathname,search} = useLocation()
   const target = to || `/panel/ventas/${sale.id}`
   return (
-    <Link className="rx-order-row" to={target}>
-      <div className="rx-order-top">
-        <span><StatusDot status={sale.status} /> {orderCode(sale)}</span>
-        <strong>{formatGs(sale.total_collected || sale.product_sale_price)}</strong>
+    <Link className="rx-order-row" to={target} state={{from:pathname+search}}>
+      <img width="68" height="68" src={getDisplayImageUrl(sale.main_image_url,{width:160,height:160,resize:'contain'})} alt="" loading="lazy" onError={imageFallback}/>
+      <div className="rx-order-copy">
+        <small>{orderCode(sale)} · {formatDatePy(sale.operation_date || sale.created_at)}</small>
+        <h2>{sale.product_name_snapshot}</h2>
+        <p>{sale.customer_name || 'Cliente'} {sale.customer_phone_masked}</p>
       </div>
-      {sale.main_image_url && <img className="ov-order-photo" width="56" height="56" src={sale.main_image_url} alt="" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/placeholder.svg' }} />}
-      <h2>{sale.product_name_snapshot}</h2>
-      <p>Comision: {formatGs(sale.reseller_commission)} · {formatDatePy(sale.operation_date)}</p>
-      <p>{sale.customer_name || 'Cliente'} {sale.customer_phone_masked ? `- ${sale.customer_phone_masked}` : ''}</p>
-      <div className="rx-order-meta">
-        <StatusBadge status={sale.status} />
-        <small>{sale.operation_date ? formatDatePy(sale.operation_date) : deliveryLine(sale)}</small>
+      <StatusBadge status={sale.status} />
+      <div className="rx-order-value">
+        <strong>{formatGs(sale.total_collected ?? sale.product_sale_price)}</strong>
+        <small>Comisión · {formatGs(sale.reseller_commission)}</small>
       </div>
+      <ChevronRight size={18} aria-hidden="true"/>
     </Link>
   )
 }
@@ -68,7 +68,7 @@ export function SettingsRow({ icon: Icon, label, detail, to, onClick, danger = f
     <>
       {Icon && <Icon size={18} />}
       <span><strong>{label}</strong>{detail && <small>{detail}</small>}</span>
-      <ArrowRight size={16} />
+      {(to || onClick) && <ChevronRight size={17} />}
     </>
   )
   if (to) return <Link className={`rx-settings-row ${danger ? 'danger' : ''}`} to={to}>{content}</Link>
@@ -78,9 +78,9 @@ export function SettingsRow({ icon: Icon, label, detail, to, onClick, danger = f
 
 export function SegmentedTabs({ value, onChange, tabs }) {
   return (
-    <div className="rx-tabs" role="tablist">
+    <div className="rx-tabs" role="group" aria-label="Sección de progreso">
       {tabs.map((tab) => (
-        <button key={tab.value} type="button" className={value === tab.value ? 'active' : ''} onClick={() => onChange(tab.value)}>
+        <button key={tab.value} type="button" aria-pressed={value === tab.value} className={value === tab.value ? 'active' : ''} onClick={() => onChange(tab.value)}>
           {tab.label}
         </button>
       ))}
@@ -105,6 +105,7 @@ export function ActivityListItem({ item }) {
 
 export function OrderTimeline({ sale }) {
   const statusOrder = ['pending_contact', 'confirmed', 'preparing', 'out_for_delivery', 'delivered_paid']
+  if (!statusOrder.includes(sale.status)) return <StatusBadge status={sale.status}/>
   const currentIndex = statusOrder.indexOf(sale?.status)
   const dates = {
     pending_contact: sale?.created_at,

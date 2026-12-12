@@ -9,7 +9,7 @@ function lazyNamed(loader, exportName) {
 }
 
 const Home = lazyNamed(() => import('./pages/CommercialPortal'), 'PortalHome')
-const TradeCatalog = lazyNamed(() => import('./pages/CommercialPortal'), 'TradeCatalog')
+const TradeCatalog = lazyNamed(() => import('./pages/TradeCatalog'), 'TradeCatalog')
 const Cashier = lazyNamed(() => import('./pages/Cashier'), 'Cashier')
 const catalogRoles = ['reseller','wholesaler','admin']
 const registerRoles = ['cashier','admin']
@@ -69,8 +69,6 @@ const PanelPayments = lazyNamed(() => import('./pages/panel/PanelPayments'), 'Pa
 const PanelPaymentDetail = lazyNamed(() => import('./pages/panel/PanelPaymentDetail'), 'PanelPaymentDetail')
 const PanelSaleDetail = lazyNamed(() => import('./pages/panel/PanelSaleDetail'), 'PanelSaleDetail')
 const PanelProgress = lazyNamed(() => import('./pages/panel/PanelProgress'), 'PanelProgress')
-const PanelPerformance = lazyNamed(() => import('./pages/panel/PanelPerformance'), 'PanelPerformance')
-const PanelAchievements = lazyNamed(() => import('./pages/panel/PanelAchievements'), 'PanelAchievements')
 const PanelProfile = lazyNamed(() => import('./pages/panel/PanelProfile'), 'PanelProfile')
 
 function Public({ children, standalone = false }) {
@@ -111,11 +109,11 @@ export default function App() {
     <BrowserRouter>
       <Suspense fallback={<RouteFallback />}>
         <Routes>
-          <Route path="/" element={<RoleRoute role={catalogRoles}><Home /></RoleRoute>} />
+          <Route path="/" element={<RoleRoute role={catalogRoles}>{profile => <Home profile={profile}/>}</RoleRoute>} />
           <Route path="/registro" element={<Public><ResellerSignup /></Public>} />
           <Route path="/reventa" element={<Public><Reventa /></Public>} />
-          <Route path="/precio-mayorista" element={<RoleRoute role={catalogRoles}><Public><TradeCatalog /></Public></RoleRoute>} />
-          <Route path="/catalogo" element={<RoleRoute role={catalogRoles}>{profile => <Public>{profile.role === 'wholesaler' ? <TradeCatalog /> : <Catalogo />}</Public>}</RoleRoute>} />
+          <Route path="/precio-mayorista" element={<RoleRoute role={catalogRoles}>{profile => <TradeCatalog profile={profile}/>}</RoleRoute>} />
+          <Route path="/catalogo" element={<RoleRoute role={catalogRoles}>{profile => profile.role === 'wholesaler' ? <TradeCatalog profile={profile}/> : <Public><Catalogo /></Public>}</RoleRoute>} />
           <Route path="/producto/:slug" element={<RoleRoute role={resellerRoles}><Public><ProductDetail /></Public></RoleRoute>} />
           <Route path="/materiales" element={<RoleRoute role={resellerRoles}><Public><Materiales /></Public></RoleRoute>} />
           <Route path="/ayuda" element={<Public><Ayuda /></Public>} />
@@ -131,8 +129,8 @@ export default function App() {
           <Route path="/panel/pagos" element={<Panel><PanelPayments /></Panel>} />
           <Route path="/panel/pagos/:id" element={<Panel><PanelPaymentDetail /></Panel>} />
           <Route path="/panel/progreso" element={<Panel><PanelProgress /></Panel>} />
-          <Route path="/panel/rendimiento" element={<Panel><PanelPerformance /></Panel>} />
-          <Route path="/panel/logros" element={<Panel><PanelAchievements /></Panel>} />
+          <Route path="/panel/rendimiento" element={<Navigate to="/panel/progreso" replace />} />
+          <Route path="/panel/logros" element={<Navigate to="/panel/progreso?seccion=logros" replace />} />
           <Route path="/panel/perfil" element={<Panel><PanelProfile /></Panel>} />
           <Route path="/admin" element={<Admin><AdminDashboard /></Admin>} />
           <Route path="/ventas-web" element={<RoleRoute role={webSalesRoles}>{profile => <WebSales profile={profile}/>}</RoleRoute>} />
