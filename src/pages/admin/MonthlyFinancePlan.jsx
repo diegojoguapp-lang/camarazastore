@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Circle, CircleDashed, Flag, Pencil, Plus, RefreshCw } from 'lucide-react'
 import { AdminDataTable, AdminModal, AdminPageHeader } from '../../components/AdminUX'
-import { assignPlanPayment, getMonthlyFinancePlan, getMonthlySalesHistory, saveFinanceCommitment } from '../../lib/monthlyFinanceApi'
-import { monthlyTrend, shareOf } from '../../lib/financeCharts'
+import { assignPlanPayment, getFinanceMonth, saveFinanceCommitment } from '../../lib/monthlyFinanceApi'
+import { shareOf } from '../../lib/financeCharts'
+import { SalesPace } from './SalesPace'
 import { Amount, FinanceTabs, GoalStage, SalesTrend } from './FinanceVisuals'
 import { commitmentStatus, monthlyCashGoal, monthlyFinanceSummary } from '../../lib/monthlyFinancePlan'
 import { businessDate } from '../../lib/operationDates'
@@ -33,8 +34,8 @@ function MonthlyPlanPeriod({ month }) {
     setLoading(true)
     setError('')
     try {
-      const [result,history] = await Promise.all([getMonthlyFinancePlan(month),getMonthlySalesHistory(month).catch(()=>null)])
-      if (token === version.current) setData({...result, trend:history && monthlyTrend(history,month,result.today)})
+      const result = await getFinanceMonth(month)
+      if (token === version.current) setData(result)
     } catch (err) {
       if (token === version.current) { setData(null); setError(err.message) }
     } finally {
@@ -98,6 +99,7 @@ function MonthlyPlanPeriod({ month }) {
         <div className="fin-cover-foot"><div><span>Ventas que faltan</span><b>{amt(summary.remainingSales)}</b></div>
           <div><span>Margen de referencia</span><b>{summary.margin===null?'Sin datos':summary.margin.toLocaleString('es-PY',{style:'percent',maximumFractionDigits:2})}</b></div></div>
       </section><SalesTrend trend={data.trend} data={data}/></div>
+      <SalesPace month={month} data={data} schedule={schedule}/>
       <section className="fin-progress-board fin-paper"><div className="fin-section-intro"><h2>Avance hacia la meta</h2>
         <span>Ganancia libre objetivo</span><b>{formatGs(monthlyCashGoal)}</b></div>
         <GoalStage name="Cubrir los gastos del mes" value={Math.max(0,Math.min(Number(data.contribution),summary.posted+summary.pending))} goal={summary.posted+summary.pending}/>

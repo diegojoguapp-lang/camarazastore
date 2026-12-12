@@ -2,15 +2,23 @@ import { supabase } from './supabase'
 import { operationRpc } from './operationApi'
 import { allPages } from './recordSearch'
 import { operationRange, shiftDate } from './operationDates'
+import { monthlyTrend } from './financeCharts'
+import { dailySalesLedger } from './salesPace'
 
 export const getMonthlyFinancePlan = month => operationRpc('admin_monthly_finance_plan', { p_month: month + '-01' })
 
 export async function getMonthlySalesHistory(month) {
   const { from, to } = operationRange('month', month + '-01')
   const midnight = day => day + ' 00:00:00 America/Asuncion'
-  return allPages(supabase.from('sales').select('id,delivered_at,total_collected,camaraza_net_profit')
+  return allPages(supabase.from('sales').select('id,delivered_at,total_collected,camaraza_net_profit,product_sale_price,quantity')
     .eq('status','delivered_paid').gte('delivered_at',midnight(from)).lt('delivered_at',midnight(shiftDate(to,1)))
     .order('delivered_at').order('id'))
+}
+
+export async function getFinanceMonth(month) {
+  const [data,history] = await Promise.all([getMonthlyFinancePlan(month),getMonthlySalesHistory(month).catch(()=>null)])
+  return {...data, trend:history && monthlyTrend(history,month,data.today),
+    ledger:history && dailySalesLedger(history,data.entries,data.today)}
 }
 
 export function saveFinanceCommitment(month, item) {
