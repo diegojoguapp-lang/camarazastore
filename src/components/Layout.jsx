@@ -49,6 +49,7 @@ const groups = [
   ]]
 ]
 const destinations = [
+  {path:'/admin/inventario?movimiento=nuevo',title:'Registrar movimiento de stock',group:'Acciones',Icon:Boxes},
   {path:'/admin/productos/sin-terminar', title:'Productos sin terminar', group:'Mercadería', Icon:Boxes},
   {path:'/admin/ventas/nueva', title:'Crear pedido', group:'Acciones', Icon:ReceiptText},
   {path:'/admin/productos/nuevo', title:'Nuevo producto', group:'Acciones', Icon:Boxes},
@@ -145,7 +146,7 @@ export function AdminLayout({ children, profile }) {
         {draftDesk && <Link className="draft-wordmark" to="/admin" aria-label="Camaraza · Administración">Camaraza<span>.</span></Link>}
         <div className="cz-admin-crumb"><span>{current?.group || 'Administración'}</span><ChevronRight size={14} /><strong>{current?.title || 'Resumen'}</strong></div>
         <button className="cz-admin-search-trigger" type="button" onClick={() => setOverlay('search')} aria-haspopup="dialog">
-          <Search size={17}/><span>Buscar en el panel</span><kbd>{/Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '') ? '⌘ K' : 'Ctrl K'}</kbd>
+          <Search size={17}/><span>Buscar en todo Camaraza</span><kbd>{/Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '') ? '⌘ K' : 'Ctrl K'}</kbd>
         </button>
       </header>
       {logoutError && <div className="error-box" role="alert">{logoutError}</div>}

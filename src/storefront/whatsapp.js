@@ -16,9 +16,10 @@ export function buildStoreOrderMessage(items, customer, reference) {
   lines.push(`Total: ${formatGs(items.reduce((sum, item) => sum + item.retail_price * item.quantity, 0))}`)
   if (customer.name?.trim()) lines.push('', `Nombre: ${customer.name.trim()}`)
   if (customer.phone?.trim()) lines.push(`WhatsApp: ${customer.phone.trim()}`)
-  if (customer.city?.trim()) lines.push(`Ciudad/Zona: ${customer.city.trim()}`)
-  if (customer.note?.trim()) lines.push(`Nota: ${customer.note.trim()}`)
-  lines.push('', 'Quiero coordinar la entrega.')
+  if (customer.fulfillment) lines.push('Entrega: ' + ({pickup:'Retiro en el local',delivery:'Delivery',shipping:'Encomienda'})[customer.fulfillment])
+  if (customer.fulfillment!=='pickup' && customer.city?.trim()) lines.push(`Ciudad/Zona: ${customer.city.trim()}`)
+  if (customer.note?.trim()) lines.push(`Nota: ${customer.note.trim().replace(/[\r\n]+/g," ")}`)
+  lines.push('', customer.fulfillment==='pickup'?'¿Me avisan cuándo puedo pasar a retirar?':'Quiero coordinar el envío y confirmar su costo.')
   if (reference) lines.push('', ...webInquiryFooter(items, reference))
   return lines.join('\n')
 }

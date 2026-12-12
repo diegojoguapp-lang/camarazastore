@@ -1,3 +1,4 @@
+import { ZoomIn, ZoomOut } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { getDisplayImageUrl, imageFallback } from '../../lib/utils'
 
@@ -5,6 +6,7 @@ export function ProductGallery({ product }) {
   const images = [product.main_image_url, ...(product.gallery_images || []).map((item) => item.image_url)].filter(Boolean)
   const uniqueImages = [...new Set(images)]
   const [active, setActive] = useState(0)
+  const [zoom,setZoom] = useState(false)
   const railRef = useRef(null)
 
   const select = (index) => {
@@ -19,7 +21,8 @@ export function ProductGallery({ product }) {
   }
 
   return (
-    <div className="sf-gallery">
+    <div className={'sf-gallery'+(zoom?' sf-zoomed':'')}>
+      <button className="sf-zoom" aria-label={zoom?'Reducir foto':'Ampliar foto'} aria-pressed={zoom} onClick={()=>setZoom(!zoom)}>{zoom?<ZoomOut/>:<ZoomIn/>}</button>
       <div className="sf-gallery-rail" ref={railRef} onScroll={onScroll}>
         {(uniqueImages.length ? uniqueImages : ['/placeholder.svg']).map((url, index) => (
           <div className="sf-gallery-slide" key={`${url}-${index}`}>

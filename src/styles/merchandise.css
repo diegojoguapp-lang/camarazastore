@@ -1,0 +1,203 @@
+.cz-admin .mc, .cz-admin .merch-search {
+  --pine:#116348; --soft:#e5f1ea; --ink:#182923; --muted:#60716a; --rule:#e2e9e5; --edge:#d6dfda; --mist:#f6f8f7;
+  --admin-accent:var(--pine);
+  color:var(--ink); font-size:14px; font-variant-numeric:tabular-nums;
+}
+.cz-admin .mc.ax-page { display:block; width:100%; min-width:0; padding-block:8px 48px; }
+.cz-admin .mc > .ax-page-header { align-items:center; gap:14px; margin:0 0 24px; padding:0; border:0; }
+.cz-admin .mc > .ax-page-header h1 { font:700 clamp(28px,2.4vw,36px)/1.2 'DM Sans Variable',sans-serif; letter-spacing:-.045em }
+.cz-admin .mc .primary-button, .cz-admin .mc .secondary-button {
+  min-height:41px; border-radius:10px; font-size:14px; font-weight:650; gap:8px; white-space:normal; padding:9px 14px;
+}
+.cz-admin .mc .primary-button { background:var(--pine); border-color:var(--pine); color:white }
+.cz-admin .mc .primary-button:hover { background:#0b4f39 }
+.cz-admin .mc .secondary-button { background:white; border:1px solid var(--edge); color:var(--ink) }
+.cz-admin .mc .secondary-button:hover {background:var(--mist)}
+.mc .ax-actions a > span, .mc-tabs button span { font-size:12px; margin-left:6px; color:var(--muted); background:#edf1ef; padding:2px 6px; border-radius:7px }
+.cz-admin .mc .mc-metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:14px 0; margin:12px 0 18px; border-block:1px solid var(--rule); padding:20px 0 }
+.cz-admin .mc .mc-metrics .ax-metric { display:flex; flex-direction:column; justify-content:center; gap:4px; border:0; border-radius:0; padding:0 20px; background:none; box-shadow:none; min-height:0 }
+.cz-admin .mc .mc-metrics .ax-metric:first-child { padding-left:0 }
+.cz-admin .mc .mc-metrics .ax-metric+.ax-metric {border-left:1px solid var(--rule)}
+.cz-admin .mc .mc-metrics span {color:var(--muted); font-size:13px}
+.cz-admin .mc .mc-metrics strong {font-size:clamp(18px,1.6vw,24px); line-height:1.3; letter-spacing:-.035em; font-weight:650; overflow-wrap:anywhere}
+.mc .mc-tabs {display:flex; gap:clamp(15px,2vw,32px); border-bottom:1px solid var(--rule)}
+.mc .mc-tabs button,.merch-search .ms-scopes button {font-size:14px; font-weight:600; color:var(--muted); background:transparent; border:0; border-bottom:2px solid transparent; padding:13px 0}
+.mc .mc-tabs button:hover,.mc .mc-tabs button[aria-pressed=true],.merch-search .ms-scopes button[aria-pressed=true] {color:var(--pine); border-color:var(--pine)}
+.mc-tabs button[aria-pressed=true] span {color:var(--pine);background:var(--soft)}
+.mc .mc-filters {display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:20px 0 18px}
+.cz-admin .mc .mc-search,.cz-admin .mc .mc-filters select {
+  display:flex; align-items:center; gap:9px; color:var(--ink); font-size:14px; font-weight:450; border:1px solid var(--edge);
+  background:white; border-radius:10px; height:42px; padding:0 12px; min-width:0; width:auto; max-width:240px;
+}
+.cz-admin .mc .mc-search {flex:1 1 300px; max-width:395px; color:var(--muted)}
+.cz-admin .mc .mc-search:focus-within {outline:2px solid var(--pine);outline-offset:1px}
+.cz-admin .mc .mc-search input {background:none; height:38px; min-height:0; padding:0; min-width:0; flex:1; outline:none; border:0; font:inherit; color:var(--ink); box-shadow:none}
+.cz-admin .mc .mc-search input::placeholder {color:#6a7871}
+.mc-search button, .mc-clear {color:var(--pine); display:inline-flex; padding:4px; background:none; border:0}
+.mc-filters small { margin-left:auto; color:var(--muted); font-size:13px }
+.cz-admin .mc .mc-filters .mc-select-tabs { display:none }
+.mc .mc-empty {padding:66px 15px; text-align:center; color:var(--muted); border-block:1px solid var(--rule)}
+.cz-admin .mc .inventory-table-shell { border:0; border-radius:0; overflow:visible; box-shadow:none }
+.cz-admin .mc table.mc-list { min-width:0; table-layout:auto; border-collapse:separate; border-spacing:0; border:0; width:100%; color:var(--ink); font-size:14px }
+.cz-admin .mc table.mc-list :is(td,th) { padding:12px clamp(7px,.9vw,15px); background:white; font:inherit; vertical-align:middle; text-align:left; border:0; border-bottom:1px solid #e8eeea; white-space:nowrap; overflow:visible; text-overflow:clip; height:auto; box-shadow:none }
+.cz-admin .mc table.mc-list th { font-size:13px; font-weight:600; color:var(--muted); text-transform:none; letter-spacing:normal; background:var(--mist); padding-block:11px; border:0 }
+.mc-list th:first-child {border-radius:10px 0 0 10px}
+.mc-list th:last-child {border-radius:0 10px 10px 0}
+.cz-admin .mc table.mc-list tr:hover td {background:#fafcfb}
+.cz-admin .mc table.mc-list :is(.mc-num,.mc-end,.right) {text-align:right}
+.cz-admin .mc table.mc-list .mc-identity {white-space:normal; width:39%; min-width:174px}
+.cz-admin .mc.mc-inventory table.mc-list .mc-identity {width:36%}
+.cz-admin .mc table.mc-list .mc-extra { color:#50625a; font-size:13px }
+.cz-admin .mc table.mc-list th button,.mc-list .mc-extra button,.mc-list .mc-end>button,.cz-admin .mc button.mc-item,.cz-admin .mc button.inventory-product-cell {
+  display:inline-flex; align-items:center; gap:6px; text-align:left; background:transparent; padding:0; border:0; color:inherit; font:inherit; text-decoration:none;
+}
+.cz-admin .mc table.mc-list th button:hover,.mc-list .mc-extra button:hover {color:var(--pine)}
+.cz-admin .mc button.mc-item, .cz-admin .mc button.inventory-product-cell {display:flex; width:100%; gap:13px; color:var(--ink); line-height:1.35; font-weight:600; white-space:normal; overflow-wrap:anywhere}
+.cz-admin .mc button:is(.mc-item,.inventory-product-cell):hover {color:var(--pine)}
+.cz-admin .mc button:is(.mc-item,.inventory-product-cell) img {width:50px; height:50px; flex:0 0 50px; padding:3px; border:0; object-fit:contain; background:var(--mist); border-radius:10px; mix-blend-mode:multiply}
+.cz-admin .mc .inventory-product-cell strong {font-size:14px; font-weight:600; display:block; white-space:normal; overflow:visible}
+.mc-item small, .cz-admin .mc .inventory-product-cell em {display:block; color:var(--muted); font-style:normal; font-size:12.5px; font-weight:500; margin-top:3px}
+.cz-admin .mc .mc-list .ax-money {font-size:inherit; font-weight:450}
+.cz-admin .mc .mc-list td:nth-child(2) .ax-money,.cz-admin .mc-purchases .mc-list .ax-money {font-weight:650}
+.cz-admin .mc .mc-list .mc-end>button {border-radius:8px; min-width:36px; height:38px; justify-content:center; color:#52675d; font-weight:600}
+.cz-admin .mc .mc-list .mc-end>button:hover {background:var(--soft); color:var(--pine)}
+.mc .mc-tag,.cz-admin .mc .mc-list .ax-status {display:inline-flex; align-items:center; color:#51665c; background:#eef1f0; border-radius:20px; padding:4px 9px; gap:6px; font-size:12px; font-weight:600; border:0}
+.mc .mc-tag:before {content:''; width:6px; height:6px; border-radius:50%; background:currentColor}
+.mc .mc-tag.green { color:#0d7043; background:#e6f5ec }
+.mc .mc-tag.red { color:#ad3328; background:#fcebe9 }
+.mc .mc-tag.amber { color:#8c510a; background:#fff2d9 }
+.cz-admin .mc .inventory-actions>button {color:var(--pine); background:var(--soft); border:0; border-radius:8px; padding:7px 10px}
+.cz-admin .mc .inventory-actions details[open] {z-index:4;position:relative}
+.cz-admin .mc.is-edit .inventory-table-shell { overflow:auto }
+.cz-admin .mc.is-edit .inventory-table { min-width:995px }
+.cz-admin .mc .ax-drawer-backdrop[open] {display:flex; justify-content:flex-end; padding:0; margin:0; width:100vw; max-width:100%; height:100dvh; max-height:none; background:transparent; border:none}
+.cz-admin .mc .ax-drawer-backdrop::backdrop,.merch-search::backdrop {background:#162d2563;backdrop-filter:blur(3px)}
+.cz-admin .mc .ax-drawer-backdrop .ax-drawer {width:min(650px,100%); max-width:100%; padding:0 25px 30px; height:100%; overflow:auto; background:white; display:block; overscroll-behavior:contain}
+.cz-admin .mc .ax-drawer>header {display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; background:white; z-index:5; padding:20px 0; border-bottom:1px solid var(--rule); margin-bottom:18px}
+.cz-admin .mc .ax-drawer>header h2 {font-size:22px}
+.cz-admin .mc .ax-drawer>header button {color:var(--pine); background:var(--mist); padding:9px 14px; border:0; border-radius:10px}
+.cz-admin .mc-panel .ax-page {padding:0; margin:0; width:100%; min-width:0}
+.cz-admin .mc .mc-panel :is(.ax-sale-form,.ax-detail-layout,.ax-product-form,.product-form-layout) {display:block}
+.cz-admin .mc .mc-panel :is(.form-grid,.product-form-grid) {grid-template-columns:repeat(2,minmax(0,1fr))}
+.cz-admin .mc .mc-panel .ax-sticky-summary {position:static; margin-top:18px}
+.cz-admin .mc .mc-panel .form-section {padding:14px; border:1px solid var(--rule); border-radius:12px}
+.cz-admin .mc .mc-panel :is(label,input,textarea,select,fieldset,section) { min-width:0; max-width:100% }
+.cz-admin .mc .mc-panel .form-grid > * {grid-column:auto}
+.mc-profile>img {width:100%; height:196px; object-fit:contain; background:var(--mist); border-radius:16px}
+.mc-profile h2 {margin:18px 0 4px; font-size:21px; line-height:1.3}
+.mc-profile p,.mc-profile dt {color:var(--muted)}
+.mc-profile dl {margin-block:16px}
+.mc-profile dl div {display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--rule)}
+.mc-profile dd {margin:0; font-weight:600; overflow-wrap:anywhere}
+.mc-profile details {margin:18px 0}
+.mc-profile summary {cursor:pointer; padding:12px 0}
+.mc-options {display:flex; flex-wrap:wrap; gap:10px}
+.mc-options button {padding:9px; border:1px solid var(--edge); background:white; border-radius:8px}
+.mc-matches {max-height:230px; overflow:auto}
+.cz-admin .mc-purchase-form .mc-matches button {padding:8px; border-bottom:1px solid #e4e9e6; font-size:14px}
+.mc-purchase-form .mc-matches button:hover {background:#eff6f2}
+.cz-admin .mc-purchase-form .ax-sale-item-row {display:grid; gap:10px; grid-template-columns:1fr 2fr auto auto; align-items:center}
+.mc-purchase-form .ax-sale-item-row strong {grid-column:1/-1}
+.cz-admin .mc-purchase-form .ax-sale-item-row input {width:100%}
+.cz-admin .mc-purchase-form label>input {min-height:40px; border-radius:9px; border:1px solid #d6dfda; padding:8px}
+.cz-admin.ax-shell:has(.mc) {
+  --admin-primary:#116348; --admin-primary-soft:#deeee6; --admin-primary-hover:#0d4b38;
+  --admin-surface-secondary:#f6f8f7; --admin-bg:white; --admin-text:#182923; --admin-border:#e2e9e5;
+}
+.cz-admin .mc .mc-list .ax-status.tone-success {color:#0d7043; background:#e6f5ec}
+.cz-admin .mc .mc-list .ax-status.tone-danger {color:#ad3328; background:#fcebe9}
+.cz-admin .mc .mc-list .ax-status.tone-warning {color:#8c510a; background:#fff2d9}
+.cz-admin .mc :focus-visible,.cz-admin .merch-search button:focus-visible {outline-color:var(--pine)}
+.cz-admin .cz-admin-search.merch-search {width:min(690px,calc(100vw - 24px)); border:none; border-radius:19px; background:white; box-shadow:0 22px 80px #142c2520; max-height:88dvh}
+.merch-search .cz-search-input {padding:12px 17px}
+.merch-search .cz-search-input input {font-size:17px; min-width:0; outline:none}
+.merch-search .ms-scopes {display:flex; gap:18px; margin:0 18px; border-bottom:1px solid var(--rule)}
+.merch-search .ms-scopes label {display:none}
+.merch-search .ms-scopes button {font-size:13px}
+.merch-search .ms-result {display:flex; align-items:center; margin:2px 6px; border-radius:10px}
+.merch-search .ms-result:has([aria-selected=true]) {background:var(--soft)}
+.merch-search .ms-result [role=option] {min-width:0; flex:1; font-size:14px; background:none; border-radius:10px}
+.merch-search .ms-result img {object-fit:contain; background:white; border-radius:8px; padding:3px}
+.merch-search .ms-result [role=option] small {font-size:13px}
+.merch-search .ms-stock {background:white; color:var(--pine); border:1px solid var(--edge); padding:8px; border-radius:9px; margin-right:10px; display:flex; gap:4px; align-items:center}
+@media(min-width:1050px){
+ .cz-admin.ax-shell .cz-admin-bar .cz-admin-search-trigger {width:min(33vw,400px); margin-inline:auto; min-height:39px; background:#f6f8f7; border-radius:10px; border:1px solid #e2e9e5; color:#54645d; justify-content:start}
+ .cz-admin .cz-admin-search-trigger kbd {margin-left:auto; background:white}
+ .cz-admin.ax-shell .cz-admin-bar {display:grid; grid-template-columns:1fr auto 1fr; min-height:68px}
+ .cz-admin.ax-shell:has(.mc) .cz-admin-main>main {padding:26px clamp(24px,3.15vw,58px); max-width:1720px; margin:auto}
+ .cz-admin.ax-shell:has(.mc) .cz-admin-nav a {min-height:39px; border-radius:9px}
+}
+@media(max-width:1220px){
+ .cz-admin .mc table.mc-list .mc-extra {display:none}
+ .mc .mc-tabs {gap:15px}
+ .mc .mc-tabs button {font-size:13px}
+ .cz-admin .mc table.mc-list :is(td,th) {padding:10px 7px}
+ .cz-admin .mc .mc-metrics .ax-metric {padding-inline:12px}
+}
+@media(max-width:1060px){
+ .mc .mc-tabs {display:none}
+ .cz-admin .mc .mc-filters .mc-select-tabs {display:block}
+ .cz-admin .mc .mc-search {max-width:100%; flex:1 0 100%}
+ .cz-admin .mc .mc-filters select {max-width:100%; flex:1; text-overflow:ellipsis}
+ .mc .mc-filters {gap:8px}
+ .cz-admin .mc table.mc-list {font-size:13px}
+ .cz-admin .mc .mc-metrics {grid-template-columns:1fr 1fr}
+ .cz-admin .mc .mc-metrics .ax-metric:nth-child(odd) {border:0; padding-left:0}
+}
+@media(max-width:940px){
+ .cz-admin .mc table.mc-list, .cz-admin .mc.is-edit table.mc-list, .cz-admin .mc table.mc-list tbody {display:block; min-width:0; width:100%}
+ .cz-admin .mc table.mc-list thead {display:none}
+ .cz-admin .mc table.mc-list tr {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:15px 0; border-top:1px solid var(--rule); align-items:center}
+ .cz-admin .mc table.mc-list tr td {display:block; min-width:0; padding:0; border:0; background:none; white-space:normal; overflow-wrap:anywhere}
+ .cz-admin .mc table.mc-list .mc-identity,.cz-admin .mc.mc-inventory table.mc-list .mc-identity {width:100%; grid-column:1/-1}
+ .cz-admin .mc table.mc-list .mc-num {text-align:left; font-size:clamp(12px,3.45vw,14px)}
+ .cz-admin .mc table.mc-list .mc-num:before {display:block; content:attr(data-label); color:var(--muted); font-size:12px; margin-bottom:3px}
+ .cz-admin .mc table.mc-list .mc-end {grid-column:2/-1; justify-self:end}
+ .cz-admin .mc table.mc-list .mc-provider {grid-column:2/-1}
+ .cz-admin .mc table.mc-list .mc-state {grid-column:1; white-space:nowrap}
+ .cz-admin .mc .mc-list .mc-end>button {background:var(--mist); margin-left:6px; padding:0 11px; min-width:44px; height:42px}
+ .cz-admin .mc .mc-list .mc-end .inventory-actions {display:flex; justify-content:end}
+ .cz-admin .mc table.mc-list .mc-extra {display:none}
+ .cz-admin .mc .inventory-pagination {display:flex; flex-wrap:wrap; gap:8px}
+ .cz-admin .mc .inventory-pagination select {width:auto}
+}
+@media(max-width:650px){
+ .cz-admin .mc > .ax-page-header {display:flex; flex-direction:column; align-items:flex-start; margin-bottom:14px}
+ .cz-admin .mc > .ax-page-header .ax-actions {display:flex; flex-wrap:wrap; width:100%; gap:7px}
+ .cz-admin .mc > .ax-page-header .ax-actions>* {font-size:13px; width:auto; flex:1; padding:8px; line-height:1.25; min-height:45px; text-align:center}
+ .cz-admin .mc .mc-filters {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:14px 0}
+ .cz-admin .mc .mc-search {grid-column:1/-1}
+ .cz-admin .mc .mc-search input {font-size:16px}
+ .cz-admin .mc .mc-filters select {width:100%; padding:0 6px; font-size:13px}
+ .cz-admin .mc .mc-filters small {display:none}
+ .cz-admin .mc .mc-metrics {margin:16px 0; padding:14px 0}
+ .cz-admin .mc .mc-metrics strong {font-size:16px}
+ .cz-admin .mc .ax-drawer-backdrop .ax-drawer {padding-inline:14px}
+ .cz-admin .mc .mc-panel :is(.form-grid,.product-form-grid) {grid-template-columns:minmax(0,1fr)}
+ .cz-admin .mc-purchase-form .ax-sale-item-row {grid-template-columns:1fr 2fr}
+ .merch-search .ms-scopes button {display:none}
+ .merch-search .ms-scopes label {display:flex; align-items:center; gap:12px; padding-block:8px}
+ .merch-search .ms-scopes select {border:1px solid var(--edge); border-radius:10px; min-height:40px; padding:6px}
+ .merch-search .cz-search-input input {font-size:16px}
+ .merch-search footer {display:none}
+ .cz-admin .cz-admin-search-trigger>span {display:none}
+}
+
+.cz-admin .mc .mc-panel .stock-adjust-box {grid-column:1/-1; grid-template-columns:1fr 1fr auto; min-width:0}
+.cz-admin .mc .mc-panel .stock-adjust-box input {width:100%; min-width:0}
+.cz-admin .mc .mc-panel .mc-movement {display:flex; gap:15px; align-items:center; justify-content:space-between; padding:16px 0; color:var(--ink); border-bottom:1px solid var(--rule); font-weight:600}
+.mc .mc-movement small {color:var(--muted); display:block; margin-top:3px; font-weight:450}
+.cz-admin .mc .mc-panel .ax-sale-form>.ax-form-main {display:grid; grid-template-columns:minmax(0,1fr)}
+.cz-admin .mc .mc-panel .form-grid.single {grid-template-columns:1fr}
+.cz-admin .mc .mc-panel .form-grid .retail-category-multiselect {grid-column:1/-1}
+@media(max-width:650px) {
+ .cz-admin .mc .mc-panel .stock-adjust-box,.cz-admin .mc .mc-panel .channel-toggle-grid {grid-template-columns:minmax(0,1fr); display:grid}
+ .cz-admin .mc .mc-panel .stock-adjust-box button {width:100%}
+ .cz-admin .mc.mc-inventory > .ax-page-header .ax-actions {display:grid; grid-template-columns:1fr 1fr}
+ .cz-admin .mc.mc-inventory > .ax-page-header .ax-actions button.primary-button {grid-column:1/-1}
+ .cz-admin .mc .inventory-actions button {min-height:40px}
+}
+@media(min-width:1050px) {
+ .cz-admin.ax-shell:has(.mc) .cz-admin-main>.mc {padding-inline:0}
+ .cz-admin.ax-shell:has(.mc) #cz-admin-content>.mc {padding-inline:0}
+}

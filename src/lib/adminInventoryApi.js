@@ -99,7 +99,7 @@ export async function getInventoryProducts() {
   requireSupabase()
   const [products, details, suppliers] = await Promise.all([
     allPages(supabase.from('products')
-      .select('id,name,slug,barcode,brand,model,cost_price,wholesale_price,suggested_price,stock_quantity,reserved_stock_quantity,available_stock_quantity,internal_status,public_stock_status,main_image_url,created_at')
+      .select('id,name,slug,barcode,brand,model,cost_price,trade_price,wholesale_price,suggested_price,stock_quantity,reserved_stock_quantity,available_stock_quantity,internal_status,public_stock_status,main_image_url,created_at')
       .order('name').order('id')),
     getProductAdminDetailsList(),
     allPages(supabase.from('suppliers').select('id,name,contact_name,phone,email,city,is_active').order('name').order('id'))
@@ -371,4 +371,15 @@ export async function setSupplierActive(id, isActive) {
     .single()
   if (error) throw readableError(error, 'No se pudo actualizar el proveedor.')
   return data
+}
+
+// One extra row lets the history drawer decide whether to offer another page.
+export async function getRecentInventoryHistory(page) {
+  requireSupabase()
+  const {data,error}=await supabase.from('inventory_movements')
+    .select('id,created_at,product_id,quantity_delta,movement_type,product:products(name)')
+    .order('created_at',{ascending:false}).order('id',{ascending:false})
+    .range(page*25,page*25+25)
+  if(error)throw error
+  return data||[]
 }

@@ -88,8 +88,9 @@ function statusFromProduct(product) {
   return 'active'
 }
 
-export function ProductForm() {
-  const { id } = useParams()
+export function ProductForm({productId,onSaved}={}) {
+  const {id:routeId}=useParams()
+  const id=productId||routeId
   const editing = Boolean(id)
   const navigate = useNavigate()
   const [form, setForm] = useState(initial)
@@ -335,9 +336,11 @@ export function ProductForm() {
       }
       if (savedProduct.mainImageCleanupWarning?.code === MAIN_IMAGE_CLEANUP_WARNING.code) {
         window.alert(MAIN_IMAGE_CLEANUP_WARNING.message)
+        if(onSaved){onSaved(savedProduct);return}
         navigate('/admin/productos')
         return
       }
+      if(onSaved){onSaved({...savedProduct,barcode:payload.barcode});return}
       navigate('/admin/productos', { state: { savedProduct: { id:savedProduct.id, name:form.name, barcode:payload.barcode } } })
     } catch (err) {
       const fallbackMessage = editing ? 'Error al actualizar producto' : 'Error al guardar producto'
@@ -410,7 +413,7 @@ export function ProductForm() {
         movement_type: delta > 0 ? 'adjustment_in' : 'adjustment_out',
         quantity: Math.abs(delta),
         reason: 'Ajuste desde producto',
-        notes: `Stock fisico real: ${target}`,
+        notes: `Stock físico real: ${target}`,
         unit_cost_snapshot: form.cost_price
       })
       await refreshProductStock(id)
@@ -421,11 +424,11 @@ export function ProductForm() {
 
   return (
     <div className="admin-page ax-page">
-      <AdminPageHeader
+      {!onSaved&&<AdminPageHeader
         eyebrow="Productos"
         title={editing ? 'Editar producto' : 'Agregar producto'}
         actions={<Link className="secondary-button" to="/admin/productos">Volver</Link>}
-      />
+      />}
       {error && <div className="error-box">{error}</div>}
 
       <form className="product-form ax-sale-form" onSubmit={submit}>
@@ -526,22 +529,22 @@ export function ProductForm() {
               <span>Inventario</span>
               <strong>{Number(form.stock_quantity || 0)} fisico</strong>
               <small>{Number(form.reserved_stock_quantity || 0)} reservado - {Number(form.available_stock_quantity ?? form.stock_quantity ?? 0)} disponible</small>
-              {editing ? <Link className="secondary-button" to={`/admin/inventario/${id}`}>Gestionar inventario</Link> : <small>Disponible despues de guardar el producto.</small>}
+              {editing ? <Link className="secondary-button" to={`/admin/inventario/${id}`}>Gestionar inventario</Link> : <small>Disponible después de guardar el producto.</small>}
             </div>
             {!editing && (
               <label>Stock inicial
                 <input type="number" min="0" step="1" value={form.initial_stock || ''} onChange={(event) => setField('initial_stock', event.target.value)} placeholder="0" />
-                <small>Al guardar crea un movimiento opening_balance.</small>
+                <small>Se registra como stock inicial al guardar.</small>
               </label>
             )}
             {editing && (
               <div className="stock-adjust-box">
                 <div>
-                  <span>Stock fisico</span>
+                  <span>Stock físico</span>
                   <strong>{Number(form.stock_quantity || 0)}</strong>
                   <small>{Number(form.reserved_stock_quantity || 0)} reservado - {Number(form.available_stock_quantity ?? form.stock_quantity ?? 0)} disponible</small>
                 </div>
-                <label>Stock fisico real
+                <label>Stock físico real
                   <input type="number" min="0" step="1" value={stockAdjustValue} onChange={(event) => setStockAdjustValue(event.target.value)} />
                 </label>
                 <button className="secondary-button" type="button" onClick={adjustPhysicalStock}>Ajustar stock</button>

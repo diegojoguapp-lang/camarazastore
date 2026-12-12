@@ -1,4 +1,4 @@
-import { Search, ShoppingBag, X } from 'lucide-react'
+import { Heart, LayoutGrid, Search, ShoppingBag, X } from 'lucide-react'
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { getDisplayImageUrl, imageFallback } from '../../lib/utils'
@@ -12,8 +12,9 @@ export function StoreHeader({ cartCount, onOpenCart }) {
           <img src="/favicon.png" alt="" width="36" height="36" />
           <span>Camaraza <strong>Store</strong></span>
         </Link>
+        <Link className="sf-favorites" to="/productos?vista=favoritos" aria-label="Favoritos"><Heart size={22}/> <span>Favoritos</span></Link>
         <button className="sf-cart-button" type="button" onClick={onOpenCart} aria-label={`Abrir carrito, ${cartCount} productos`}>
-          <ShoppingBag size={22} />
+          <ShoppingBag size={22} /><b>Mi carrito</b>
           {cartCount > 0 && <span>{cartCount > 99 ? '99+' : cartCount}</span>}
         </button>
       </div>
@@ -42,7 +43,7 @@ export function CategoryRail({ categories }) {
   const visible = categories?.filter((item) => Number(item.product_count || 0) > 0)
   return (
     <nav className="sf-category-rail" aria-label="Categorías">
-      <Link className="sf-category-all" to="/productos"><span><strong>Todos</strong></span><strong>Todos</strong></Link>
+      <Link className="sf-category-all" to="/productos"><span><LayoutGrid size={22}/></span><strong>Todos</strong></Link>
       {(visible || []).map((category) => (
         <Link key={category.id || category.slug} to={`/categoria/${category.slug}`}>
           <span><img src={getDisplayImageUrl(category.image_url, { width: 144, height: 144, resize: 'contain' })} alt="" width="72" height="72" loading="lazy" decoding="async" onError={imageFallback} /></span>
@@ -58,7 +59,7 @@ export function StoreFooter() {
     <footer className="sf-footer">
       <div>
         <strong>Camaraza Store</strong>
-        <p>Electronica, tecnologia y mas.</p>
+        <p>Electrónica, tecnología y más.</p>
       </div>
       <div>
         <span>{STORE_COPY.delivery}.</span>

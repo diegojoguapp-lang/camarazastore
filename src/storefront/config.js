@@ -1,17 +1,17 @@
 export const STORE_NAME = 'Camaraza Store'
 export const STORE_ORIGIN = 'https://www.camarazastore.com'
-const WARRANTY_COPY = '48 horas por falla de fabrica'
-const DELIVERY_COPY = 'Envios coordinados por WhatsApp'
+const WARRANTY_COPY = '48 horas por falla de fábrica'
+const DELIVERY_COPY = 'Envíos coordinados por WhatsApp'
 
 export const STORE_COPY = {
-  tagline: 'Electronica, tecnologia y mas',
+  tagline: 'Electrónica, tecnología y más',
   delivery: 'Delivery a coordinar por WhatsApp',
   payment: 'Forma de pago a coordinar por WhatsApp',
   defaultWarranty: WARRANTY_COPY,
   trust: [
     { key: 'delivery', title: 'Delivery', text: DELIVERY_COPY },
-    { key: 'warranty', title: 'Garantia', text: WARRANTY_COPY },
-    { key: 'support', title: 'Atencion directa', text: 'Consultanos por WhatsApp' }
+    { key: 'warranty', title: 'Garantía', text: WARRANTY_COPY },
+    { key: 'support', title: 'Atención directa', text: 'Consultanos por WhatsApp' }
   ]
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2 } from 'lucide-react'
 import { AdminDataTable, AdminPageHeader, DateCell, MoneyCell, StickySummary } from '../../components/AdminUX'
@@ -7,8 +7,9 @@ import { confirmPurchase, getPurchase } from '../../lib/adminPurchasesApi'
 
 import { eanBars, printBarcodeLabels } from '../../lib/barcode'
 
-export function PurchaseDetail() {
-  const { id } = useParams()
+export function PurchaseDetail({purchaseId,onConfirmed,onClose}={}) {
+  const { id: routeId } = useParams()
+  const id = purchaseId || routeId
   const [labelCounts, setLabelCounts] = useState({})
   const navigate = useNavigate()
   const [purchase, setPurchase] = useState(null)
@@ -20,7 +21,7 @@ export function PurchaseDetail() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       setLoading(true)
       const [purchaseData, accountRows] = await Promise.all([getPurchase(id), getFinancialAccounts()])
@@ -31,9 +32,9 @@ export function PurchaseDetail() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [id])
 
-  useEffect(() => { load() }, [id])
+  useEffect(() => { load() }, [load])
 
   const submitConfirm = async (event) => {
     event.preventDefault()
@@ -42,6 +43,7 @@ export function PurchaseDetail() {
       setError('')
       await confirmPurchase({ purchase_id: id, register_payment: registerPayment, financial_account_id: accountId })
       setMessage('Compra confirmada. Stock actualizado.')
+      onConfirmed?.()
       await load()
     } catch (err) {
       setError(err.message || 'No se pudo confirmar la compra.')
@@ -62,12 +64,12 @@ export function PurchaseDetail() {
 
   return (
     <div className="admin-page ax-page">
-      <AdminPageHeader
+      {purchaseId?<h2>{purchase.supplier?.name || 'Sin proveedor'} · <DateCell value={purchase.purchase_date}/></h2>:<AdminPageHeader
         eyebrow="Compra"
         title={purchase.supplier?.name || 'Sin proveedor'}
         description={purchase.purchase_date}
         actions={<Link className="secondary-button" to="/admin/compras"><ArrowLeft size={16} /> Volver</Link>}
-      />
+      />}
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
       {purchase.status === 'confirmed' && !purchase.payment_registered && <div className="warning-box">Pago no registrado en finanzas.</div>}
@@ -97,7 +99,7 @@ export function PurchaseDetail() {
         >
           {purchase.status === 'draft' ? (
             <form className="ax-drawer-form" onSubmit={submitConfirm}>
-              <label className="checkbox-label"><input type="checkbox" checked={registerPayment} onChange={(e) => setRegisterPayment(e.target.checked)} /> Registrar tambien el pago</label>
+              <label className="checkbox-label"><input type="checkbox" checked={registerPayment} onChange={(e) => setRegisterPayment(e.target.checked)} /> Registrar también el pago</label>
               {registerPayment && (
                 <label>Cuenta
                   <select value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
@@ -106,10 +108,10 @@ export function PurchaseDetail() {
                   </select>
                 </label>
               )}
-              <button className="primary-button" type="submit" disabled={saving}><CheckCircle2 size={16} /> {saving ? 'Confirmando...' : 'Confirmar recepción'}</button>
+              <button className="primary-button" type="submit" disabled={saving || (registerPayment && !accountId)}><CheckCircle2 size={16} /> {saving ? 'Confirmando...' : 'Confirmar recepción'}</button>
             </form>
           ) : (
-            <button className="secondary-button" type="button" onClick={() => navigate('/admin/compras')}>Volver a compras</button>
+            <button className="secondary-button" type="button" onClick={onClose || (() => navigate('/admin/compras'))}>Volver a compras</button>
           )}
         </StickySummary>
       </div>

@@ -28,9 +28,12 @@ export async function adminGlobalSearch(term) {
   requireSupabase()
   const clean = String(term || '').trim()
   if (clean.length < 2) return []
-  const { data, error } = await supabase.rpc('admin_business_search', { p_term: clean })
+  let { data, error } = await supabase.rpc('admin_catalog_search', { p_term: clean })
+  if (['PGRST202','42883'].includes(error?.code)) {
+    ;({data,error}=await supabase.rpc('admin_business_search',{p_term:clean}))
+  }
   if (error) throw error
-  const rows = data || []
+  const rows = (data || []).filter((row,i,all)=>all.findIndex(r=>r.result_id===row.result_id&&r.result_type===row.result_type)===i)
   const ticket = clean.match(/^ticket\s*#?\s*(\d{1,12})$/i)
   if (ticket) {
     const receipts = await supabase.rpc('pos_receipts', {p_number:Number(ticket[1])})
@@ -40,6 +43,7 @@ export async function adminGlobalSearch(term) {
     if (sale.error) throw sale.error
     if (sale.data) return [{result_type:'venta', result_id:sale.data.id, title:'Ticket n.º ' + sale.data.sale_number, subtitle:sale.data.product_name_snapshot, path:'/admin/ventas/' + sale.data.id}, ...rows.filter(row => row.result_id !== sale.data.id)]
   }
+  if (rows.some(row=>row.photo!==undefined))return rows
   if (!/^[\w.-]{2,64}$/.test(clean)) return rows
   const [barcodes, skus] = await Promise.all([
     supabase.from('products').select('id,name,barcode').eq('barcode', clean).limit(4),

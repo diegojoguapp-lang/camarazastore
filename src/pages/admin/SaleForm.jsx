@@ -195,8 +195,11 @@ export function SaleForm() {
         if (!product || !details?.publish_to_retail || !(details.retail_price > 0)) throw new Error('Un artículo ya no está publicado con precio minorista. Revisá el pedido con el cliente.')
         return {...itemFromProduct({...product,admin_details:details}, 'direct'),quantity:Number(quantity)}
       })
-      setSaleForm(previous=>({...previous,sale_type:'direct',reseller_id:'',customer_id:'',items}))
       const extract = key => webText.split(/\r?\n/).find(line=>line.startsWith(key))?.slice(key.length).trim() || ''
+      const method = ({'Retiro en el local':'pickup',Delivery:'delivery',Encomienda:'shipping'})[extract('Entrega: ')]
+      setSaleForm(previous=>({...previous,sale_type:'direct',reseller_id:'',customer_id:'',items,
+        fulfillment_type:method || 'delivery',delivery_charged:0,delivery_city:extract('Ciudad/Zona: '),
+        delivery_reference:'',admin_notes:extract('Nota: ')}))
       setCustomerForm({...emptyCustomer,full_name:extract('Nombre: '),phone:extract('WhatsApp: '),city:extract('Ciudad/Zona: ')})
       setWebReference(reference)
       setWebText('')

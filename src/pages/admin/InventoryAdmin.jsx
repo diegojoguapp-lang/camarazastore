@@ -1,12 +1,13 @@
-import { matchesWords } from '../../lib/recordSearch'
+import { rank, findProducts } from '../../lib/catalogSearch'
+import { MerchTools, MerchDrawer } from './Merchandise'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Edit3, Eye, EyeOff, History, MoreHorizontal, Package, Plus, Save, Search, SlidersHorizontal, X } from 'lucide-react'
-import { AdminMetric, AdminModal, AdminPageHeader, AdminStatusBadge, Drawer, FilterToolbar, MoneyCell } from '../../components/AdminUX'
+import { Edit3, Eye, EyeOff, History, MoreHorizontal, Package, Plus, Save, SlidersHorizontal, X } from 'lucide-react'
+import { AdminMetric, AdminModal, AdminPageHeader, AdminStatusBadge, Drawer, MoneyCell } from '../../components/AdminUX'
 import {
   bulkUpdateInventoryProducts,
   createInventoryMovement,
-  getInventoryLocations,
+  getInventoryLocations, getRecentInventoryHistory, movementTypeLabel,
   getInventoryProducts,
   getSuppliers,
   inventoryStatus,
@@ -16,7 +17,7 @@ import {
 import { formatGs, imageFallback } from '../../lib/utils'
 
 const pageSize = 50
-const emptyMovement = { product_id: '', movement_type: 'manual_entry', quantity: '', reason: 'Entrada de mercaderia', notes: '' }
+const emptyMovement = { product_id: '', movement_type: 'manual_entry', quantity: '', reason: 'Entrada de mercadería', notes: '' }
 const emptySupplierForm = { name: '', contact_name: '', phone: '', email: '', city: '' }
 
 function movementSign(type) {
@@ -61,13 +62,42 @@ function isDraftChanged(product, draft) {
     Boolean(draft.inventory_hidden) !== Boolean(product.admin_details?.inventory_hidden)
 }
 
+function MovementHistory({onClose}) {
+  const [rows,setRows]=useState([])
+  const [page,change]=useState(0)
+  const [error,fail]=useState('')
+  const [busy,wait]=useState(true)
+  useEffect(()=>{
+    let live=true
+    wait(true)
+    fail('')
+    getRecentInventoryHistory(page).then(data=>{if(live)setRows(data)})
+      .catch(reason=>{if(live)fail(reason.message)})
+      .finally(()=>{if(live)wait(false)})
+    return ()=>{live=false}
+  },[page])
+  return <MerchDrawer title="Historial de inventario" onClose={onClose}>
+    <div className="mc-options">
+      <button disabled={!page||busy} onClick={()=>change(page-1)}>Anterior</button>
+      <button disabled={rows.length<=25||busy} onClick={()=>change(page+1)}>Siguiente</button>
+    </div>
+    {error?<p role="alert">{error}</p>:busy?<p>Cargando…</p>:!rows.length?<p>Todavía no hay movimientos.</p>:
+      rows.slice(0,25).map(row=><Link key={row.id} to={'/admin/inventario/'+row.product_id} className="mc-movement">
+        <span>{row.product?.name||'Producto'}<small>{movementTypeLabel(row.movement_type)} · {new Date(row.created_at).toLocaleString('es-PY',{timeZone:'America/Asuncion'})}</small></span>
+        <b className={row.quantity_delta<0?'ax-negative':'ax-positive'}>{row.quantity_delta>0?'+':''}{row.quantity_delta}</b>
+      </Link>)}
+  </MerchDrawer>
+}
+
 export function InventoryAdmin() {
+  const [movementQuery,searchMovement]=useState('')
+  const [historyOpen,setHistory]=useState(false)
   const [products, setProducts] = useState([])
   const [suppliers, setSuppliers] = useState([])
   const [locations, setLocations] = useState([])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('all')
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [supplierId, setSupplierId] = useState(params.get('proveedor') || 'all')
   const [sort, setSort] = useState('name_asc')
   const [page, setPage] = useState(1)
@@ -107,6 +137,21 @@ export function InventoryAdmin() {
   }
 
   useEffect(() => { load() }, [])
+  useEffect(() => {
+    const id = params.get('movimiento')
+    if (loading || !id) return
+    const target = products.find(p => p.id === id)
+    if (id === 'nuevo' || target) {
+      setMovementForm({ ...emptyMovement, product_id: target?.id || '' })
+      setDrawerOpen(true)
+    } else setError('No encontramos el producto para este movimiento.')
+    const next = new URLSearchParams(params)
+    next.delete('movimiento')
+    setParams(next, { replace:true })
+  }, [loading, params, products, setParams])
+  useEffect(() => {
+    if (params.has('proveedor')) setSupplierId(params.get('proveedor'))
+  }, [params])
   useEffect(() => { setPage(1) }, [search, status, supplierId, sort])
 
   const counts = useMemo(() => products.reduce((acc, product) => {
@@ -150,7 +195,7 @@ export function InventoryAdmin() {
               status === 'low' ? !hidden && productStatus === 'low' :
                 status === 'incomplete' ? !hidden && (!details.sku || !details.supplier_id) :
                   !hidden
-      return matchesWords(haystack,term) &&
+      return rank(term,haystack) &&
         statusMatch &&
         (supplierId === 'all' || details.supplier_id === supplierId)
     }).sort((a, b) => {
@@ -213,8 +258,8 @@ export function InventoryAdmin() {
       const sku = String(draft.sku || '').trim().toLowerCase()
       if (sku) {
         if (skuOwner.has(sku) && skuOwner.get(sku) !== product.id) {
-          nextErrors[product.id] = 'Codigo duplicado en esta carga.'
-          nextErrors[skuOwner.get(sku)] = 'Codigo duplicado en esta carga.'
+          nextErrors[product.id] = 'Código duplicado en esta carga.'
+          nextErrors[skuOwner.get(sku)] = 'Código duplicado en esta carga.'
         }
         skuOwner.set(sku, product.id)
       }
@@ -295,7 +340,7 @@ export function InventoryAdmin() {
   }
 
   const openMovement = (product, type = 'manual_entry') => {
-    setMovementForm({ ...emptyMovement, product_id: product.id, movement_type: type })
+    setMovementForm({ ...emptyMovement, product_id: product.id, movement_type: type, reason:type==='manual_entry'?emptyMovement.reason:'Ajuste positivo' })
     setMessage('')
     setError('')
     setDrawerOpen(true)
@@ -304,9 +349,11 @@ export function InventoryAdmin() {
   const closeDrawer = () => {
     if (saving) return
     setDrawerOpen(false)
+    searchMovement('')
     setMovementForm(emptyMovement)
   }
 
+  const candidates=movementQuery.trim()?findProducts(products,movementQuery):products
   const selectedProduct = products.find((product) => product.id === movementForm.product_id)
   const movementQuantity = Number(movementForm.quantity || 0)
   const movementQuantityIsInteger = Number.isInteger(movementQuantity)
@@ -342,6 +389,7 @@ export function InventoryAdmin() {
         : product))
       setMessage('Movimiento registrado correctamente.')
       setDrawerOpen(false)
+      searchMovement('')
       setMovementForm(emptyMovement)
     } catch (err) {
       setError(err.message || 'No se pudo registrar el movimiento.')
@@ -395,7 +443,7 @@ export function InventoryAdmin() {
       <img src={product.main_image_url || '/placeholder.svg'} alt={product.name} width="64" height="64" loading="lazy" decoding="async" onError={imageFallback} />
       <span>
         <strong>{product.name}</strong>
-        <em>{[product.brand, product.model].filter(Boolean).join(' ') || 'Sin marca/modelo'}</em>
+        <em>{[product.admin_details?.sku || product.model, product.supplier?.name].filter(Boolean).join(' · ') || 'Sin código'}</em>
       </span>
     </button>
   )
@@ -429,17 +477,18 @@ export function InventoryAdmin() {
   ]
 
   return (
-    <div className="admin-page ax-page ax-inventory-page">
+    <div className={'admin-page ax-page ax-inventory-page mc mc-inventory'+(quickEdit?' is-edit':'')}>
       <AdminPageHeader
-        eyebrow="Catalogo"
+
         title="Inventario"
         actions={quickEdit ? (
           <>
-            <button className="secondary-button" type="button" onClick={cancelQuickEdit} disabled={saving}><X size={16} /> Cancelar edicion</button>
+            <button className="secondary-button" type="button" onClick={cancelQuickEdit} disabled={saving}><X size={16} /> Cancelar edición</button>
             <button className="primary-button" type="button" onClick={saveQuickChanges} disabled={saving || !pendingProducts.length}><Save size={16} /> {saving ? 'Guardando...' : 'Guardar cambios'}</button>
           </>
         ) : (
           <>
+            <button className="secondary-button" type="button" onClick={()=>setHistory(true)}><History size={16}/>Historial</button>
             <button className="secondary-button" type="button" onClick={startQuickEdit}><Edit3 size={16} /> Editar inventario</button>
             <button className="primary-button" type="button" onClick={() => setDrawerOpen(true)}><Package size={16} /> Registrar movimiento</button>
           </>
@@ -448,36 +497,23 @@ export function InventoryAdmin() {
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
 
-      <details className="desk-disclosure"><summary>Totales del inventario</summary><div className="inventory-kpis">
-        <AdminMetric label="Productos" value={counts.all} />
-        <AdminMetric label="Fisico" value={counts.units} />
+      <div className="mc-metrics">
+        <AdminMetric label="Stock físico" value={counts.units} />
         <AdminMetric label="Reservado" value={counts.reserved} />
         <AdminMetric label="Disponible" value={counts.available} />
-        <AdminMetric label="Stock bajo" value={counts.low} />
-        <AdminMetric label="Agotados" value={counts.out} />
-        <AdminMetric label="Valor inventario" value={formatGs(counts.value)} featured />
-      </div></details>
-
-      <FilterToolbar>
-        <label className="ax-search-field"><Search size={15} /><input placeholder="Buscar código, nombre, marca, modelo o proveedor" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-        <div className="ax-quick-filters inventory-tabs">
-          {statusFilters.map(([key, label]) => <button className={status === key ? 'active' : ''} type="button" key={key} onClick={() => setStatus(key)}>{label}</button>)}
-        </div>
-        <label>Proveedor
-          <select value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
-            <option value="all">Todos</option>
-            {supplierOptions.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
-          </select>
-        </label>
-        <label>Orden
-          <select value={sort} onChange={(event) => setSort(event.target.value)}>
-            <option value="name_asc">Nombre</option>
-            <option value="stock_asc">Stock ascendente</option>
-            <option value="stock_desc">Stock descendente</option>
-            <option value="value_desc">Mayor valor</option>
-          </select>
-        </label>
-      </FilterToolbar>
+        <AdminMetric label="Valor del inventario" value={formatGs(counts.value)} />
+      </div>
+      <MerchTools tabs={statusFilters.map(([key,label])=>[key,label.split(' (')[0],counts[key]])}
+        active={status} change={setStatus} supplier={supplierId} selectSupplier={setSupplierId} suppliers={suppliers}
+        query={search} search={setSearch} count={filtered.length+' productos'} hint="Buscar por nombre, código o marca"
+        reset={()=>{setStatus('all');setSupplierId('all');setSearch('');setSort('name_asc')}}>
+        <select aria-label="Orden" value={sort} onChange={(event) => setSort(event.target.value)}>
+          <option value="name_asc">Nombre</option>
+          <option value="stock_asc">Menor stock</option>
+          <option value="stock_desc">Mayor stock</option>
+          <option value="value_desc">Mayor valor</option>
+        </select>
+      </MerchTools>
 
       {quickEdit && (
         <div className="inventory-edit-bar">
@@ -496,29 +532,17 @@ export function InventoryAdmin() {
         {loading && <div className="ax-table-loading">Cargando...</div>}
         {!loading && !visibleRows.length && <div className="ax-empty">No hay productos para mostrar.</div>}
         {!loading && !!visibleRows.length && (
-          <table className="inventory-table">
-            <colgroup>
-              <col className="col-product" />
-              <col className="col-code" />
-              <col className="col-supplier" />
-              <col className="col-money" />
-              <col className="col-stock" />
-              <col className="col-stock" />
-              <col className="col-stock" />
-              <col className="col-status" />
-              <col className="col-actions" />
-            </colgroup>
+          <table className="inventory-table mc-list">
             <thead>
               <tr>
                 <th>Producto</th>
-                <th>Codigo</th>
-                <th>Proveedor</th>
-                <th className="right">Costo</th>
-                <th className="right">Fisico</th>
+                {quickEdit && <><th>Código</th><th>Proveedor</th></>}
+                <th className="right mc-extra">Costo</th>
+                <th className="right">Físico</th>
                 <th className="right">Reservado</th>
                 <th className="right">Disponible</th>
                 <th>Estado</th>
-                <th className="sticky-actions">Acciones</th>
+                <th className="mc-end">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -531,15 +555,14 @@ export function InventoryAdmin() {
                 const rowError = rowErrors[product.id]
                 return (
                   <tr key={product.id} className={`${rowChanged ? 'is-edited' : ''} ${rowError ? 'has-error' : ''}`}>
-                    <td>{renderProductCell(product)}{rowError && <small className="inventory-row-error">{rowError}</small>}</td>
-                    <td>{quickEdit ? <input className="inventory-inline-input" value={draft.sku || ''} placeholder="Codigo" onChange={(event) => updateDraft(product.id, { sku: event.target.value })} /> : (details.sku || <span className="inventory-muted">Sin codigo</span>)}</td>
-                    <td>{quickEdit ? renderSupplierEditor(product) : (product.supplier?.name || <span className="inventory-muted">Sin proveedor</span>)}</td>
-                    <td className="right"><MoneyCell value={product.cost_price} /></td>
-                    <td className="right">{quickEdit ? <input className="inventory-stock-input" type="number" min="0" step="1" value={draft.target_stock} onChange={(event) => updateDraft(product.id, { target_stock: event.target.value })} /> : physical}</td>
-                    <td className="right">{reserved}</td>
-                    <td className="right">{available}</td>
-                    <td><AdminStatusBadge tone={statusTone(currentStatus)}>{inventoryStatusLabel(currentStatus)}</AdminStatusBadge>{details.inventory_hidden && <AdminStatusBadge>Oculto</AdminStatusBadge>}</td>
-                    <td className="sticky-actions">
+                    <td className="mc-identity">{renderProductCell(product)}{rowError && <small className="inventory-row-error">{rowError}</small>}</td>
+                    {quickEdit && <><td className="mc-code"><input className="inventory-inline-input" value={draft.sku || ''} placeholder="Código" onChange={(event) => updateDraft(product.id, { sku: event.target.value })} /></td><td className="mc-provider">{renderSupplierEditor(product)}</td></>}
+                    <td className="right mc-extra"><MoneyCell value={product.cost_price} /></td>
+                    <td className="right mc-num" data-label="Físico">{quickEdit ? <input className="inventory-stock-input" type="number" min="0" step="1" value={draft.target_stock} onChange={(event) => updateDraft(product.id, { target_stock: event.target.value })} /> : physical}</td>
+                    <td className="right mc-num" data-label="Reservado">{reserved}</td>
+                    <td className="right mc-num" data-label="Disponible"><strong>{available}</strong></td>
+                    <td className="mc-state"><AdminStatusBadge tone={statusTone(currentStatus)}>{inventoryStatusLabel(currentStatus)}</AdminStatusBadge>{details.inventory_hidden && <AdminStatusBadge>Oculto</AdminStatusBadge>}</td>
+                    <td className="mc-end">
                       {quickEdit ? (
                         <label className="inventory-hide-toggle">
                           <input type="checkbox" checked={Boolean(draft.inventory_hidden)} onChange={(event) => updateDraft(product.id, { inventory_hidden: event.target.checked })} />
@@ -549,10 +572,10 @@ export function InventoryAdmin() {
                         <div className="inventory-actions">
                           <button type="button" disabled={details.track_inventory === false} onClick={() => openMovement(product, 'manual_entry')}><Plus size={14} /> Entrada</button>
                           <details>
-                            <summary><MoreHorizontal size={16} /></summary>
+                            <summary aria-label={"Más acciones de "+product.name}><MoreHorizontal size={16} /></summary>
                             <div>
                               <button type="button" disabled={details.track_inventory === false} onClick={() => openMovement(product, 'adjustment_in')}><SlidersHorizontal size={14} /> Ajustar stock</button>
-                              <button type="button" onClick={() => setQuickViewProduct(product)}><Eye size={14} /> Vista rapida</button>
+                              <button type="button" onClick={() => setQuickViewProduct(product)}><Eye size={14} /> Vista rápida</button>
                               <Link to={`/admin/inventario/${product.id}`}><History size={14} /> Historial</Link>
                               <Link to={`/admin/productos/${product.id}/editar`}>Editar producto</Link>
                               {details.inventory_hidden
@@ -572,19 +595,33 @@ export function InventoryAdmin() {
       </div>
 
       <div className="inventory-pagination">
-        <span>{filtered.length} productos - Pagina {currentPage} de {pageCount}</span>
+        <span>{filtered.length} productos - Página {currentPage} de {pageCount}</span>
         <div>
           <button type="button" disabled={currentPage <= 1} onClick={() => setPage((prev) => Math.max(1, prev - 1))}>Anterior</button>
           <button type="button" disabled={currentPage >= pageCount} onClick={() => setPage((prev) => Math.min(pageCount, prev + 1))}>Siguiente</button>
         </div>
       </div>
 
-      <Drawer open={drawerOpen} title="Registrar entrada o ajuste" onClose={closeDrawer}>
+      {historyOpen&&<MovementHistory onClose={()=>setHistory(false)}/>}
+      <Drawer open={drawerOpen} title="Registrar movimiento" onClose={closeDrawer}>
         <form className="ax-drawer-form inventory-movement-form" onSubmit={submitMovement}>
+          {error&&<div role="alert" className="error-box">{error}</div>}
+          <label>Buscar producto
+            <input type="search" value={movementQuery} placeholder="Nombre, código o marca"
+              onChange={e=>{
+                searchMovement(e.target.value)
+                setMovementForm(prev=>({...prev,product_id:''}))
+              }}
+              onKeyDown={e=>{
+                if(e.key!=='Enter')return
+                e.preventDefault()
+                if(candidates.length===1)setMovementForm(prev=>({...prev,product_id:candidates[0].id}))
+              }}/>
+          </label>
           <label>Producto
             <select value={movementForm.product_id} onChange={(event) => setMovementForm((prev) => ({ ...prev, product_id: event.target.value }))} required>
-              <option value="">Seleccionar producto</option>
-              {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+              <option value="">{candidates.length?'Seleccionar producto':'Sin coincidencias'}</option>
+              {candidates.map((product) => <option key={product.id} value={product.id}>{product.name} {product.admin_details?.sku}</option>)}
             </select>
           </label>
           {selectedProduct && (
@@ -592,20 +629,20 @@ export function InventoryAdmin() {
               <img src={selectedProduct.main_image_url || '/placeholder.svg'} alt={selectedProduct.name} width="72" height="72" loading="lazy" decoding="async" onError={imageFallback} />
               <div>
                 <strong>{selectedProduct.name}</strong>
-                <span>Codigo: {selectedProduct.admin_details?.sku || 'Sin codigo'}</span>
-                <span>Fisico {selectedStock.physical} - Reservado {selectedStock.reserved} - Disponible {selectedStock.available}</span>
+                <span>Código: {selectedProduct.admin_details?.sku || 'Sin codigo'}</span>
+                <span>Físico {selectedStock.physical} - Reservado {selectedStock.reserved} - Disponible {selectedStock.available}</span>
               </div>
             </div>
           )}
           <label>Tipo
-            <select value={movementForm.movement_type} onChange={(event) => setMovementForm((prev) => ({ ...prev, movement_type: event.target.value }))}>
+            <select value={movementForm.movement_type} onChange={(event) => setMovementForm((prev) => ({ ...prev, movement_type: event.target.value, reason:event.target.selectedOptions[0].text }))}>
               <option value="manual_entry">Entrada</option>
               <option value="adjustment_in">Ajuste positivo</option>
               <option value="adjustment_out">Ajuste negativo</option>
               <option value="manual_exit">Salida manual</option>
             </select>
           </label>
-          <label>Cantidad que ingresa o se ajusta
+          <label>Cantidad de unidades
             <input type="number" min="1" step="1" value={movementForm.quantity} onChange={(event) => setMovementForm((prev) => ({ ...prev, quantity: event.target.value }))} required />
           </label>
           <label>Motivo
@@ -615,28 +652,29 @@ export function InventoryAdmin() {
             <textarea value={movementForm.notes} onChange={(event) => setMovementForm((prev) => ({ ...prev, notes: event.target.value }))} />
           </label>
           <div className={`inventory-stock-result ${nextStock < 0 || nextAvailable < 0 ? 'danger' : ''}`}>
-            <span>Fisico: <strong>{selectedStock.physical}</strong> -&gt; <strong>{selectedProduct ? nextStock : '-'}</strong></span>
+            <span>Físico: <strong>{selectedStock.physical}</strong> -&gt; <strong>{selectedProduct ? nextStock : '-'}</strong></span>
             <span>Disponible: <strong>{selectedStock.available}</strong> -&gt; <strong>{selectedProduct ? nextAvailable : '-'}</strong></span>
           </div>
           {movementForm.quantity && !movementQuantityIsInteger && <div className="error-box">La cantidad debe ser un numero entero.</div>}
           {nextAvailable < 0 && <div className="error-box">No se puede bajar el stock fisico por debajo de lo reservado.</div>}
-          <button className="primary-button" type="submit" disabled={saving || movementBlocked}>{saving ? 'Guardando...' : 'Registrar entrada'}</button>
+          <button className="primary-button" type="submit" disabled={saving || movementBlocked}>{saving ? 'Guardando...' : 'Aplicar movimiento'}</button>
         </form>
       </Drawer>
 
-      <AdminModal open={Boolean(quickViewProduct)} title="Vista rapida" onClose={() => setQuickViewProduct(null)} size="lg" footer={<button className="secondary-button" type="button" onClick={() => setQuickViewProduct(null)}>Cerrar</button>}>
+      <AdminModal open={Boolean(quickViewProduct)} title="Vista rápida" onClose={() => setQuickViewProduct(null)} size="lg" footer={<button className="secondary-button" type="button" onClick={() => setQuickViewProduct(null)}>Cerrar</button>}>
         {quickViewProduct && (
           <div className="inventory-quick-view">
             <img src={quickViewProduct.main_image_url || '/placeholder.svg'} alt={quickViewProduct.name} width="280" height="280" loading="lazy" decoding="async" onError={imageFallback} />
             <div>
               <h3>{quickViewProduct.name}</h3>
               <dl>
-                <div><dt>Codigo</dt><dd>{quickViewProduct.admin_details?.sku || 'Sin codigo'}</dd></div>
+                <div><dt>Código</dt><dd>{quickViewProduct.admin_details?.sku || 'Sin codigo'}</dd></div>
                 <div><dt>Proveedor</dt><dd>{quickViewProduct.supplier?.name || 'Sin proveedor'}</dd></div>
                 <div><dt>Costo</dt><dd>{formatGs(quickViewProduct.cost_price)}</dd></div>
-                <div><dt>Precio mayorista</dt><dd>{formatGs(quickViewProduct.wholesale_price)}</dd></div>
+                <div><dt>Precio mayorista</dt><dd>{quickViewProduct.trade_price ? formatGs(quickViewProduct.trade_price) : "—"}</dd></div>
+                <div><dt>Base de reventa</dt><dd>{formatGs(quickViewProduct.wholesale_price)}</dd></div>
                 <div><dt>Precio minorista</dt><dd>{quickViewProduct.admin_details?.retail_price ? formatGs(quickViewProduct.admin_details.retail_price) : '-'}</dd></div>
-                <div><dt>Fisico</dt><dd>{stockNumbers(quickViewProduct).physical}</dd></div>
+                <div><dt>Físico</dt><dd>{stockNumbers(quickViewProduct).physical}</dd></div>
                 <div><dt>Reservado</dt><dd>{stockNumbers(quickViewProduct).reserved}</dd></div>
                 <div><dt>Disponible</dt><dd>{stockNumbers(quickViewProduct).available}</dd></div>
               </dl>
