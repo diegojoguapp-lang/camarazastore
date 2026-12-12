@@ -9,18 +9,43 @@ import react from '@vitejs/plugin-react'
 import { transport as operations } from './operations-ui-fixtures.js'
 import { transport as business } from './business-ui-fixtures.js'
 
+const sampleMovements = [
+  {id:'movement',sale_number:905,source_type:'sale',source_id:'ret-qa',amount:50000,movement_type:'sale_income',
+    direction:'income',movement_operator:'Caja QA',order_creator:'Ventas QA',occurred_at:'2026-12-06T12:22:12Z',
+    order_created_at:'2026-12-06T11:19:20Z',account_id:'a1',account:{id:'a1',name:'Efectivo'}},
+  ...[[7,'income',210000],[7,'expense',85000],[8,'expense',400000],[9,'income',285000],[10,'expense',115000],[11,'income',345000]]
+    .map(([day,direction,amount],i)=>({id:'sample-'+i,source_type:'manual',amount,direction,account_id:'a1',
+      account:{id:'a1',name:'Efectivo'},description:direction==='income'?'Cobro en caja':'Pago registrado',
+      movement_type:'manual_'+direction,occurred_at:'2026-12-'+String(day).padStart(2,'0')+'T14:00:00Z'}))
+]
+
 const backend = `
 import { supabase as operations } from 'qa-operations'
 import { supabase as business } from 'qa-business'
 export const isSupabaseConfigured = true
-export const supabase = { ...operations, async rpc(name,args) {
+const monthPrefix=new Date().toISOString().slice(0,7)
+const trendRows=[[2,210000,95000],[5,285000,134000],[10,345000,157000]].map(([day,total_collected,camaraza_net_profit])=>({
+  delivered_at:monthPrefix+'-'+String(day).padStart(2,'0')+'T13:00:00Z',total_collected,camaraza_net_profit}))
+const defaults=[['rent','Alquiler',900000,10],['loan','Cuota comercial',1450000,19],['light','Electricidad',350000,22],['other','Otros gastos',180000,null]].map(
+  ([item_key,name,amount,due_by])=>({item_key,name,amount,due_by,revision:'qa-version',from_month:monthPrefix+'-01'}))
+const entries=[{id:'p1',kind:'expense',item_key:'light',description:'Pago de electricidad',day:monthPrefix+'-05',amount:350000},
+  {id:'p2',kind:'expense',item_key:'rent',description:'Pago parcial de alquiler',day:monthPrefix+'-08',amount:400000}]
+export const supabase = { ...operations, from(name) {
+  const original=operations.from(name)
+  if(name!=='sales')return original
+  return {select(fields){
+    if(!fields.includes('delivered_at,total_collected,camaraza_net_profit'))return original.select(fields)
+    const builder={eq:()=>builder,gte:()=>builder,lt:()=>builder,order:()=>builder,range:async()=>({data:trendRows})}
+    return builder
+  }}
+}, async rpc(name,args) {
   if(name==='admin_monthly_finance_plan') {
-    const items=JSON.parse(sessionStorage.getItem('qa-plan-'+args.p_month)||'[]')
-    return {data:{today:args.p_month,orders:2,revenue:100000,contribution:25000,items,entries:[]}}
+    const items=JSON.parse(sessionStorage.getItem('qa-plan-'+args.p_month)||JSON.stringify(defaults))
+    return {data:{today:args.p_month.slice(0,7)+'-12',orders:3,revenue:840000,contribution:386000,items,entries}}
   }
   if(name==='admin_save_finance_plan_item') {
     const key='qa-plan-'+args.p_month
-    const items=JSON.parse(sessionStorage.getItem(key)||'[]').filter(item=>item.item_key!==args.p_key)
+    const items=JSON.parse(sessionStorage.getItem(key)||JSON.stringify(defaults)).filter(item=>item.item_key!==args.p_key)
     items.push({item_key:args.p_key,from_month:args.p_month,revision:'qa-version',name:args.p_name,
       amount:args.p_amount,due_from:args.p_from,due_by:args.p_by})
     sessionStorage.setItem(key,JSON.stringify(items))
@@ -53,6 +78,7 @@ export const supabase = { ...operations, async rpc(name,args) {
   if(['admin_ensure_commission_batches','admin_get_reseller_commission_overview','admin_get_sunday_commission_warnings'].includes(name)) return {data:[]}
   if(name==='admin_set_commission_calendar') { window.__calendarChange=args; return {data:null} }
   if(name === 'admin_drawer_funds') return {data:[]}
+  if(name === 'get_admin_finance_dashboard') return {data:{month_income:840000,month_expense:750000,month_net_profit:-364000}}
   if(name === 'get_admin_business_dashboard') return business.rpc(name,args)
   if(name === 'admin_commission_balances_v2') return {data:[{available:120000}]}
   if(name === 'admin_business_search') return {data: args.p_term === 'cliente externo' ?
@@ -69,7 +95,7 @@ const server = await createServer({configFile:false, envDir:false, cacheDir:'nod
   load(id) {
     if (id==='\0qa-backend') return backend
     if (id==='\0qa-operations') return operations.replace("role:'reseller'", "role:sessionStorage.getItem('qa-role') || 'admin'")
-        .replace('financial_movements:[]', "financial_movements:[],admin_movement_details:[{id:'movement',sale_number:905,source_type:'sale',source_id:'ret-qa',amount:50000,movement_type:'sale_income',direction:'income',movement_operator:'Caja QA',order_creator:'Ventas QA',occurred_at:'2026-12-06T12:22:12Z',order_created_at:'2026-12-06T11:19:20Z',account:{id:'a1',name:'Efectivo'}}]")
+        .replace('financial_movements:[]', 'financial_movements:[],admin_movement_details:'+JSON.stringify(sampleMovements))
         .replace('const tables={sales:rows', "const tables={products:[{id:'bb000000-0000-0000-0000-000000000002',name:'Producto de prueba',internal_status:'active',admin_details:{publish_to_retail:true,retail_price:50000}}],sales:rows")
         .replace("operation_date:day", "operation_date:day,created_at:day+'T14:30:00Z'")
         .replace('cash_sessions:[]', "cash_sessions:[{id:'turn-qa',status:'open',opened_by:'r1',account:{name:'Efectivo'}}]")
@@ -145,7 +171,22 @@ try {
     await open('/admin/meta-mensual')
     await until("document.querySelector('.plan-highlight strong')")
     assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'),'Meta mensual overflow '+width)
+    await until("document.querySelector('.fin-line') && document.querySelector('.fin-checklist s')?.textContent==='Electricidad'")
+    const capture = async name => {
+      const shot=await send('Page.captureScreenshot',{format:'png'})
+      await writeFile(join(profile,name+'-'+width+'.png'),Buffer.from(shot.data,'base64'))
+    }
+    await capture('meta')
     if (width === 1366) {
+      const bottom = await evaluate("Math.ceil(document.querySelector('.fin-commitments').getBoundingClientRect().bottom + scrollY + 20)")
+      const full = await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,
+        clip:{x:0,y:0,width,height:bottom,scale:1}})
+      await writeFile(join(profile,'meta-completa.png'),Buffer.from(full.data,'base64'))
+      await click('.fin-trend .fin-switch button:last-child')
+      await until("document.querySelector('.fin-trend-number b')?.textContent.includes('840.000')")
+      await click('.fin-list-switch button:last-child')
+      assert.equal(await evaluate("document.querySelectorAll('.fin-checklist li').length"),1)
+      await click('.fin-list-switch button:first-child')
       await click('.plan-heading .primary-button')
       await until("document.querySelector('dialog[open] form')")
       await type('dialog input[maxlength]','Cuota de prueba')
@@ -156,7 +197,19 @@ try {
       await until("document.querySelector('dialog[open] input[min=\"0\"]')?.value === '40000'")
       await type('dialog input[min="0"]','50000')
       await click('dialog form button')
-      await until("!document.querySelector('dialog[open]') && document.querySelector('.monthly-plan tbody')?.innerText.includes('50.000')")
+      await until("!document.querySelector('dialog[open]') && document.querySelector('.fin-checklist')?.innerText.includes('50.000')")
+    }
+    for (const [href,ready,name] of [['/admin/finanzas','.fin-distribution','cuentas'],['/admin/finanzas?vista=movimientos','.fin-bars button','movimientos']]) {
+      await click('.fin-tabs a[href="'+href+'"]')
+      await until('document.querySelector('+JSON.stringify(ready)+')')
+      assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'),name+' overflow '+width)
+      await capture(name)
+      if(name==='movimientos'){
+        await click('.fin-bars button')
+        assert.match(await evaluate("document.querySelector('.fin-flow-detail').textContent"),/50.000/)
+        await type('input[placeholder="Buscar movimientos"]','sin coincidencia')
+        await until("!document.querySelector('.fin-bars') && document.querySelector('.fin-flow .fin-empty')")
+      }
     }
     await open('/admin')
     await until("document.querySelector('.cz-admin .business-goal')")

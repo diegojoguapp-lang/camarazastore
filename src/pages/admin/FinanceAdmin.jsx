@@ -2,10 +2,12 @@ import { matchesWords } from '../../lib/recordSearch'
 import { businessDate } from '../../lib/operationDates'
 import { saleCode } from '../../lib/businessOperations'
 import { formatDatePy } from '../../lib/dateUtils'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowDownLeft, ArrowUpRight, Landmark, Plus, Repeat, Search } from 'lucide-react'
-import { AdminDataTable, AdminMetric, AdminModal, AdminPageHeader, FilterToolbar, MoneyCell } from '../../components/AdminUX'
+import { AdminDataTable, AdminModal, AdminPageHeader, FilterToolbar, MoneyCell } from '../../components/AdminUX'
+import { AccountIdentity, AccountsOverview, FinanceTabs, FlowChart } from './FinanceVisuals'
+import { movementFlow } from '../../lib/financeCharts'
 import { createAccountTransfer, createManualMovement, getFinancialAccounts, getDrawerFunds, getFinancialDashboard, getFinancialMovements, saveFinancialAccount } from '../../lib/adminFinanceApi'
 import { formatGs } from '../../lib/utils'
 import { getCollectionSettings, operationRpc } from '../../lib/operationApi'
@@ -44,14 +46,14 @@ export function FinanceAdmin() {
   const [accountScope, setAccountScope] = useState('active')
   const generation=useRef(0)
 
-  const load = async () => {
+  const load = useCallback(async () => {
     const token=++generation.current
     try {
       setLoading(true)
       const [dashboardData, accountRows, movementRows, settings, funds] = await Promise.all([
         getFinancialDashboard().catch(() => ({})),
         getFinancialAccounts(),
-        showMovements ? getFinancialMovements({...filters, search:'', expenseId, saleId}) : [], getCollectionSettings(), getDrawerFunds()
+        showMovements ? getFinancialMovements({expenseId, saleId}) : [], getCollectionSettings(), getDrawerFunds()
       ])
       if(token!==generation.current) return
       setError('')
@@ -61,18 +63,28 @@ export function FinanceAdmin() {
         const fund = assigned.get(account.id)
         return {...account, current_balance:fund?.account_total ?? account.current_balance, inDrawer:Number(fund?.in_drawer || 0), legacyTurn:fund?.uses_float === false}
       }))
-      setMovements(movementRows)
+      setMovements(movementRows.map(r=>({...r,business_day:businessDate(r.occurred_at)})))
       setDefaults(settings)
     } catch (err) {
       if(token===generation.current) setError(err.message || 'No se pudieron cargar las finanzas.')
     } finally {
       if(token===generation.current) setLoading(false)
     }
-  }
+  }, [expenseId,saleId,showMovements])
 
-  useEffect(() => { load(); return ()=>{generation.current++} }, [expenseId,saleId,showMovements])
+  useEffect(() => { load() }, [load])
 
   const activeAccounts = accounts.filter((account) => account.is_active)
+  const visibleAccounts = accounts.filter(a=>accountScope==='all' || (accountScope==='active' ? a.is_active : !a.is_active))
+  const visibleMovements = useMemo(()=>{
+    const scoped = movements.filter(r=>(!filters.account_id || r.account_id===filters.account_id) &&
+      (!filters.direction || r.direction===filters.direction) &&
+      (!period.from || r.business_day>=period.from) && (!period.to || r.business_day<=period.to) &&
+      (!period.source || (r.transfer_id ? 'transfer' : r.source_type==='pos_split' ? 'sale' : r.source_type)===period.source))
+    return pairTransfers(scoped).filter(r=>matchesWords([r.sale_number && saleCode(r),r.movement_operator,r.order_creator,r.description,
+      r.reference,r.account?.name,r.destination?.account?.name,r.amount,movementNames[r.movement_type]].join(' '),filters.search))
+  },[movements,filters,period])
+  const flow = useMemo(()=>movementFlow(visibleMovements,period.from,period.to),[visibleMovements,period.from,period.to])
   const totals = useMemo(() => ({
     money: accounts.filter((account) => account.is_active).reduce((sum, account) => sum + Number(account.current_balance || 0), 0)
   }), [accounts])
@@ -132,38 +144,28 @@ export function FinanceAdmin() {
   ]
 
   return (
-    <div className="admin-page ax-page finance-workspace cam-workspace">
+    <div className="admin-page ax-page finance-workspace cam-workspace fin-workspace">
       <AdminPageHeader title={showMovements ? 'Movimientos' : 'Cuentas'} actions={showMovements && <>
         <button className="secondary-button" type="button" onClick={() => setModal('transfer')}><Repeat size={14}/> Transferir</button>
         <button className="primary-button" type="button" onClick={() => setModal('movement')}><Plus size={14}/> Registrar movimiento</button>
       </>}/>
-      <nav className="cam-tabs" aria-label="Vistas de finanzas">
-        <Link to="/admin/finanzas" aria-current={!showMovements ? 'page' : undefined}>Cuentas</Link>
-        <Link to="/admin/finanzas?vista=movimientos" aria-current={showMovements ? 'page' : undefined}>Movimientos</Link>
-        <Link to="/admin/meta-mensual">Meta mensual</Link>
-      </nav>
+      <div className="fin-view-bar"><FinanceTabs current={showMovements?'Movimientos':'Cuentas'}/></div>
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
 
-      {!showMovements && <div className="ax-metric-grid">
-        <AdminMetric label="Dinero actual" value={formatGs(totals.money)} featured />
-        <AdminMetric label="Ingresos del mes" value={<span className="finance-income"><MoneyCell value={dashboard.month_income || 0} /></span>} />
-        <AdminMetric label="Egresos del mes" value={<span className="finance-expense"><MoneyCell value={dashboard.month_expense || 0} /></span>} />
-        <AdminMetric label="Ganancia neta mes" value={<MoneyCell value={dashboard.month_net_profit || 0} />} />
-      </div>}
+      {loading && <p role="status">Cargando datos financieros…</p>}
+      {!loading && !error && (showMovements ? <FlowChart flow={flow}/> : <AccountsOverview accounts={activeAccounts} dashboard={dashboard} total={totals.money}/>)}
 
-      {!showMovements && <><section className="ax-panel">
-        <div className="ax-panel-header"><h2>Cuentas del negocio</h2><button className="secondary-button" onClick={() => {setAccountForm(emptyAccount);setModal('account')}}><Landmark size={14}/> Nueva cuenta</button></div>
+      {!showMovements && <><section className="fin-paper fin-accounts">
+        <div className="fin-section-head"><h2>Cuentas del negocio</h2><button className="secondary-button" onClick={() => {setAccountForm(emptyAccount);setModal('account')}}><Landmark size={14}/> Nueva cuenta</button></div>
         <label className="finance-account-filter">Mostrar cuentas<select value={accountScope} onChange={(e) => setAccountScope(e.target.value)}><option value="active">Activas</option><option value="archived">Archivadas</option><option value="all">Todas</option></select></label>
-        <div className="ax-account-grid">
-          {accounts.filter((a) => accountScope === 'all' || (accountScope === 'active' ? a.is_active : !a.is_active)).map((account) => (
+        <div className="ax-account-grid fin-account-grid">
+          {visibleAccounts.map((account) => (
             <div className="ax-account-card" key={account.id}>
-              <strong>{account.name}</strong>
-              <span>{account.account_type === 'cash' ? 'Efectivo total' : 'Banco'}</span>
-              <b>{formatGs(account.current_balance)}</b>
+              <AccountIdentity account={account}/>
+              <b className="fin-account-amount">{formatGs(account.current_balance)}</b>
               {account.legacyTurn && <small>Turno abierto con el arqueo anterior. El fondo separado comienza en la próxima apertura.</small>}
               {account.is_cash_account && !account.legacyTurn && <dl className="treasury-split"><div><dt>Disponible en tesorería</dt><dd>{formatGs(Number(account.current_balance)-account.inDrawer)}</dd></div><div><dt>En turnos con fondo</dt><dd>{formatGs(account.inDrawer)}</dd></div></dl>}
-              <span>{account.is_active ? 'Activa' : 'Archivada'}</span>
               <div className="ax-actions">
                 <button className="secondary-button" onClick={() => { setAccountForm({ ...emptyAccount, ...account }); setModal('account') }}>Editar</button>
                 <button className="secondary-button" onClick={() => setAccountAction({ account, action: account.is_active ? 'archive' : 'restore' })}>{account.is_active ? 'Archivar' : 'Restaurar'}</button>
@@ -172,6 +174,7 @@ export function FinanceAdmin() {
             </div>
           ))}
         </div>
+        {!loading && !visibleAccounts.length && <p className="fin-empty">Sin cuentas en esta selección.</p>}
       </section>
 
       <details className="ax-panel"><summary>Cuentas predeterminadas de cobro</summary>
@@ -195,12 +198,13 @@ export function FinanceAdmin() {
         {error && <div className="error-box" role="alert">{error}</div>}
       </AdminModal>
       {showMovements && <>
-
+      <section className="fin-paper fin-history"><div className="fin-section-head"><h2>Historial de movimientos</h2>
+        {!loading && <span>{visibleMovements.length} {visibleMovements.length===1?'movimiento':'movimientos'}</span>}</div>
       <FilterToolbar>
         <label className="ax-search-field"><Search size={15} /><input placeholder="Buscar movimientos" value={filters.search} onChange={(e) => setFilters((p) => ({ ...p, search: e.target.value }))} /></label>
         <label>Cuenta<select value={filters.account_id} onChange={(e) => setFilters((p) => ({ ...p, account_id: e.target.value }))}><option value="">Todas</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
         <label>Tipo de flujo<select value={filters.direction} onChange={(e) => setFilters((p) => ({ ...p, direction: e.target.value }))}><option value="">Todas</option><option value="income">Ingresos</option><option value="expense">Egresos</option></select></label>
-        <button className="secondary-button" type="button" onClick={load}>Filtrar</button>
+        <button className="secondary-button" type="button" disabled={loading} onClick={load}>Actualizar</button>
       </FilterToolbar>
 
       <details className="desk-disclosure"><summary>Período y origen</summary><div className="desk-filters">
@@ -211,7 +215,8 @@ export function FinanceAdmin() {
       </div></details>
       {expenseId && <p>Movimiento del gasto seleccionado · <Link to="/admin/finanzas?vista=movimientos">Ver todos</Link></p>}
       {saleId && <p>Cobros del pedido seleccionado · <Link to="/admin/finanzas?vista=movimientos">Ver todos</Link></p>}
-      <AdminDataTable columns={movementColumns} rows={pairTransfers(movements).filter(r=>(!period.from || businessDate(r.occurred_at)>=period.from) && (!period.to || businessDate(r.occurred_at)<=period.to) && (!period.source || (r.transfer_id ? 'transfer' : r.source_type==='pos_split' ? 'sale' : r.source_type)===period.source)).filter(r=>matchesWords([r.sale_number && saleCode(r),r.movement_operator,r.order_creator,r.description,r.reference,r.account?.name,r.destination?.account?.name,r.amount,movementNames[r.movement_type]].join(' '),filters.search))} loading={loading} empty="Sin movimientos para esta búsqueda." />
+      <AdminDataTable columns={movementColumns} rows={visibleMovements} loading={loading} empty="Sin movimientos para esta búsqueda." />
+      </section>
 
       </>}
       <AdminModal

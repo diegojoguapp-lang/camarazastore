@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, RefreshCw } from 'lucide-react'
-import { AdminDataTable, AdminMetric, AdminModal, AdminPageHeader } from '../../components/AdminUX'
-import { assignPlanPayment, getMonthlyFinancePlan, saveFinanceCommitment } from '../../lib/monthlyFinanceApi'
+import { Check, Circle, CircleDashed, Flag, Pencil, Plus, RefreshCw } from 'lucide-react'
+import { AdminDataTable, AdminModal, AdminPageHeader } from '../../components/AdminUX'
+import { assignPlanPayment, getMonthlyFinancePlan, getMonthlySalesHistory, saveFinanceCommitment } from '../../lib/monthlyFinanceApi'
+import { monthlyTrend, shareOf } from '../../lib/financeCharts'
+import { Amount, FinanceTabs, GoalStage, SalesTrend } from './FinanceVisuals'
 import { commitmentStatus, monthlyCashGoal, monthlyFinanceSummary } from '../../lib/monthlyFinancePlan'
 import { businessDate } from '../../lib/operationDates'
 import { formatDatePy } from '../../lib/dateUtils'
 import { formatGs } from '../../lib/utils'
 import '../../styles/business.css'
-import './monthlyFinancePlan.css'
 
 function dueLabel(item) {
   if (!item.due_by) return 'Sin fecha'
@@ -24,6 +25,7 @@ function MonthlyPlanPeriod({ month }) {
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [schedule, setSchedule] = useState('all')
+  const [scope,setScope] = useState('Todos')
   const version = useRef(0)
 
   const load = useCallback(async () => {
@@ -31,8 +33,8 @@ function MonthlyPlanPeriod({ month }) {
     setLoading(true)
     setError('')
     try {
-      const result = await getMonthlyFinancePlan(month)
-      if (token === version.current) setData(result)
+      const [result,history] = await Promise.all([getMonthlyFinancePlan(month),getMonthlySalesHistory(month).catch(()=>null)])
+      if (token === version.current) setData({...result, trend:history && monthlyTrend(history,month,result.today)})
     } catch (err) {
       if (token === version.current) { setData(null); setError(err.message) }
     } finally {
@@ -74,55 +76,65 @@ function MonthlyPlanPeriod({ month }) {
   }
   const summary = data && monthlyFinanceSummary(data, month, schedule)
   const amt = value => value === null ? 'Sin estimación' : formatGs(value)
+  const done = summary?.items.filter(i=>i.amount>0 && i.pending===0).length || 0
+  const visibleItems = summary?.items.filter(i=>scope==='Todos' || (scope==='Por pagar' ? i.pending>0 : i.amount>0 && i.pending===0)) || []
   return <>
-    <div className="plan-tools">
-      <label>Días de venta<select value={schedule} onChange={e => setSchedule(e.target.value)}>
+    <div className="fin-view-bar"><FinanceTabs current="Meta mensual"/><div className="plan-tools">
+      <label>Días de venta <select value={schedule} onChange={e => setSchedule(e.target.value)}>
         <option value="all">Todos los días</option><option value="mon-sat">Lunes a sábado</option><option value="mon-fri">Lunes a viernes</option>
       </select></label>
-      <button className="secondary-button" disabled={loading || busy} onClick={load}><RefreshCw size={15}/> Actualizar ventas</button>
-    </div>
+      <button className="fin-refresh" title="Actualizar ventas" aria-label="Actualizar ventas" disabled={loading || busy} onClick={load}><RefreshCw size={16}/></button>
+    </div></div>
     {error && <div role="alert" className="error-box">{error}</div>}
     {notice && <p role="status">{notice}</p>}
     {loading && <p role="status">Consultando ventas y compromisos…</p>}
     {!loading && summary && <>
-      <section className="plan-highlight" aria-label="Venta diaria necesaria">
-        <div><h2>Falta vender por día</h2><strong>{amt(summary.dailySales)}</strong></div>
+      <div className="fin-spread"><section className="fin-cover plan-highlight" aria-label="Venta diaria necesaria">
+        <h2 className="fin-caption"><Flag size={17}/> Falta vender por día</h2><Amount value={summary.dailySales}/>
         <p>{summary.gap === 0 ? 'Meta cubierta para este mes.' : summary.days === 0 ? 'Sin días de venta restantes en el período.' :
           summary.margin === null ? 'Todavía no hay ventas de referencia para estimar el margen.' :
           summary.margin <= 0 ? 'El margen real debe ser positivo para estimar las ventas necesarias.' :
-          'Para los ' + summary.days + ' días de venta restantes, incluido hoy si corresponde.'}</p>
+          summary.days + ' días de venta restantes'}</p>
+        <div className="fin-cover-foot"><div><span>Ventas que faltan</span><b>{amt(summary.remainingSales)}</b></div>
+          <div><span>Margen de referencia</span><b>{summary.margin===null?'Sin datos':summary.margin.toLocaleString('es-PY',{style:'percent',maximumFractionDigits:2})}</b></div></div>
+      </section><SalesTrend trend={data.trend} data={data}/></div>
+      <section className="fin-progress-board fin-paper"><div className="fin-section-intro"><h2>Avance hacia la meta</h2>
+        <span>Ganancia libre objetivo</span><b>{formatGs(monthlyCashGoal)}</b></div>
+        <GoalStage name="Cubrir los gastos del mes" value={Math.max(0,Math.min(Number(data.contribution),summary.posted+summary.pending))} goal={summary.posted+summary.pending}/>
+        <GoalStage name="Acumular ganancia libre" value={Math.max(0,summary.free)} goal={monthlyCashGoal}/>
       </section>
-      <div className="ax-metric-grid">
-        <AdminMetric label="Ventas que faltan en el mes" value={amt(summary.remainingSales)}/>
-        <AdminMetric label="Ganancia que falta para la meta" value={formatGs(summary.gap)}/>
-        <AdminMetric label="Disponible tras cubrir el mes" value={formatGs(summary.free)}/>
-      </div>
-      <section className="business-section"><h2>Ventas reales y gastos del mes</h2>
+      <details className="fin-breakdown"><summary>Ver cálculo de la meta</summary>
         <dl className="business-facts">
           {[
             ['Ventas entregadas y cobradas',formatGs(data.revenue)],['Ganancia de esas ventas',formatGs(data.contribution)],
             ['Margen de referencia',summary.margin === null ? 'Sin datos' : summary.margin.toLocaleString('es-PY',{style:'percent',maximumFractionDigits:2})],
             ['Egresos registrados',formatGs(summary.posted)],['Compromisos por cubrir',formatGs(summary.pending)],
-            ['Meta libre del mes',formatGs(monthlyCashGoal)]
+            ['Disponible tras cubrir el mes',formatGs(summary.free)],['Ganancia que falta',formatGs(summary.gap)]
           ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
         </dl>
         <p>La ganancia de las ventas ya descuenta mercadería y comisiones. Para estimar el disponible se restan los egresos registrados y el saldo pendiente de los compromisos.</p>
         <p>{summary.reference ? 'Sin pedidos entregados en el mes. La referencia toma hasta 30 días anteriores al período o al último día transcurrido.' :
           'La proyección usa el margen de los pedidos entregados y pagados de este mes.'}</p>
+      </details>
+      <section className="fin-commitments fin-paper">
+        <div className="fin-section-head plan-heading"><div><h2>Deudas y gastos mensuales</h2><p>{done} de {summary.items.filter(i=>i.amount>0).length} cubiertos · {formatGs(summary.planned)} previstos</p></div>
+          <button className="primary-button" onClick={() => edit(null)}><Plus size={15}/> Agregar compromiso</button></div>
+        <div className="fin-switch fin-list-switch" aria-label="Filtrar compromisos">{['Todos','Por pagar','Cubiertos'].map(s=><button key={s} aria-pressed={scope===s} onClick={()=>setScope(s)}>{s}</button>)}</div>
+        <div className="fin-checklist"><div className="fin-check-head" aria-hidden="true"><span>Compromiso</span><span>Pago registrado</span><span>Por pagar</span><span/></div>
+        <ul>{visibleItems.map(i=>{
+          const status=commitmentStatus(i,month,data.today)
+          const covered=status==='Cubierto' && i.amount>0
+          const Icon=covered?Check:i.paid>0?CircleDashed:Circle
+          return <li key={i.item_key} className={covered?'fin-complete':''}>
+            <div className="fin-item-name"><i><Icon size={18} aria-hidden="true"/></i><div>{covered?<s>{i.name}</s>:<b>{i.name}</b>}
+              <small><span className={status==='Vencido'?'fin-overdue':''}>{status}</span> · {dueLabel(i)}</small></div></div>
+            <div className="fin-paid"><small>{formatGs(i.paid)} de {formatGs(i.amount)}</small><progress aria-label={'Pago de '+i.name} max="1" value={shareOf(i.paid,i.amount)}/></div>
+            <b className="fin-pending">{formatGs(i.pending)}</b><button className="fin-edit" title={'Editar '+i.name} aria-label={'Editar '+i.name} onClick={()=>edit(i)}><Pencil size={15}/></button>
+          </li>})}</ul></div>
+          {visibleItems.length===0 && <p className="fin-empty">{scope==='Todos'?'Todavía no hay compromisos para este mes.':'Sin compromisos en esta selección.'}</p>}
       </section>
-      <section className="business-section">
-        <div className="plan-heading"><h2>Deudas y gastos mensuales</h2><button className="primary-button" onClick={() => edit(null)}><Plus size={16}/> Agregar compromiso</button></div>
-        <p>Previsto para el mes: <strong>{formatGs(summary.planned)}</strong></p>
-        <AdminDataTable rows={summary.items} getKey={i => i.item_key} empty="Todavía no hay compromisos para este mes." columns={[
-          {key:'name',label:'Concepto'}, {key:'pending',label:'Por pagar',align:'right',render:i => formatGs(i.pending)},
-          {key:'due',label:'Vencimiento',render:dueLabel}, {key:'amount',label:'Previsto',align:'right',render:i => formatGs(i.amount)},
-          {key:'paid',label:'Pagado',align:'right',render:i => formatGs(i.paid)},
-          {key:'status',label:'Estado',render:i => commitmentStatus(i,month,data.today)},
-          {key:'actions',label:'Acciones',render:i => <button type="button" className="secondary-button" aria-label={'Editar ' + i.name} onClick={() => edit(i)}>Editar</button>}
-        ]}/>
-      </section>
-      <section className="business-section">
-        <div className="plan-heading"><h2>Pagos registrados</h2><Link className="secondary-button" to="/admin/gastos">Registrar gasto</Link></div>
+      <section className="fin-payments fin-paper">
+        <div className="fin-section-head"><h2>Pagos registrados</h2><Link className="secondary-button" to="/admin/gastos">Registrar gasto</Link></div>
         <p>Asigná cada gasto o egreso manual a su compromiso para descontarlo del saldo pendiente. Dejá los gastos adicionales como «Fuera del presupuesto».</p>
         <AdminDataTable rows={data.entries} getKey={e => e.kind + e.id} empty="Sin pagos registrados en el período." columns={[
           {key:'description',label:'Descripción'}, {key:'day',label:'Fecha',render:e => formatDatePy(e.day)},
@@ -150,10 +162,9 @@ function MonthlyPlanPeriod({ month }) {
 
 export function MonthlyFinancePlan() {
   const [month, setMonth] = useState(() => businessDate().slice(0, 7))
-  return <div className="admin-page ax-page business-page cam-workspace monthly-plan">
+  return <div className="admin-page ax-page business-page cam-workspace fin-workspace monthly-plan">
     <AdminPageHeader eyebrow="Finanzas" title="Meta mensual" actions={<label>Mes del plan<input type="month" required value={month}
       onChange={e => { if (/^\d{4}-\d{2}$/.test(e.target.value)) setMonth(e.target.value) }}/></label>}/>
-    <nav className="cam-tabs" aria-label="Vistas de finanzas"><Link to="/admin/finanzas">Cuentas</Link><Link to="/admin/finanzas?vista=movimientos">Movimientos</Link><Link to="/admin/meta-mensual" aria-current="page">Meta mensual</Link></nav>
     <MonthlyPlanPeriod key={month} month={month}/>
   </div>
 }

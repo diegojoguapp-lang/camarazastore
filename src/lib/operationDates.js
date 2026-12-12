@@ -1,8 +1,11 @@
 const timezone = 'America/Asuncion'
+const businessDayFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit'
+})
 export { saleCode as orderCode } from './businessOperations.js'
 
 export function businessDate(value = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(value))
+  const parts = businessDayFormatter.formatToParts(new Date(value))
   return ['year', 'month', 'day'].map((key) => parts.find((part) => part.type === key).value).join('-')
 }
 
