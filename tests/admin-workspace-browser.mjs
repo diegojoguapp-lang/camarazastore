@@ -14,6 +14,18 @@ import { supabase as operations } from 'qa-operations'
 import { supabase as business } from 'qa-business'
 export const isSupabaseConfigured = true
 export const supabase = { ...operations, async rpc(name,args) {
+  if(name==='admin_monthly_finance_plan') {
+    const items=JSON.parse(sessionStorage.getItem('qa-plan-'+args.p_month)||'[]')
+    return {data:{today:args.p_month,orders:2,revenue:100000,contribution:25000,items,entries:[]}}
+  }
+  if(name==='admin_save_finance_plan_item') {
+    const key='qa-plan-'+args.p_month
+    const items=JSON.parse(sessionStorage.getItem(key)||'[]').filter(item=>item.item_key!==args.p_key)
+    items.push({item_key:args.p_key,from_month:args.p_month,revision:'qa-version',name:args.p_name,
+      amount:args.p_amount,due_from:args.p_from,due_by:args.p_by})
+    sessionStorage.setItem(key,JSON.stringify(items))
+    return {data:null}
+  }
   if(name==='get_retail_catalog_v3') return {data:[{id:'p1',name:'Producto de prueba',retail_price:50000}]}
   if(name==='web_create_pickup') {
     sessionStorage.setItem('qa-pickup',JSON.stringify(args))
@@ -130,6 +142,22 @@ try {
   }
   for (const width of [320,390,768,1366]) {
     await send('Emulation.setDeviceMetricsOverride',{width,height:860,deviceScaleFactor:1,mobile:width<700})
+    await open('/admin/meta-mensual')
+    await until("document.querySelector('.plan-highlight strong')")
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'),'Meta mensual overflow '+width)
+    if (width === 1366) {
+      await click('.plan-heading .primary-button')
+      await until("document.querySelector('dialog[open] form')")
+      await type('dialog input[maxlength]','Cuota de prueba')
+      await type('dialog input[min="0"]','40000')
+      await click('dialog form button')
+      await until("document.body.innerText.includes('Cuota de prueba') && !document.querySelector('dialog[open]')")
+      await click('button[aria-label="Editar Cuota de prueba"]')
+      await until("document.querySelector('dialog[open] input[min=\"0\"]')?.value === '40000'")
+      await type('dialog input[min="0"]','50000')
+      await click('dialog form button')
+      await until("!document.querySelector('dialog[open]') && document.querySelector('.monthly-plan tbody')?.innerText.includes('50.000')")
+    }
     await open('/admin')
     await until("document.querySelector('.cz-admin .business-goal')")
     assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'),'Dashboard overflow ' + width)

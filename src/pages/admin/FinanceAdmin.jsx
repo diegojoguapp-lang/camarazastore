@@ -140,6 +140,7 @@ export function FinanceAdmin() {
       <nav className="cam-tabs" aria-label="Vistas de finanzas">
         <Link to="/admin/finanzas" aria-current={!showMovements ? 'page' : undefined}>Cuentas</Link>
         <Link to="/admin/finanzas?vista=movimientos" aria-current={showMovements ? 'page' : undefined}>Movimientos</Link>
+        <Link to="/admin/meta-mensual">Meta mensual</Link>
       </nav>
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}

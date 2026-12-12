@@ -37,6 +37,7 @@ const InventoryAdmin = lazyNamed(() => import('./pages/admin/InventoryAdmin'), '
 const InventoryHistory = lazyNamed(() => import('./pages/admin/InventoryHistory'), 'InventoryHistory')
 const SuppliersAdmin = lazyNamed(() => import('./pages/admin/SuppliersAdmin'), 'SuppliersAdmin')
 const FinanceAdmin = lazyNamed(() => import('./pages/admin/FinanceAdmin'), 'FinanceAdmin')
+const MonthlyFinancePlan = lazyNamed(() => import('./pages/admin/MonthlyFinancePlan'), 'MonthlyFinancePlan')
 const CashAdmin = lazyNamed(() => import('./pages/admin/CashAdmin'), 'CashAdmin')
 const ExpensesAdmin = lazyNamed(() => import('./pages/admin/ExpensesAdmin'), 'ExpensesAdmin')
 const PurchasesAdmin = lazyNamed(() => import('./pages/admin/PurchasesAdmin'), 'PurchasesAdmin')
@@ -144,6 +145,7 @@ export default function App() {
           <Route path="/admin/inventario/:productId" element={<Admin><InventoryHistory /></Admin>} />
           <Route path="/admin/proveedores" element={<Admin><SuppliersAdmin /></Admin>} />
           <Route path="/admin/finanzas" element={<Admin><FinanceAdmin /></Admin>} />
+          <Route path="/admin/meta-mensual" element={<Admin><MonthlyFinancePlan /></Admin>} />
           <Route path="/admin/caja" element={<RoleRoute role={registerRoles}>{profile => profile.role === 'admin' ? <main className="register-admin"><CashAdmin operatorId={profile.id} /></main> : <Cashier />}</RoleRoute>} />
           <Route path="/admin/gastos" element={<Admin><ExpensesAdmin /></Admin>} />
           <Route path="/admin/compras" element={<Admin><PurchasesAdmin /></Admin>} />
