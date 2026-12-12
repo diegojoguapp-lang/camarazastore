@@ -24,7 +24,7 @@ import { supabase as operations } from 'qa-operations'
 import { supabase as business } from 'qa-business'
 export const isSupabaseConfigured = true
 const monthPrefix=new Date().toISOString().slice(0,7)
-const trendRows=[[2,210000,95000,2],[9,285000,134000,5],[12,345000,157000,3]].map(([day,total_collected,camaraza_net_profit,quantity])=>({
+const trendRows=[[2,210000,95000,20],[9,285000,134000,5],[12,345000,157000,3]].map(([day,total_collected,camaraza_net_profit,quantity])=>({
   delivered_at:monthPrefix+'-'+String(day).padStart(2,'0')+'T13:00:00Z',total_collected,camaraza_net_profit,quantity,product_sale_price:total_collected-10000}))
 const defaults=[['rent','Alquiler',900000,10],['loan','Cuota comercial',1450000,19],['light','Electricidad',350000,22],['other','Otros gastos',180000,null]].map(
   ([item_key,name,amount,due_by])=>({item_key,name,amount,due_by,revision:'qa-version',from_month:monthPrefix+'-01'}))
@@ -52,7 +52,7 @@ export const supabase = { ...operations, from(name) {
     today:monthPrefix+'-12',treasury:600000,managed:entries.filter(e=>e.id==='plan-payment').map(e=>e.id),
     products:[{id:'p1',name:'Parlante portátil',units:5,gross:425000,profit:230000,stock:2,units30:10,active:true},
       {id:'p2',name:'Auricular',units:3,gross:255000,profit:112000,stock:0,units30:9,active:true},
-      {id:'p3',name:'Lámpara LED',units:2,gross:130000,profit:44000,stock:5,units30:2,active:true}],
+      {id:'p3',name:'Lámpara LED',units:20,gross:130000,profit:44000,stock:5,units30:20,active:true}],
     channels:[{channel:'Caja',orders:2,gross:555000,profit:274000,returns:0},{channel:'Tienda web',orders:1,gross:255000,profit:112000,returns:1}]}}
   if(name==='admin_set_monthly_payment') {
     if(args.p_paid) entries.push({id:'plan-payment',kind:'expense',item_key:args.p_key,description:'Pago de prueba',day:args.p_day,amount:args.p_expected})
@@ -215,6 +215,13 @@ try {
       await writeFile(join(profile,name+'-'+width+'.png'),Buffer.from(shot.data,'base64'))
     }
     await capture('meta')
+    await until("document.querySelector('.pace-board .unit-goal')?.innerText.includes('Faltan 17 unidades')")
+    assert.equal(await evaluate("document.querySelectorAll('.byday .unit-track .sold').length"),3)
+    await click('.byday .switches button:nth-child(2)')
+    await until("document.querySelector('.day-stats b')?.textContent==='3 unidades'")
+    await click('.byday .dailybars button:nth-child(2)')
+    await until("document.querySelector('.byday .unit-goal.achieved')?.innerText.includes('Meta cumplida')")
+    await click('.byday .dailybars button:nth-child(12)')
     await click('.byday .switches button:last-child')
     await until("document.querySelector('.day-stats b')?.textContent.includes('157.000')")
     await click('.byday .dailybars button:nth-child(9)')
@@ -270,6 +277,7 @@ try {
       await until("document.querySelector('.pace-board')?.innerText.includes('todavía no comenzó')")
       await click('.pace-days button[data-level="3"]')
       await until("document.querySelector('.pace-sheet') && document.querySelector('.pace-modes button:first-child').getAttribute('aria-pressed')==='true'")
+      await until("document.querySelector('.pace-board .unit-goal.achieved')?.innerText.includes('20 / 20 unidades')")
       await choose('.pace-periods button','Hoy')
       const bottom = await evaluate("Math.ceil(document.querySelector('.bills').getBoundingClientRect().bottom + scrollY + 20)")
       const full = await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,
@@ -312,6 +320,9 @@ try {
     }
     await open('/admin')
     await until("document.querySelector('.cz-admin .business-goal')")
+    await until("document.querySelector('.cz-admin .unit-goal')?.innerText.includes('Faltan 12 unidades')")
+    assert.equal(await evaluate("document.querySelectorAll('.cz-business .unit-track .sold').length"),8)
+    assert.match(await evaluate("document.querySelector('.cz-business .business-goal strong').innerText"),/6\s*\/\s*10/)
     assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'),'Dashboard overflow ' + width)
     const shot=await send('Page.captureScreenshot',{format:'png'})
     await writeFile(join(profile,'dashboard-' + width + '.png'),Buffer.from(shot.data,'base64'))

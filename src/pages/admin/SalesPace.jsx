@@ -4,6 +4,8 @@ import { getFinanceMonth } from '../../lib/monthlyFinanceApi'
 import { formatDatePy } from '../../lib/dateUtils'
 import { formatGs } from '../../lib/utils'
 import { operationRange } from '../../lib/operationDates'
+import { dailyUnitGoal } from '../../lib/dailyUnits'
+import { DailyUnitGoal } from './DailyUnitGoal'
 import { addDays, datesBetween, isSellingDay, monthEconomics, pacePeriod, ratio, simulateClose, targetForDay } from '../../lib/salesPace'
 import './salesPace.css'
 
@@ -17,17 +19,17 @@ const milestones = [25,50,75,100]
 function MonthActivity({data,month,selected,onPick}) {
   const {from,to} = operationRange('month',month+'-01')
   const days = datesBetween(from,to)
-  const peak = Math.max(1,...days.map(d=>data.ledger[d]?.units || 0))
+  const completed = days.filter(d=>d<=data.today && data.ledger[d]?.units>=dailyUnitGoal).length
   return <div className="pace-activity"><div className="pace-linehead"><h3><Layers3 size={15}/> Unidades por día</h3>
-    <span>{formatDatePy(from,{month:'long',year:'numeric'})}</span></div>
+    <span>{formatDatePy(from,{month:'long',year:'numeric'})} · {completed} {completed===1?'día con meta cumplida':'días con meta cumplida'}</span></div>
     <div className="pace-days" role="group" aria-label="Unidades entregadas por día">{days.map(d=>{
       const future=d>data.today
       const units=data.ledger[d]?.units || 0
-      const label=date(d)+' · '+(future?'Pendiente':units+' unidades')
+      const label=date(d)+' · '+(future?'Pendiente':units+' de '+dailyUnitGoal+' unidades'+(units>=dailyUnitGoal?' · Meta cumplida':''))
       return <button key={d} type="button" title={label} aria-label={label} aria-pressed={selected===d} disabled={future}
-        data-level={units?Math.ceil(units/peak*3):0} onClick={()=>onPick(d)}>{Number(d.slice(-2))}</button>
+        data-level={units>=dailyUnitGoal?3:units>=dailyUnitGoal/2?2:units?1:0} onClick={()=>onPick(d)}>{Number(d.slice(-2))}</button>
     })}</div>
-    <div className="pace-key"><span><i/> Sin unidades</span><span><i/> Más unidades</span><span><i/> Por venir</span></div>
+    <div className="pace-key"><span><i/> Sin unidades</span><span><i/> 1–{dailyUnitGoal/2-1}</span><span><i/> {dailyUnitGoal/2}–{dailyUnitGoal-1}</span><span><i/> {dailyUnitGoal} o más</span><span><i/> Por venir</span></div>
   </div>
 }
 
@@ -168,6 +170,7 @@ export function SalesPace({month,data,schedule}) {
       future?<p className="fin-empty">Este período todavía no comenzó. Elegí «Falta por vender» para ver su objetivo.</p> :
       closed?<p className="fin-empty">Este período ya cerró. Elegí «Vendido» para consultar su resultado.</p> :
       <><dl className="pace-stats">{metrics.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      {from===to && <DailyUnitGoal day={from} units={from>data.today?null:(records[from.slice(0,7)].ledger[from]?.units??0)} future={from>data.today}/>}
       {baseProfit>0 && <div className="pace-base"><div><b>Avance de ganancia del período</b><span>{cash(totals.profit)} de {cash(baseProfit)} · {fmt.format(Math.max(0,totals.profit)/baseProfit*100)} %</span></div>
         <progress aria-label="Avance de ganancia del período" max={baseProfit} value={Math.max(0,totals.profit)}/>
         <small>La meta base distribuye los gastos y los 100 millones entre los días de venta del mes.</small></div>}

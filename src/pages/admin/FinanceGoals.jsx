@@ -4,6 +4,8 @@ import {Money, Metric, Toggle, num, pct, gs, shortDate, pctCss} from './FinanceV
 import {datesBetween, isSellingDay, addDays, ratio} from '../../lib/salesPace'
 import {operationRange} from '../../lib/operationDates'
 import {salesTarget} from '../../lib/financeDesk'
+import {dailyUnitGoal} from '../../lib/dailyUnits'
+import {DailyUnitGoal} from './DailyUnitGoal'
 
 export function GoalCard({data,month,schedule,model,onSheet}) {
   const {plan,goal,close,costs}=model
@@ -35,7 +37,7 @@ export function GoalCard({data,month,schedule,model,onSheet}) {
       <div className="muted">{caption}</div>
       <div className="target-values">
         <Metric label="Pedidos" value={num(orders)} Icon={ShoppingBag}/>
-        <Metric label="Unidades" value={num(units)} Icon={Box}/>
+        <Metric label="Uds. estimadas" value={num(units)} Icon={Box}/>
         <Metric label="Margen" value={pct(plan.margin)} Icon={ChartNoAxesCombined}/>
       </div>
       <button className="linkto" onClick={onSheet}>Ver lo vendido y lo que falta por plazo <ArrowRight/></button>
@@ -52,20 +54,22 @@ export function DayBreakdown({data,model,month,schedule}) {
   const selected=picked||last
   const rows=datesBetween(from,last).map(day=>({day,...(data.ledger?.[day]||addDays([]))}))
   const current=rows.find(row=>row.day===(focus||selected))||rows.at(-1)
-  const target=mode==='profit'?model.baseProfitPerDay:model.plan.margin>0?model.baseProfitPerDay/model.plan.margin:null
-  const scaled=target!=null&&current&&isSellingDay(current.day,schedule)
+  const units=mode==='units'
+  const display=value=>units?num(value)+(value===1?' unidad':' unidades'):gs(value)
+  const target=units?dailyUnitGoal:mode==='profit'?model.baseProfitPerDay:model.plan.margin>0?model.baseProfitPerDay/model.plan.margin:null
+  const scaled=target!=null&&current&&(units||isSellingDay(current.day,schedule))
   const values=rows.map(r=>r[mode])
-  const peak=Math.max(1,...values)*1.16
+  const peak=Math.max(units?dailyUnitGoal:1,...values)*1.16
   const floor=Math.min(0,...values)*1.1
   const range=peak-floor
   const label=d=>d===data.today?'Hoy':shortDate(d)
   return <section className="paper byday">
-    <div className="between"><h2>Ritmo de venta</h2><Toggle title="Gráfico diario" items={[['collected','Ventas'],['profit','Ganancia']]} value={mode} onChange={setMode}/></div>
+    <div className="between"><h2>Ritmo de venta</h2><Toggle title="Gráfico diario" items={[['collected','Ventas'],['units','Unidades'],['profit','Ganancia']]} value={mode} onChange={setMode}/></div>
     {!data.ledger?<p className="empty">El detalle diario no está disponible. Actualizá para reintentar.</p>:!current?<p className="empty">Este mes todavía no comenzó.</p>:<>
-      <div className="day-stats"><span>{label(current.day)}</span><b>{gs(current[mode])}</b>{scaled&&<span className={current[mode]>=target?'plus':'minus'}>{pct(current[mode]/target)} del objetivo</span>}</div>
+      <div className="day-stats"><span>{label(current.day)}</span><b>{display(current[mode])}</b>{scaled&&<span className={current[mode]>=target?'plus':'minus'}>{pct(current[mode]/target)} del objetivo</span>}</div>
       <div className="dailybars" role="group" aria-label="Elegir día del mes">
         {rows.map((r,i)=><button key={r.day} aria-pressed={selected===r.day} className={r[mode]<0?'loss':r[mode]===0?'no-sales':target!=null&&r[mode]>=target?'reached':''}
-          aria-label={shortDate(r.day)+', '+gs(r[mode])} onClick={()=>setPicked(r.day)}
+          aria-label={shortDate(r.day)+', '+display(r[mode])} onClick={()=>setPicked(r.day)}
           onPointerEnter={()=>setFocus(r.day)} onPointerLeave={()=>setFocus(null)} onFocus={()=>setFocus(r.day)} onBlur={()=>setFocus(null)}>
           <i style={{height:pctCss(Math.abs(r[mode])/range),bottom:pctCss((Math.min(0,r[mode])-floor)/range)}}/>
           <small>{i===rows.length-1?label(r.day):i%Math.ceil(rows.length/10)===0 && (rows.length<=12||i<rows.length-2)?i+1:''}</small>
@@ -74,9 +78,10 @@ export function DayBreakdown({data,model,month,schedule}) {
         {target!=null&&target<=peak&&<i className="target-line" style={{bottom:pctCss((target-floor)/range)}}/>}
       </div>
       <div className="chartlegend">{target!=null?<><span className="key"><i/>Meta alcanzada</span>
-        <span className={target<=peak?'rule':''}>Objetivo base de {gs(target)}{target>peak?' · fuera de escala':''}</span></>:<span>Sin margen de referencia</span>}</div>
+        <span className={target<=peak?'rule':''}>Objetivo base de {display(target)}{target>peak?' · fuera de escala':''}</span></>:<span>Sin margen de referencia</span>}</div>
+      <DailyUnitGoal day={current.day} units={current.units}/>
       <div className="totals">
-        <Metric label="Pedidos" value={num(current.orders)}/><Metric label="Unidades" value={num(current.units)}/>
+        <Metric label="Pedidos" value={num(current.orders)}/><Metric label="Uds. por pedido" value={current.orders?(current.units/current.orders).toLocaleString('es-PY',{maximumFractionDigits:1}):'—'}/>
         <Metric label="Ticket medio" value={gs(ratio(current.collected,current.orders))}/>
       </div>
       <div className="daily-net"><span>Neto tras egresos</span><b>{gs(current.profit-current.spent)}</b></div>

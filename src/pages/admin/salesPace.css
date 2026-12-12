@@ -41,8 +41,10 @@
 .pace-key { gap:12px; font-size:11px; color:var(--fin-muted); }
 .pace-key span { display:flex; align-items:center; gap:4px; }
 .pace-key i { width:9px; height:9px; border:1px solid #b9c7b3; border-radius:2px; background:#e6ece1; }
-.pace-key span:nth-child(2) i { background:var(--fin-green); }
-.pace-key span:nth-child(3) i { background:transparent; border-style:dashed; }
+.pace-key span:nth-child(2) i { background:#c0d5b9; }
+.pace-key span:nth-child(3) i { background:#63936e; }
+.pace-key span:nth-child(4) i { background:#33634a; }
+.pace-key span:nth-child(5) i { background:transparent; border-style:dashed; }
 .pace-sheet { min-width:0; }
 .pace-sheet-scroll { overflow-x:auto; margin-top:8px; scrollbar-width:thin; }
 .pace-sheet table { width:100%; border-collapse:collapse; font-size:13px; white-space:nowrap; }

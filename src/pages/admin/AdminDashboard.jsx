@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, CheckCircle2, Plus, Settings2, RefreshCw, Truck, XCircle, CalendarCheck } from 'lucide-react'
 import { AdminDataTable, AdminMetric, AdminModal, AdminPageHeader, MoneyCell } from '../../components/AdminUX'
@@ -7,6 +7,9 @@ import { cancellationLabel, goalProgress } from '../../lib/businessOperations'
 import { formatDatePy } from '../../lib/dateUtils'
 import { supabase } from '../../lib/supabase'
 import { formatGs } from '../../lib/utils'
+import { businessDate } from '../../lib/operationDates'
+import { DailyUnitGoal } from './DailyUnitGoal'
+import { dailyUnitGoal } from '../../lib/dailyUnits'
 import '../../styles/business.css'
 
 function Channels({ rows = [] }) {
@@ -46,7 +49,7 @@ export function AdminDashboard() {
   const [chartDays, setChartDays] = useState(14)
   const request = useRef(0)
 
-  async function load(selected = date) {
+  const load = useCallback(async selected => {
     const version = ++request.current
     setLoading(true)
     setError('')
@@ -57,15 +60,15 @@ export function AdminDashboard() {
     } catch (err) {
       if (version === request.current) { setError(err.message); setData(null) }
     } finally { if (version === request.current) setLoading(false) }
-  }
+  }, [])
 
-  useEffect(() => { load(''); return () => { request.current += 1 } }, [])
+  useEffect(() => { load(''); return () => { request.current += 1 } }, [load])
 
   async function saveGoals(event) {
     event.preventDefault()
     setSaving(true)
     setError('')
-    try { await saveBusinessGoals(goals); setGoals(null); await load(); setNotice('Metas actualizadas.') }
+    try { await saveBusinessGoals(goals); setGoals(null); await load(date); setNotice('Metas actualizadas.') }
     catch (err) { setError(err.message) }
     finally { setSaving(false) }
   }
@@ -73,12 +76,13 @@ export function AdminDashboard() {
   async function closeDay() {
     setSaving(true)
     setError('')
-    try { await closeBusinessDay(date); setCloseOpen(false); await load(); setNotice('Cierre guardado.') }
+    try { await closeBusinessDay(date); setCloseOpen(false); await load(date); setNotice('Cierre guardado.') }
     catch (err) { setError(err.message) }
     finally { setSaving(false) }
   }
 
   const today = data?.today
+  const future = date > businessDate()
   const goal = data?.settings.daily_delivered_goal
   const progress = goalProgress(today?.delivered_count, goal)
   const closure = data?.closure
@@ -89,7 +93,7 @@ export function AdminDashboard() {
 
   return <div className="admin-page ax-page business-page cz-business">
     <AdminPageHeader title="Resumen comercial" actions={<>
-      <button type="button" className="secondary-button cz-dashboard-refresh" aria-label="Actualizar" title="Actualizar" onClick={() => load()} disabled={loading}><RefreshCw size={16} /><span>Actualizar</span></button>
+      <button type="button" className="secondary-button cz-dashboard-refresh" aria-label="Actualizar" title="Actualizar" onClick={() => load(date)} disabled={loading}><RefreshCw size={16} /><span>Actualizar</span></button>
       <button type="button" className="secondary-button cz-dashboard-goals" aria-label="Configurar metas" onClick={() => setGoals({ ...data.settings })} disabled={!data || loading}><Settings2 size={16} /><span>Configurar metas</span></button>
       <Link className="primary-button" to="/admin/caja"><Plus size={16} /> Ir a Caja</Link>
     </>} />
@@ -108,11 +112,12 @@ export function AdminDashboard() {
         <AdminMetric label="Caja ahora" value={openCount === null ? 'Sin información' : openCount ? openCount + (openCount === 1 ? ' turno abierto' : ' turnos abiertos') : 'Cerrada'} hint={<Link to="/admin/caja">Ver turnos</Link>} />
       </div>
       <div className="dashboard-compact-goal">
+        <DailyUnitGoal day={date} units={future ? null : today.units_sold} future={future}/>
         <article className="business-goal">
-          <span>Pedidos entregados · {formatDatePy(date)}</span>
-          <strong>{today.delivered_count} <small>/ {goal}</small></strong>
+          <span>Pedidos entregados</span>
+          <strong>{today.delivered_count} / {goal}</strong>
           <progress max="100" value={progress.bar} aria-label="Cumplimiento diario" />
-          <p>{progress.message}</p>
+          <p>{progress.message}</p><b>{progress.percent} %</b>
         </article>
       </div>
       <div className="business-operations">
@@ -160,6 +165,7 @@ export function AdminDashboard() {
     </>}
     <AdminModal open={Boolean(goals)} title="Configurar metas" onClose={saving ? undefined : () => setGoals(null)}>
       {goals && <form className="ax-drawer-form" onSubmit={saveGoals}>
+        <p>La meta diaria de productos es fija en {dailyUnitGoal} unidades entregadas y cobradas. Acá podés ajustar las metas de pedidos.</p>
         {[["daily_delivered_goal","Meta diaria de pedidos entregados",100000],["weekly_delivered_goal","Meta semanal",1000000],["monthly_delivered_goal","Meta mensual",10000000]].map(([key,label,max]) => <label key={key}>{label}<input type="number" min="1" max={max} step="1" required value={goals[key]} onChange={e=>setGoals({...goals,[key]:e.target.value})}/></label>)}
         {error && <div role="alert" className="error-box">{error}</div>}
         <button className="primary-button" disabled={saving}>{saving ? 'Guardando...' : 'Guardar metas'}</button>
