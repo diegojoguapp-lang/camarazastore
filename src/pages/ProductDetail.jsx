@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft, Bookmark, Copy, Download, MessageCircle } from 'lucide-react'
 import { getProductBySlug } from '../lib/api'
-import { productFaqs, catalogAvailability } from '../lib/resellerCatalog'
+import { productFaqs, catalogAvailability, possibleProfit } from '../lib/resellerCatalog'
 import { contactLink } from '../lib/resellerContact'
 import { toggleSavedProduct, useSavedProducts } from '../lib/useSavedProducts'
-import { calculateProfit, copyToClipboard, formatGs, getDisplayImageUrl, imageFallback } from '../lib/utils'
+import { copyToClipboard, formatGs, getDisplayImageUrl, imageFallback } from '../lib/utils'
+import { GuaraniInput } from '../components/GuaraniInput'
 import '../styles/reseller-catalog.css'
+import '../styles/reseller-shop.css'
 
 export function ProductDetail() {
   const { slug } = useParams()
@@ -40,7 +42,7 @@ export function ProductDetail() {
   }
 
   const product = data?.product
-  if (loading || failed || !product) return <div className="cz-catalog"><div className="cz-inner">
+  if (loading || failed || !product) return <div className="cz-catalog cz-resale"><div className="cz-inner">
     <Link className="cz-back" to={back}><ArrowLeft size={15} aria-hidden="true" /> Volver al catálogo</Link>
     {loading ? <p role="status">Cargando producto…</p> : <div className="cz-empty">
       <h1>{failed ? 'No se pudo cargar la ficha' : 'Producto no encontrado'}</h1>
@@ -53,16 +55,28 @@ export function ProductDetail() {
   const description = product.long_description || product.short_description || ''
   const faqs = productFaqs(product)
   const details = [
-    ['Delivery', product.delivery_included ? 'Incluido' : (product.delivery_note || 'No incluido')],
-    ['Entrega', product.delivery_time], ['Garantía', product.warranty], ['Devoluciones', product.return_policy]
+    ['Envío', product.delivery_included ? 'Incluido' : (product.delivery_note || 'No incluido')],
+    ['Plazo de entrega', product.delivery_time], ['Garantía', product.warranty], ['Devoluciones', product.return_policy]
   ].filter(([, value]) => value)
   const savedHere = saved.has(product.id)
   const stock = catalogAvailability(product)
+  const profit = possibleProfit(product, salePrice || undefined)
+  const invalidPrice = salePrice !== '' && profit == null
   const contact = contactLink('Hola, ¿me confirmás si hay stock de ' + product.name + (product.model ? ' (' + product.model + ')' : '') + '?')
 
-  return <div className="cz-catalog cz-detail"><div className="cz-inner">
+  return <div className="cz-catalog cz-resale cz-detail"><div className="cz-inner">
     <Link className="cz-back" to={back}><ArrowLeft size={15} aria-hidden="true" /> Volver al catálogo</Link>
     <div className="cz-item">
+      <header className="cz-item-heading">
+        {product.category && <span className="cz-category">{product.category}</span>}
+        <h1>{product.name}</h1>
+        <div className="cz-meta">
+          <span className={'cz-stock cz-stock-' + stock.state}>{stock.label}</span>
+          <button className="cz-item-save" type="button" aria-pressed={savedHere} onClick={() => toggleSavedProduct(product.id)}>
+            <Bookmark aria-hidden="true" size={17} fill={savedHere ? 'currentColor' : 'none'} /> {savedHere ? 'Guardado' : 'Guardar producto'}
+          </button>
+        </div>
+      </header>
       <div className="cz-item-media">
         <div className="cz-main-photo">
           <img src={getDisplayImageUrl(gallery[photo], { width: 1000, height: 900, resize: 'contain' })}
@@ -78,32 +92,32 @@ export function ProductDetail() {
         </div>}
       </div>
       <div className="cz-item-info">
-        {product.category && <span className="cz-category">{product.category}</span>}
-        <h1>{product.name}</h1>
-        <div className="cz-meta">
-          <span className={'cz-stock cz-stock-' + stock.state}>{stock.label}</span>
-          <button className="cz-item-save" type="button" aria-pressed={savedHere} onClick={() => toggleSavedProduct(product.id)}>
-            <Bookmark aria-hidden="true" size={16} fill={savedHere ? 'currentColor' : 'none'} /> {savedHere ? 'Guardado' : 'Guardar producto'}
-          </button>
+        <div className="cz-earnings">
+          <p className="cz-profit" aria-live="polite" aria-atomic="true">
+            <span>Posible ganancia <small>por unidad</small></span>
+            <strong>{profit != null ? formatGs(profit) : invalidPrice ? 'Revisá tu precio' : 'A consultar'}</strong>
+          </p>
+          {product.wholesale_price != null && product.wholesale_price !== '' &&
+            <details className="cz-calculator" onToggle={e => { if (!e.currentTarget.open) setSalePrice('') }}>
+              <summary>Calcular con mi precio</summary>
+              <label htmlFor="cz-sale-price">Mi precio de venta (Gs.)</label>
+              <GuaraniInput id="cz-sale-price" value={salePrice} onAmount={setSalePrice} aria-invalid={invalidPrice} aria-describedby={invalidPrice ? 'cz-price-error' : undefined} />
+              {invalidPrice && <p id="cz-price-error">Ese importe queda por debajo del mínimo de reventa. Probá con un precio mayor.</p>}
+            </details>}
         </div>
-        <dl className="cz-amounts">
-          <div className="cz-main-amount"><dt>Comisión sugerida</dt><dd>{formatGs(calculateProfit(product))}</dd></div>
-          <div><dt>Base de reventa</dt><dd>{formatGs(product.wholesale_price)}</dd></div>
-          <div><dt>Precio sugerido</dt><dd>{formatGs(product.suggested_price)}</dd></div>
-        </dl>
-        <label>Mi precio de venta (Gs.) <input type="number" step="1" min={product.wholesale_price} value={salePrice} placeholder={String(product.suggested_price)} onChange={e=>setSalePrice(e.target.value)} /></label>
-        {salePrice && <p role="status">{Number.isInteger(Number(salePrice)) && Number(salePrice)>=product.wholesale_price ? "Tu comisión por unidad · "+formatGs(Number(salePrice)-product.wholesale_price) : "Ingresá un importe entero igual o superior a la base."}</p>}
         <div className="cz-copy-actions">
           {materialUrl ? <a className="cz-button cz-download" href={materialUrl} target="_blank" rel="noreferrer"><Download size={17} /> Descargar imágenes y videos</a> :
             <span className="cz-missing">Este producto todavía no tiene material de descarga.</span>}
-          {contact && <a className="cz-button cz-secondary" href={contact} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden="true" /> Consultar stock</a>}
+          {contact && <a className="cz-button cz-secondary" href={contact} target="_blank" rel="noreferrer"><MessageCircle size={18} aria-hidden="true" /> Consultar por WhatsApp</a>}
           <button className="cz-button cz-secondary" type="button" onClick={() => copy(product.name, 'Título copiado.')}><Copy size={15} /> Copiar título</button>
           {description && <button className="cz-button cz-secondary" type="button" onClick={() => copy(description, 'Descripción copiada.')}><Copy size={15} /> Copiar descripción</button>}
         </div>
       </div>
     </div>
     <div className="cz-info-columns">
-      {description && <section><h2>Descripción</h2><p className="cz-description">{description}</p></section>}
+      {description && <section><h2>Descripción</h2><div className="cz-description">
+        {description.trim().split(/\r?\n\s*\n/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+      </div></section>}
       <section><h2>Entrega y condiciones</h2>
         <dl className="cz-specs">{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       </section>

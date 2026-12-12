@@ -1,9 +1,13 @@
-import { calculateProfit } from './utils'
-
 export const catalogSorts = [
-  ['priority', 'Recomendados'], ['recent', 'Más recientes'], ['profit_desc', 'Mayor ganancia'],
-  ['suggested_asc', 'Menor precio sugerido'], ['suggested_desc', 'Mayor precio sugerido']
+  ['priority', 'Recomendados'], ['recent', 'Más recientes'], ['profit_desc', 'Mayor ganancia'], ['name', 'Nombre (A–Z)']
 ]
+
+export function possibleProfit(product, price = product.suggested_price) {
+  const base = product.wholesale_price
+  if (base == null || base === '' || price == null || price === '') return null
+  const amount = Number(price) - Number(base)
+  return Number(base) >= 0 && Number.isSafeInteger(amount) && amount >= 0 ? amount : null
+}
 
 function searchable(value) {
   return String(value ?? '').toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -35,9 +39,8 @@ export function selectCatalogProducts(products, { search, category, stock, order
     const haystack = searchable([product.name, product.brand, product.model, product.category].filter(Boolean).join(' '))
     return terms.every(term => haystack.includes(term))
   }).sort((a, b) => {
-    if (order === 'profit_desc') return calculateProfit(b) - calculateProfit(a)
-    if (order === 'suggested_asc') return Number(a.suggested_price || 0) - Number(b.suggested_price || 0)
-    if (order === 'suggested_desc') return Number(b.suggested_price || 0) - Number(a.suggested_price || 0)
+    if (order === 'profit_desc') return (possibleProfit(b) ?? -1) - (possibleProfit(a) ?? -1)
+    if (order === 'name') return a.name.localeCompare(b.name, 'es')
     if (order !== 'recent') {
       const priority = Number(b.sort_priority || 0) - Number(a.sort_priority || 0)
       if (priority) return priority
