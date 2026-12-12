@@ -52,7 +52,8 @@
 .cz-resale .cz-stock { color: var(--cz-muted); font-size: 1rem; font-weight: 500; }
 .cz-resale .cz-stock::before { width: 7px; height: 7px; border-radius: 50%; }
 .cz-resale .cz-profit { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0; color: var(--shop-green); font-variant-numeric: tabular-nums; }
-.cz-resale .cz-card .cz-profit { padding-top: 16px; margin-top: auto; }
+.cz-resale .cz-card .cz-profit-link { position: relative; margin-top: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 8px; min-height: 48px; padding: 7px 10px; border-radius: 8px; background: var(--shop-green); color: white; text-align: center; line-height: 1.25; }
+.cz-resale .cz-card .cz-profit-link:hover { background: #10492f; }
 .cz-resale .cz-profit span { font-size: 1rem; font-weight: 600; }
 .cz-resale .cz-profit strong { font-size: 1.28rem; line-height: 1.35; overflow-wrap: anywhere; }
 .cz-resale .cz-card-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; border-top: 1px solid var(--cz-line); padding-top: 4px; }
@@ -60,7 +61,7 @@
   display: inline-flex; flex-direction: row; gap: 6px; align-items: center; justify-content: center;
   min-height: 46px; font: 600 1rem/1.3 var(--cz-body); color: var(--cz-ink);
 }
-.cz-resale .cz-card-link { height: auto; }
+.cz-resale .cz-card-link { display: inline; height: auto; font: inherit; }
 .cz-resale .cz-card-link::after { content: ''; position: absolute; inset: 0; border-radius: 14px; }
 .cz-resale .cz-card-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .cz-resale .cz-save { position: relative; inset: auto; width: auto; height: auto; border: 0; background: white; color: var(--cz-muted); padding-inline: 6px; border-radius: 6px; }
@@ -119,12 +120,18 @@
 @media (max-width: 560px) {
   .cz-public:has(.cz-resale) .cz-masthead { display: flex; flex-wrap: wrap; }
   .cz-public:has(.cz-resale) .cz-nav { order: 3; width: 100%; flex-wrap: wrap; gap: 0 18px; }
-  .cz-resale .cz-products { grid-template-columns: minmax(0,1fr); }
-  .cz-resale .cz-card { display: grid; grid-template-columns: minmax(84px, .65fr) minmax(0,1.35fr); gap: 12px; }
-  .cz-resale .cz-card-photo { aspect-ratio: 1; align-self: center; }
-  .cz-resale .cz-card-copy { padding: 0; }
-  .cz-resale .cz-card .cz-profit { display: grid; padding-top: 8px; }
-  .cz-resale .cz-card-actions { grid-column: 1 / -1; }
+  .cz-resale .cz-inner { width: calc(100% - 20px); }
+  .cz-resale .cz-products { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .cz-resale .cz-card { padding: 8px; border-radius: 10px; }
+  .cz-resale .cz-card-photo { aspect-ratio: 1.1; width: 100%; }
+  .cz-resale .cz-card-copy { padding: 6px 0 8px; }
+  .cz-resale .cz-card h2 { font-size: 1rem; line-height: 1.3; }
+  .cz-resale .cz-card .cz-card-link span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .cz-resale .cz-card :is(.cz-profit-link, .cz-stock, .cz-save) { overflow-wrap: anywhere; min-width: 0; }
+  .cz-resale .cz-card .cz-stock, .cz-resale .cz-card .cz-profit span { font-size: .9375rem; }
+  .cz-resale .cz-card .cz-profit { flex-direction: column; padding: 5px; }
+  .cz-resale .cz-card .cz-profit strong { font-size: 1.1rem; }
+  .cz-resale .cz-card .cz-save { min-height: 44px; }
   .cz-resale .cz-toolbar { gap: 8px; }
   .cz-resale .cz-filter-button, .cz-resale .cz-search { padding-inline: 10px; }
   .cz-resale .cz-search { gap: 6px; }

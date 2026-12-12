@@ -22,6 +22,13 @@ export function ProductDetail() {
   const [salePrice, setSalePrice] = useState('')
   const saved = useSavedProducts()
   const back = { pathname: '/catalogo', search: location.state?.catalogSearch || '' }
+  useEffect(() => {
+    if (location.hash === '#ganancia' && !loading && data?.product) {
+      const earnings = document.getElementById('ganancia')
+      earnings?.focus({ preventScroll: true })
+      earnings?.scrollIntoView({ block: 'center' })
+    }
+  }, [location.hash, loading, data])
 
   useEffect(() => {
     let active = true
@@ -92,13 +99,13 @@ export function ProductDetail() {
         </div>}
       </div>
       <div className="cz-item-info">
-        <div className="cz-earnings">
+        <div className="cz-earnings" id="ganancia" tabIndex="-1" aria-label="Posible ganancia">
           <p className="cz-profit" aria-live="polite" aria-atomic="true">
             <span>Posible ganancia <small>por unidad</small></span>
             <strong>{profit != null ? formatGs(profit) : invalidPrice ? 'Revisá tu precio' : 'A consultar'}</strong>
           </p>
           {product.wholesale_price != null && product.wholesale_price !== '' &&
-            <details className="cz-calculator" onToggle={e => { if (!e.currentTarget.open) setSalePrice('') }}>
+            <details className="cz-calculator" open={location.hash === '#ganancia' || undefined} onToggle={e => { if (!e.currentTarget.open) setSalePrice('') }}>
               <summary>Calcular con mi precio</summary>
               <label htmlFor="cz-sale-price">Mi precio de venta (Gs.)</label>
               <GuaraniInput id="cz-sale-price" value={salePrice} onAmount={setSalePrice} aria-invalid={invalidPrice} aria-describedby={invalidPrice ? 'cz-price-error' : undefined} />

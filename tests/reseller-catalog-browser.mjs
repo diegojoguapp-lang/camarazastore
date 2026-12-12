@@ -11,8 +11,9 @@ const products = [
   { id: 'qa-camera', slug: 'camara-qa', name: 'Cámara QA', brand: 'Sate', category: 'Electrónica', main_image_url: '/demo-ecopower.png', available_stock_quantity: 4, suggested_price: 100000, wholesale_price: 70000, sort_priority: 1, long_description: 'Descripción de prueba', faqs: [{ question: '¿Trae cable?', answer: 'Sí.' }] },
   { id: 'qa-speaker', slug: 'parlante-qa', name: 'Parlante QA', category: 'Audio', available_stock_quantity: 0, suggested_price: 45000, wholesale_price: 10000 }
 ]
+const fullShelf = products.concat([1, 2].map(n => ({...products[0], id:'extra-'+n, slug:'extra-'+n, name:'Bloques magnéticos con accesorios y piezas de construcción '+n})))
 const fixture = 'const products = ' + JSON.stringify(products) + ';' +
-  'export async function getProducts() { return products };' +
+  'export async function getProducts() { return sessionStorage.getItem("qa-shelf") ? '+JSON.stringify(fullShelf)+' : products };' +
   'export async function getProductBySlug(slug) { const product = products.find(p => p.slug === slug); return product ? {product, images: [{ image_url: "/placeholder.svg" }]} : null }'
 const registerFixture = `
 if (name === 'cashier_register') {
@@ -38,6 +39,20 @@ const server = await createServer({ configFile: false, envDir: false, cacheDir: 
       if (id === '\0catalog-fixture') return fixture
       if (id === '\0commercial-session') return transport
         .replace("role:'reseller'", "role:sessionStorage.getItem('qa-profile') || 'reseller'")
+        .replace("session:{user:{id:'r1'}}", "session:sessionStorage.getItem('qa-profile')==='guest'?null:{user:{id:'r1'}}")
+        .replace("const tables={", "const tables={help_videos:[{id:'video1',title:'Cómo empezar',video_url:'https://example.org/video'}],social_links:[{network:'whatsapp',url:'https://wa.me/595981000001'}],reseller_applications:JSON.parse(sessionStorage.getItem('qa-apps')||'[]'),")
+        .replace("export const supabase={", `export const supabase={functions:{async invoke(name,{body}) {
+          if(name!=='reseller-applications') throw Error('Función inesperada')
+          if(body.action==='submit') {
+            const row={id:'app1',full_name:body.name,city:body.city,email:body.email,age:body.age,whatsapp:body.whatsapp,source:body.source,experienced:body.experienced,motivation:body.motivation,submitted_at:new Date().toISOString(),approved_at:null}
+            sessionStorage.setItem('qa-apps',JSON.stringify([row]))
+            return {data:{received:true}}
+          }
+          const row=tables.reseller_applications.find(row=>row.id===body.id)
+          row.approved_at=new Date().toISOString()
+          return {data:{approved:true}}
+        }},`)
+        .replace("if(method==='range')", "if(method==='is')data=data.filter(r=>r[args[0]]===null);if(method==='not')data=data.filter(r=>r[args[0]]!==null);if(method==='range')")
         .replace("cash_sessions:[]", "cash_sessions:sessionStorage.getItem('qa-profile')==='admin'?[{id:'admin-shift',status:'open',financial_account_id:'a1',opened_by:'r1',account:{name:'Efectivo'}}]:[]")
         .replace("window.__calls.push({name,p});", "window.__calls.push({name,p});" + registerFixture)
     }
@@ -146,7 +161,73 @@ try {
   await until("document.querySelector('h1')?.textContent==='Catálogo mayorista' && document.querySelector('.cz-card h2')?.textContent==='Mayorista QA'")
   assert.ok(!(await evaluate("document.body.innerText.includes('Base de reventa')")))
   console.log('Reventa: catálogo, ficha, ganancia por unidad, calculadora, filtros, fotos, guardados y acceso mayorista verificados.')
+  await verifyMobileShelf()
+  await verifySignup()
   if (!process.argv.includes('--catalog-only')) await verifyRegister()
+
+  async function verifyMobileShelf() {
+    await evaluate("sessionStorage.setItem('qa-profile','reseller');sessionStorage.setItem('qa-shelf','1')")
+    for (const width of [320, 390, 430]) {
+      await send('Emulation.setDeviceMetricsOverride', {width,height:844,deviceScaleFactor:1,mobile:true})
+      await open('/catalogo')
+      await until("document.querySelectorAll('.cz-card').length===4")
+      const grid = await evaluate(`(() => {
+        document.querySelector('.cz-products').scrollIntoView()
+        const rects=[...document.querySelectorAll('.cz-card')].map(x=>x.getBoundingClientRect())
+        const photo=document.querySelector('.cz-card-photo').getBoundingClientRect()
+        const target=document.elementFromPoint(photo.x+photo.width/2,photo.y+photo.height/2)
+        return {two:rects[0].top===rects[1].top && rects[2].top===rects[3].top && rects[2].top>rects[0].top,
+          fit:rects[3].bottom-rects[0].top<innerHeight, fills:photo.width>rects[0].width*.85,
+          clickable:!!target?.closest('.cz-card-link'), color:getComputedStyle(document.querySelector('.cz-profit-link')).color}
+      })()`)
+      assert.deepEqual(grid,{two:true,fit:true,fills:true,clickable:true,color:'rgb(255, 255, 255)'},'Tarjetas a '+width+' px')
+      await click('.cz-profit-link')
+      await until("location.hash==='#ganancia' && document.querySelector('.cz-calculator')?.open")
+    }
+    await evaluate("sessionStorage.removeItem('qa-shelf')")
+  }
+
+  async function verifySignup() {
+    await evaluate("sessionStorage.setItem('qa-profile','guest')")
+    await open('/')
+    await until("location.pathname==='/login' && document.querySelector('.reseller-entry-links')")
+    assert.deepEqual(await evaluate("[...document.querySelectorAll('.reseller-entry-links a')].map(a=>a.textContent)"),['Videos de ayuda','Registrarse'])
+    await click('a[href="/ayuda"].secondary-button')
+    await until("document.querySelector('.course-video-card h3')?.textContent==='Cómo empezar'")
+    await open('/registro')
+    await until("document.querySelector('.reseller-signup form, form.reseller-signup')")
+    async function type(selector, value) {
+      await evaluate('document.querySelector('+JSON.stringify(selector)+').focus()')
+      await send('Input.insertText', {text:value})
+    }
+    await type('[autocomplete=name]','Persona de prueba')
+    await type('[autocomplete=address-level2]','Luque')
+    await type('input[type=number]','40')
+    await type('input[type=tel]','0981123456')
+    await click('.reseller-signup button[type=submit]')
+    await until("document.querySelector('input[type=radio]')")
+    await click('input[type=radio][value=no]')
+    await evaluate("const source=document.querySelector('.reseller-signup select');source.value='TikTok';source.dispatchEvent(new Event('change',{bubbles:true}))")
+    await type('textarea','Para vender desde casa')
+    await click('.reseller-signup button[type=submit]')
+    await until("document.querySelector('[autocomplete=new-password]')")
+    await type('input[type=email]','solicitante@example.test')
+    await type('input[type=password]','Clave-solo-prueba-123')
+    await click('.reseller-signup button[type=submit]')
+    await until("document.querySelector('.reseller-signup h1')?.textContent==='Solicitud enviada'")
+    assert.ok(await evaluate("document.querySelector('.reseller-signup a[href*=\u0022wa.me\u0022]')?.href.includes('text=')"))
+    await evaluate("sessionStorage.setItem('qa-profile','admin')")
+    await open('/admin/revendedores?solicitudes=1')
+    await until("document.querySelector('.reseller-applications summary')")
+    await click('.reseller-applications summary')
+    assert.ok(await evaluate("document.querySelector('.reseller-applications dl').innerText.includes('Para vender desde casa')"))
+    await click('.reseller-applications details button')
+    await until("document.querySelector('.application-notice a')?.href.startsWith('https://wa.me/595981123456?')")
+    await until("document.querySelector('.reseller-applications').innerText.includes('No hay solicitudes pendientes')")
+    await click('.application-filters button:nth-child(2)')
+    await until("document.querySelector('.reseller-applications details a.secondary-button')")
+    console.log('Móvil 2×2, ingreso, videos, registro, solicitud, aprobación y aviso de WhatsApp verificados con datos de prueba.')
+  }
 
   async function verifyRegister() {
     await evaluate("sessionStorage.setItem('qa-profile','cashier');sessionStorage.setItem('qa-occupied','yes')")

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
@@ -16,8 +16,9 @@ export function Login({registerOnly=false}) {
   const [checking, setChecking] = useState(true)
   const [showPassword, setShowPassword] = useState(false)
   const support = contactLink('Hola, no puedo ingresar a mi cuenta de Camaraza Store.')
+  const showSignup = !registerOnly && !/^\/(?:admin|ventas-web|precio-mayorista)(?:\/|$)/.test(location.state?.from || '')
 
-  const routeByProfile = async () => {
+  const routeByProfile = useCallback(async () => {
     const profile = await getCurrentProfile()
     if (!profile) {
       await signOut()
@@ -44,14 +45,14 @@ export function Login({registerOnly=false}) {
       return true
     }
     if (isActiveReseller(profile)) {
-      navigate('/panel')
+      navigate(target === '/' ? '/' : '/panel', {replace:true})
       return true
     }
 
     await signOut()
     setError('Tu usuario no tiene un rol válido. Contactá con soporte.')
     return false
-  }
+  }, [location.state?.from, location.state?.requireAdmin, navigate])
 
   useEffect(() => {
     let active = true
@@ -75,7 +76,7 @@ export function Login({registerOnly=false}) {
 
     checkExistingSession()
     return () => { active = false }
-  }, [])
+  }, [location.state?.requireAdmin, routeByProfile])
 
   const login = async (event) => {
     event.preventDefault()
@@ -94,7 +95,9 @@ export function Login({registerOnly=false}) {
 
     if (loginError) {
       setLoading(false)
-      setError('El correo o la contraseña son incorrectos.')
+      setError(loginError.code === 'user_banned' || loginError.code === 'email_not_confirmed'
+        ? 'El acceso todavía no está habilitado. Si enviaste una solicitud, esperá la confirmación por WhatsApp.'
+        : 'El correo o la contraseña son incorrectos.')
       return
     }
 
@@ -163,6 +166,10 @@ export function Login({registerOnly=false}) {
         <button className="primary-button big full" disabled={loading}>
           {loading ? 'Ingresando…' : 'Iniciar sesión'}
         </button>
+        {showSignup && <div className="reseller-entry-links">
+          <Link className="secondary-button full" to="/ayuda">Videos de ayuda</Link>
+          <Link className="secondary-button full" to="/registro">Registrarse</Link>
+        </div>}
 
         {!registerOnly && <><Link className="support-link" to="/recuperar-contrasena">¿Olvidaste tu contraseña?</Link>
         {support ? <a className="support-link" href={support} target="_blank" rel="noreferrer">Contactar con soporte</a> :

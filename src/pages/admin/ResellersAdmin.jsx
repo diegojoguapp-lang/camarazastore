@@ -1,11 +1,24 @@
 import { matchesWords } from '../../lib/recordSearch'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ResellerApplications } from '../../components/ResellerApplications'
 import { AdminDataTable, AdminPageHeader, Drawer, MoneyCell, DateCell } from '../../components/AdminUX'
 import { getBusinessResellers } from '../../lib/adminBusinessApi'
 import { getResellers } from '../../lib/resellerApi'
 
 export function ResellersAdmin() {
+  const [params] = useSearchParams()
+  const applications = params.get('solicitudes') === '1'
+  return <div className="admin-page ax-page"><AdminPageHeader title="Revendedores" actions={<Link className="secondary-button" to="/admin/seguridad">Administrar accesos</Link>}/>
+    <nav className="application-tabs" aria-label="Revendedores">
+      <Link aria-current={!applications ? 'page' : undefined} to="/admin/revendedores">Revendedores</Link>
+      <Link aria-current={applications ? 'page' : undefined} to="?solicitudes=1">Solicitudes</Link>
+    </nav>
+    {applications ? <ResellerApplications/> : <ResellerDirectory/>}
+  </div>
+}
+
+function ResellerDirectory() {
   const [selected,setSelected] = useState(null)
   const [rows,setRows] = useState([])
   const [search,setSearch] = useState('')
@@ -22,7 +35,7 @@ export function ResellersAdmin() {
   }
   useEffect(() => { load() }, [])
   const filtered = rows.filter(row => matchesWords([row.full_name,row.reseller_code,row.email,row.phone,row.city].join(' '), search))
-  return <div className="admin-page ax-page"><AdminPageHeader title="Revendedores" actions={<Link className="secondary-button" to="/admin/seguridad">Administrar accesos</Link>}/>
+  return <>
     <label className="ax-search-field">Buscar revendedor<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nombre, código, teléfono, ciudad o correo"/></label>
     {error && <p role="alert">{error} <button onClick={load}>Reintentar</button></p>}
     <AdminDataTable loading={loading} rows={filtered} empty="Sin revendedores para esta búsqueda." columns={[
@@ -44,5 +57,5 @@ export function ResellersAdmin() {
         <Link to={'/admin/comisiones/pagos?estado=paid&revendedor='+selected.id}>Historial de pagos</Link>
         <Link to={'/admin/seguridad?usuario='+selected.id}>Administrar acceso</Link>
       </div>}
-    </Drawer></div>
+    </Drawer></>
 }

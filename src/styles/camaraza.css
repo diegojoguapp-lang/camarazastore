@@ -82,6 +82,31 @@ body { font-family: var(--cz-body); background: var(--cz-paper); color: var(--cz
 .cz-public :is(.auth-card, .centered-panel, .cz-guide, .cz-rules) :is(.primary-button, .secondary-button) { min-height: 44px; border-radius: 2px; box-shadow: none; }
 .cz-public :is(.auth-card, .centered-panel, .cz-guide, .cz-rules) :is(.primary-button, .secondary-button):hover { transform: none; filter: brightness(.94); }
 .cz-public .auth-card .support-link { font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.reseller-entry-links { display: grid; gap: 8px; margin-top: 10px; }
+.cz-public .reseller-signup { display: grid; gap: 14px; border-radius: 12px; border-top: 3px solid #20563a; background: white; }
+.cz-public .reseller-signup > span:first-child { font-size: 1rem; color: #43564a; }
+.cz-public .reseller-signup h1 { margin: 0 0 5px; font: 700 clamp(1.65rem, 4vw, 2.15rem)/1.15 var(--cz-body); }
+.cz-public .reseller-signup :is(p,label,.support-link) { margin: 0; font-size: 1rem; }
+.cz-public .reseller-signup :is(select,textarea,input:not([type=radio])) { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid #89968d; border-radius: 6px; font: inherit; background: white; color: #202924; }
+.cz-public .reseller-signup fieldset { margin: 0; padding: 0; border: 0; }
+.cz-public .reseller-signup legend { padding: 0; font-weight: 650; }
+.cz-public .reseller-signup fieldset label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-right: 25px; }
+.cz-public .reseller-signup input[type=radio] { width: 20px; height: 20px; padding: 0; accent-color: #20563a; }
+.cz-public .reseller-signup .primary-button { background: #20563a; border-color: #20563a; }
+.application-tabs, .application-filters, .application-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.application-tabs { border-bottom: 1px solid var(--cz-line); }
+.application-tabs a, .application-filters button { padding: 10px 14px; min-height: 44px; }
+.application-tabs a[aria-current=page] { border-bottom: 2px solid currentColor; font-weight: 700; }
+.application-filters button { border: 1px solid #bec7c0; border-radius: 6px; background: white; }
+.application-filters button[aria-pressed=true] { background: #243b2e; color: white; }
+.reseller-applications { display: grid; gap: 16px; }
+.application-notice { padding: 12px; background: #e7f3e9; color: #1b422c; }
+.reseller-applications details { padding: 8px 16px; border-bottom: 1px solid #ccd2cc; background: white; }
+.reseller-applications summary { padding-block: 12px; min-height: 44px; cursor: pointer; }
+.reseller-applications summary span { margin-left: 12px; color: #4c5951; }
+.reseller-applications dl { display: grid; grid-template-columns: minmax(0, 10rem) minmax(0, 1fr); gap: 8px 14px; }
+.reseller-applications dd { margin: 0; overflow-wrap: anywhere; }
+.reseller-applications details[open] { padding-bottom: 18px; }
 .cz-public :is(.centered-panel, .course-video-card) { border-radius: 2px; box-shadow: none; border: 1px solid var(--cz-line); background: #fffdf8; }
 .cz-public .centered-panel { text-align: left; justify-items: start; padding: clamp(22px, 5vw, 52px); border-top: 3px solid var(--cz-ink); }
 .cz-public .course-thumb { border-radius: 0; }
