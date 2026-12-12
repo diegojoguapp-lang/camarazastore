@@ -91,6 +91,21 @@ export const supabase = { ...operations, from(name) {
       transfer_slip:{amount:body.bank,at:body.confirmed_at,bank:'Banco QA',payer:body.payer,reference:body.reference}}}
   }
   if(name === 'trade_catalog') return {data:[{id:'p1',name:'Auto QA',price:45000,available:2}]}
+  if(name==='admin_commission_week') {
+    const dateAfter=n=>{const d=new Date(args.p_week+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+    const paid=sessionStorage.getItem('qa-week-payment')===args.p_week
+    const people=[{id:'seller-1',name:'Alba QA',code:'REV-01',sold:100000,earned:30000,orders:1,paid:paid?30000:0,due:paid?0:30000},
+      {id:'seller-2',name:'Celia QA',code:'REV-02',sold:50000,earned:12000,orders:1,paid:0,due:12000}]
+      .map(p=>({...p,free_gross:p.due,deduction:0})).sort((a,b)=>b.due-a.due)
+    return {data:{start:args.p_week,end:dateAfter(6),payment_day:dateAfter(7),people:people.filter(p=>!args.p_reseller || args.p_reseller===p.id),
+      lines:[{sale_id:'order',sale_number:123,item_id:'item',product:'Parlante QA',qty:2,sold:100000,earned:30000,delivered_at:args.p_week+'T17:00Z',state:paid?'paid':'available'}],
+      recipient:['Banco QA','cuenta QA','Titular QA',null],review:'revisado'}}
+  }
+  if(name==='admin_pay_weekly_commission') {
+    if(args.p_review!=='revisado' || args.p_expected!==30000 || args.p_account!=='a2' || args.p_reseller!=='seller-1')throw Error('Pago de prueba incorrecto')
+    if(sessionStorage.getItem('qa-week-payment')===args.p_week)throw Error('Pago repetido')
+    sessionStorage.setItem('qa-week-payment',args.p_week);return {data:'payment-id'}
+  }
   if(['admin_ensure_commission_batches','admin_get_reseller_commission_overview','admin_get_sunday_commission_warnings'].includes(name)) return {data:[]}
   if(name==='admin_set_commission_calendar') { window.__calendarChange=args; return {data:null} }
   if(name === 'admin_drawer_funds') return {data:[]}
@@ -312,6 +327,32 @@ try {
   await press('Escape')
   await until("!document.querySelector('.cz-admin-search[open]')")
   await open('/admin/comisiones')
+  await until("document.querySelector('.wc-person .wc-pay')?.textContent==='Pagar comisiones'")
+  assert.equal(await evaluate("document.querySelector('.wc-person h3').textContent"),'Alba QA')
+  assert.match(await evaluate("document.querySelector('.wc-caption').textContent"),/lunes.*domingo/i)
+  await click('.wc-person .wc-pay')
+  await until("document.querySelector('.wc-transfer')?.textContent.includes('desde el')")
+  assert.equal(await evaluate("document.querySelector('.wc-payment-form')!==null"),false)
+  await open('/admin/comisiones?semana=2026-11-23')
+  await until("document.querySelector('.wc-person .wc-pay')")
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true})
+  assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),true)
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.wc-person .wc-pay')).backgroundColor"),'rgb(25, 98, 63)')
+  await click('.wc-person .wc-pay')
+  await until("document.querySelector('.wc-sales')?.innerText.includes('Parlante QA')")
+  assert.match(await evaluate("document.querySelector('.wc-sales').innerText"),/15\.000/)
+  assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),true)
+  await click('.wc-transfer>button')
+  await until("document.querySelector('.wc-fields select option[value=a2]')")
+  assert.equal(await evaluate("document.querySelector('.wc-payment-form button[type=submit]').disabled"),true)
+  await click('.wc-payment-form button.wc-secondary')
+  assert.equal(await evaluate("sessionStorage.getItem('qa-week-payment')"),null)
+  await click('.wc-transfer>button')
+  await until("document.querySelector('.wc-fields select option[value=a2]')")
+  await evaluate("const acc=document.querySelector('.wc-fields select');acc.value='a2';acc.dispatchEvent(new Event('change',{bubbles:true}))")
+  await click('.wc-payment-form button[type=submit]')
+  await until("document.querySelector('.wc-notice')?.innerText.includes('30.000') && document.querySelector('.wc-person h3')?.textContent==='Celia QA'")
+  await send('Emulation.setDeviceMetricsOverride',{width:1366,height:860,deviceScaleFactor:1,mobile:false})
   await until("document.querySelector('.desk-disclosure summary')?.textContent.includes('Calendario')")
   await click('.desk-disclosure summary')
   const monday = await evaluate("(() => { const day=new Date(document.querySelector('.desk-filters input[type=date]').min+'T12:00Z'); day.setUTCDate(day.getUTCDate()+7+(8-day.getUTCDay())%7); return day.toISOString().slice(0,10) })()")

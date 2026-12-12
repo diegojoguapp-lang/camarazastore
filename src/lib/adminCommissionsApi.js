@@ -6,6 +6,23 @@ function requireSupabase() {
   if (!isSupabaseConfigured) throw new Error('Supabase no esta configurado.')
 }
 
+export async function getCommissionWeek(week, resellerId) {
+  requireSupabase()
+  const {data, error} = await supabase.rpc('admin_commission_week', {p_week: week, p_reseller: resellerId || null})
+  if (error) throw error
+  return data
+}
+
+export async function payCommissionWeek({week, reseller, review, amount, account, method, reference}) {
+  requireSupabase()
+  const {data, error} = await supabase.rpc('admin_pay_weekly_commission', {
+    p_week:week, p_reseller:reseller, p_review:review, p_expected:amount, p_account:account, p_method:method, p_reference:reference
+  })
+  if (error) throw error
+  if (!data) throw new Error('No se pudo verificar el resultado del pago.')
+  return data
+}
+
 async function currentUserId() {
   const session = await getCurrentSession()
   const userId = session?.user?.id

@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { businessDate } from '../../lib/operationDates'
 import { formatDatePy } from '../../lib/dateUtils'
 
-export function CommissionCalendar() {
+export function CommissionCalendar({onSaved}) {
   const [open,setOpen] = useState(false)
   const [dates,setDates] = useState([])
   const [monday,setMonday] = useState('')
@@ -41,6 +41,7 @@ export function CommissionCalendar() {
       if (error) throw error
       setNotice('Calendario guardado. Se actualizaron los lotes abiertos de esa semana.')
       setVersion(value => value + 1)
+      onSaved?.()
       setReference('')
     } catch (reason) { setError(reason.message) }
     finally { setBusy(false) }
