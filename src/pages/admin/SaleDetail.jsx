@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { PrintableReceipt } from '../RegisterSales'
+import { useCallback, useEffect, useState } from 'react'
+import { PrintableReceipt } from '../RegisterReceipt'
 import { supabase } from '../../lib/supabase'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Pencil } from 'lucide-react'
@@ -56,7 +56,7 @@ export function SaleDetail() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       setLoading(true)
       const [saleData, eventRows, accountRows] = await Promise.all([getAdminSaleById(id), getSaleEvents(id), getFinancialAccounts().catch(() => [])])
@@ -71,9 +71,9 @@ export function SaleDetail() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [id])
 
-  useEffect(() => { load() }, [id])
+  useEffect(() => { load() }, [load])
 
   const submitStatus = async (event) => {
     event.preventDefault()
@@ -133,7 +133,7 @@ export function SaleDetail() {
         </div>
       </section>}
 
-      {receipt && <details className="ax-panel" onToggle={event => setShowReceipt(event.currentTarget.open)}><summary>Comprobante n.º {receipt.number}</summary>{showReceipt && <PrintableReceipt ticket={receipt}/>}<button type="button" onClick={() => window.print()}>Reimprimir ticket</button></details>}
+      {receipt && <details className="ax-panel" onToggle={event => setShowReceipt(event.currentTarget.open)}><summary>Comprobante n.º {receipt.number}</summary>{showReceipt && <PrintableReceipt ticket={receipt}/>}<button type="button" onClick={() => window.print()}>Imprimir este ticket</button></details>}
       <div className="ax-detail-layout">
         <div className="ax-form-main">
           <section className="ax-panel">

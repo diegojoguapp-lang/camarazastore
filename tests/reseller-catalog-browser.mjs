@@ -24,8 +24,24 @@ if (name === 'cashier_register') {
   return {data:{id,account:'Caja de prueba',state:id?'open':'closed',opening:500,net:200,expected:700}}
 }
 if (name === 'pos_find_with_photo') return {data:p.p_term === '001234' ? [{product_id:'p1',name:'Artículo de prueba',code:'001234',price:100}] : []}
-if (name === 'pos_receipts') return {data:[]}
-if (name === 'pos_checkout') return {data:{number:11,at:new Date().toISOString(),register:'Caja de prueba',cashier:'Prueba',channel:p.p_body.channel,lines:[{name:'Artículo de prueba',qty:2,price:100,subtotal:200}],total:200,cash:200,bank:0,tender:p.p_body.tender,change:p.p_body.tender-200}}
+const sampleLines = [
+  {name:'Motocicleta Custom de bloques – 285 piezas',qty:1,price:95000,subtotal:95000,model:'MC-285',main_image_url:'/demo-ecopower.png'},
+  {name:'Estadio Santiago Bernabéu – Puzzle 3D de 101 piezas',qty:2,price:60000,subtotal:120000,sku:'4112'}
+]
+if (name === 'pos_find_pickups') return {data:[901,902].map(number=>({number,amount:215000,customer:'Cliente de prueba',product:sampleLines[0].name,ordered:'2026-11-30T18:09:13Z'}))}
+if (name === 'pos_lookup_order') {
+  if (sessionStorage.getItem('qa-edit')) sampleLines[1].name='Producto reemplazado'
+  return {data:{number:p.p_order,customer:'Cliente de prueba',ordered:'2026-11-30T18:09:13Z',amount:215000,delivery:0,lines:sampleLines}}
+}
+if (name === 'pos_receipts') {
+  if (p.p_number===900187) return {data:[{number:900187,at:'2026-11-30T18:09:13Z',register:'Efectivo',client_code:'MI',channel:'counter',lines:sampleLines,total:215000,cash:215000,bank:0,tender:250000,change:35000}]}
+  return {data:JSON.parse(sessionStorage.getItem('qa-tickets')||'[]').filter(t=>!p.p_number || p.p_number===t.number)}
+}
+if (name === 'pos_checkout') {
+  const ticket={number:11,at:new Date().toISOString(),register:'Caja de prueba',cashier:'Prueba',channel:p.p_body.channel,lines:[{name:'Artículo de prueba',qty:2,price:100,subtotal:200}],total:200,cash:200,bank:0,tender:p.p_body.tender,change:p.p_body.tender-200}
+  sessionStorage.setItem('qa-tickets',JSON.stringify([ticket]))
+  return {data:ticket}
+}
 if (name === 'trade_catalog') return {data:[
   {id:'m1',name:'Mayorista QA',price:400000,available:2,main_image_url:product.main_image_url},
   {id:'m2',name:'Parlante portátil con conexión Bluetooth y luz de colores',price:200000,available:4,main_image_url:product.main_image_url},
@@ -366,23 +382,75 @@ try {
       await evaluate("document.querySelector('.pos-payment input[inputmode=numeric]').focus()")
       await send('Input.insertText', { text: '250' })
       await click('.pos-payment button.primary-button')
-      await until("document.querySelector('.pos-ticket')?.innerText.includes('Vuelto')")
+      await until("document.querySelector('.register-paid')?.innerText.includes('Vuelto') && !document.querySelector('.ticket-latest').disabled")
+      assert.equal(await evaluate("document.querySelector('.ticket-preview')"),null)
       assert.equal(await evaluate("window.__calls.filter(x=>x.name==='pos_checkout').length"), 1)
       assert.equal(await evaluate("window.__calls.find(x=>x.name==='pos_checkout').p.p_body.expected"), 200)
       await evaluate("window.print = () => { window.__printed = true }")
-      await click('.pos-print button')
+      await click('.ticket-latest')
+      await until("document.querySelector('.register-tickets[open] .pos-ticket')?.innerText.includes('Vuelto')")
+      await click('.pos-ticket-actions button.primary-button')
       await until("window.__printed")
       await send('Emulation.setEmulatedMedia', {media:'print'})
-      assert.equal(await evaluate("getComputedStyle(document.querySelector('.pos-print button')).display"), 'none')
+      assert.equal(await evaluate("getComputedStyle(document.querySelector('.register-tickets')).display"), 'none')
+      assert.equal(await evaluate("getComputedStyle(document.querySelector('.pos-paper .ticket-name')).fontWeight"),'400')
+      assert.equal(await evaluate("getComputedStyle(document.querySelector('.pos-paper .ticket-name')).color"),'rgb(0, 0, 0)')
       assert.equal(await evaluate("getComputedStyle(document.querySelector('#root')).display"), 'none')
       assert.equal(await evaluate("document.querySelector('body > .pos-paper .pos-ticket').innerText.includes('Vuelto')"), true)
       await send('Emulation.setEmulatedMedia', {media:'screen'})
+      await click('.ticket-toolbar button')
+      assert.equal(await evaluate("window.__calls.filter(x=>x.name==='pos_checkout').length"),1)
     }
     await click('.pos-terminal header button:last-child')
     await until("document.querySelector('.pos-new-sale') && !document.querySelector('.pos-scan')")
     await click('.pos-new-sale')
     await until("document.querySelector('.pos-scan input') === document.activeElement")
+    await click('.register-switch button:last-child')
+    await evaluate("document.querySelector('.pickup-search input').focus()")
+    await send('Input.insertText',{text:'0981123456'})
+    await click('.pickup-search button')
+    await until("document.querySelectorAll('.pickup-results button').length===2")
+    await click('.pickup-results button')
+    await until("document.querySelectorAll('.pickup-lines li').length===2")
+    assert.ok(await evaluate("document.querySelector('.pickup-detail').innerText.includes('3 unidades') && document.querySelector('.pickup-detail').innerText.includes('4112')"))
+    for (const width of [390,1366]) {
+      await send('Emulation.setDeviceMetricsOverride',{width,height:845,deviceScaleFactor:1,mobile:width<700})
+      assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"))
+      if (process.argv.includes('--capturas')) {
+        const shot=await send('Page.captureScreenshot',{format:'png'})
+        await writeFile(join(scratch,'retiro-'+width+'.png'),Buffer.from(shot.data,'base64'))
+      }
+    }
+    await evaluate("sessionStorage.setItem('qa-edit','1')")
+    await click('.register-exact')
+    await click('.pos-payment button.primary-button')
+    await until("document.body.innerText.includes('El pedido cambió') && document.querySelector('.pickup-lines').innerText.includes('Producto reemplazado')")
+    assert.equal(await evaluate("window.__calls.some(x=>x.name==='pos_checkout')"),false)
+    await click('.pickup-header button')
+    await click('.register-switch button:first-child')
     await scanPayAndPrint()
+    await evaluate("document.querySelector('.pos-scan input').focus()")
+    await send('Input.insertText',{text:'0012'})
+    await click('.ticket-tools button:last-child')
+    await until("document.querySelector('.ticket-result')")
+    await evaluate("document.querySelector('.pos-ticket-search input').focus()")
+    await send('Input.insertText',{text:'900187'})
+    await click('.pos-ticket-search button')
+    await until("document.querySelectorAll('dialog .ticket-item').length===2")
+    await send('Emulation.setEmulatedMedia',{media:'print'})
+    assert.ok(await evaluate("document.querySelectorAll('body > .pos-paper').length===1 && document.querySelector('.pos-paper').innerText.includes('35.000')"))
+    if (process.argv.includes('--capturas')) {
+      const clip=await evaluate("JSON.parse(JSON.stringify(document.querySelector('.pos-paper').getBoundingClientRect()))")
+      const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:{x:clip.x,y:clip.y,width:Math.ceil(clip.width),height:Math.ceil(clip.height),scale:2}})
+      await writeFile(join(scratch,'ticket.png'),Buffer.from(shot.data,'base64'))
+      const pdf=await send('Page.printToPDF',{paperWidth:80/25.4,paperHeight:(clip.height+25)/96,marginTop:0,marginLeft:0,marginRight:0,marginBottom:0})
+      const bytes=Buffer.from(pdf.data,'base64')
+      await writeFile(join(scratch,'ticket.pdf'),bytes)
+      assert.equal(bytes.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length,1)
+    }
+    await send('Emulation.setEmulatedMedia',{media:'screen'})
+    await click('.ticket-toolbar button')
+    assert.equal(await evaluate("document.querySelector('.pos-scan input').value"),'0012')
     await open('/admin/ventas')
     await until("location.pathname==='/login' && document.querySelector('input[type=password]')")
     await evaluate("sessionStorage.setItem('qa-profile','admin')")

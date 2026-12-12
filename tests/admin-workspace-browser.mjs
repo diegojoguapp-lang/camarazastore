@@ -78,6 +78,11 @@ export const supabase = { ...operations, from(name) {
     return {data:order && args.p_mode==='phone' && args.p_term===order.p_phone
       ? [{number:905,amount:50000,product:'Producto de prueba',customer:order.p_name,ordered:new Date().toISOString()}] : []}
   }
+  if(name==='pos_lookup_order' && Number(args.p_order)===905) {
+    const order=JSON.parse(sessionStorage.getItem('qa-pickup'))
+    return {data:{number:905,customer:order.p_name,amount:50000,ordered:new Date().toISOString(),delivery:0,
+      lines:[{name:'Producto de prueba',qty:1,price:50000,subtotal:50000,main_image_url:'/demo-ecopower.png',sku:'123',model:'XYZ'}]}}
+  }
   if(name === 'cashier_register') return {data:{state:'open',id:'turn-qa',account:'Caja de prueba'}}
   if(name === 'pos_find_with_photo') return {data:[{product_id:'p1',name:'Producto de prueba',code:'123',price:50000,main_image_url:'/demo-ecopower.png'}]}
   if(name === 'pos_checkout') {
@@ -417,8 +422,8 @@ try {
   await evaluate("Array.from(document.querySelectorAll('button')).find(el=>el.textContent==='Cobrar pedido').click()")
   await type('.pos-terminal input[type=tel]','0981000000')
   await evaluate("Array.from(document.querySelectorAll('button')).find(el=>el.textContent==='Buscar pedido').click()")
-  await until("document.querySelector('.pickup-results button')")
-  await click('.pickup-results button')
+  await until("document.querySelector('.pickup-lines li')?.innerText.includes('Producto de prueba') && document.querySelector('.register-exact')")
+  assert.ok(await evaluate("document.querySelector('.pickup-lines li').innerText.includes('Código 123') && !!document.querySelector('.pickup-lines img')"))
   await click('.register-exact')
   await click('.pos-payment button.primary-button')
   await until("document.querySelector('.pos-paper')?.textContent.includes('PED-000905')")

@@ -29,10 +29,14 @@ begin
  rejected:=false;
  begin perform public.pos_find_pickups(turn,'0981000000','phone'); exception when others then rejected:=true; end;
  assert rejected;
+ rejected:=false;
+ begin perform public.pos_lookup_order(turn,order_no); exception when raise_exception then rejected:=true; end;
+ assert rejected;
  perform set_config('test.actor',cashier::text,true);
  assert (select count(*) from public.web_pickup_orders())=0;
  assert (select number from public.pos_find_pickups(turn,'+595 981 000 000','phone'))=order_no;
  assert (select number from public.pos_find_pickups(turn,'PED-'||order_no,'order'))=order_no;
+ assert public.pos_lookup_order(turn,order_no)#>>'{lines,0,qty}'='2';
  body:=jsonb_build_object('channel','pickup','order',order_no,'expected',100000,'tender',120000,'bank',0);
  receipt:=public.pos_checkout(turn,payment,body);
  assert receipt->>'channel'='pickup' and (receipt->>'number')::bigint=order_no and (receipt->>'change')::numeric=20000;
@@ -40,6 +44,9 @@ begin
  assert (select value->>'number' from public.pos_receipts(order_no) value)=order_no::text;
  assert (select value->>'client_code' from public.pos_receipts(order_no) value)='MI';
  assert (select count(*) from public.pos_find_pickups(turn,'0981000000','phone'))=0;
+ rejected:=false;
+ begin perform public.pos_lookup_order(turn,order_no); exception when raise_exception then rejected:=true; end;
+ assert rejected;
  rejected:=false;
  begin perform public.pos_checkout(turn,gen_random_uuid(),body); exception when others then rejected:=true; end;
  assert rejected;

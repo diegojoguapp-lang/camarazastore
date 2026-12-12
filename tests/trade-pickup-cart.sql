@@ -45,6 +45,15 @@ begin
   assert public.trade_create_pickup(gen_random_uuid(),'0981000001',jsonb_set(items-1,'{0,qty}','3'))<>order_no;
   perform set_config('test.actor',cashier::text,true);
   assert (select number from public.pos_find_pickups(turn,'+595 981 000 000','phone'))=order_no;
+  set local role authenticated;
+  attempt := public.pos_lookup_order(turn,order_no);
+  reset role;
+  assert jsonb_array_length(attempt->'lines')=2 and attempt->>'customer'='Mayorista QA';
+  assert attempt#>>'{lines,0,name}'='Auto QA' and attempt#>>'{lines,0,qty}'='2';
+  assert (attempt#>>'{lines,0,price}')::numeric=400000 and (attempt#>>'{lines,0,subtotal}')::numeric=800000;
+  assert attempt#>>'{lines,1,name}'='Otro QA' and (attempt#>>'{lines,1,subtotal}')::numeric=200000;
+  assert attempt::text !~* 'commission|cost|profit|phone|wholesale_price';
+  assert not has_function_privilege('anon','public.pos_lookup_order(uuid,bigint)','execute');
   receipt:=public.pos_checkout(turn,gen_random_uuid(),jsonb_build_object('channel','pickup','order',order_no,'expected',1000000,'tender',1000000,'bank',0));
   assert receipt->>'client_code'='MA' and jsonb_array_length(receipt->'lines')=2;
   assert (select count(*) from public.financial_movements)=1;
