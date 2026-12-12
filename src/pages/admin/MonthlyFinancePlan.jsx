@@ -25,24 +25,41 @@ function MonthlyPlanPeriod({ month }) {
   const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [updated,setUpdated] = useState(null)
+  const [refreshIssue,setRefreshIssue] = useState(false)
   const [schedule, setSchedule] = useState('all')
   const [scope,setScope] = useState('Todos')
   const version = useRef(0)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (background = false) => {
     const token = ++version.current
-    setLoading(true)
-    setError('')
+    if (!background) { setLoading(true); setError('') }
     try {
       const result = await getFinanceMonth(month)
-      if (token === version.current) setData(result)
+      if (token === version.current) { setData(result); setUpdated(Date.now()); setRefreshIssue(false) }
     } catch (err) {
-      if (token === version.current) { setData(null); setError(err.message) }
+      if (token === version.current) {
+        if (background) setRefreshIssue(true)
+        else { setData(null); setError(err.message) }
+      }
     } finally {
       if (token === version.current) setLoading(false)
     }
   }, [month])
   useEffect(() => { load() }, [load])
+  const currentMonth = data?.today?.slice(0,7)===month
+  useEffect(()=>{
+    if (!currentMonth || loading || busy || form) return
+    let pending=false
+    const refresh=async ()=>{
+      if (pending || document.visibilityState!=='visible' || Date.now()-updated<60000) return
+      pending=true
+      try { await load(true) } finally { pending=false }
+    }
+    const interval=window.setInterval(refresh,60000)
+    document.addEventListener('visibilitychange',refresh)
+    return ()=>{window.clearInterval(interval);document.removeEventListener('visibilitychange',refresh)}
+  },[busy,currentMonth,form,load,loading,updated])
 
   function edit(item) {
     setFormError('')
@@ -84,9 +101,10 @@ function MonthlyPlanPeriod({ month }) {
       <label>Días de venta <select value={schedule} onChange={e => setSchedule(e.target.value)}>
         <option value="all">Todos los días</option><option value="mon-sat">Lunes a sábado</option><option value="mon-fri">Lunes a viernes</option>
       </select></label>
-      <button className="fin-refresh" title="Actualizar ventas" aria-label="Actualizar ventas" disabled={loading || busy} onClick={load}><RefreshCw size={16}/></button>
+      <button className="fin-refresh" title="Actualizar ventas" aria-label="Actualizar ventas" disabled={loading || busy} onClick={()=>load()}><RefreshCw size={16}/></button>
     </div></div>
     {error && <div role="alert" className="error-box">{error}</div>}
+    {refreshIssue && <p role="status">La última actualización falló. Se muestran los datos de las {formatDatePy(updated,{hour:'2-digit',minute:'2-digit'})}.</p>}
     {notice && <p role="status">{notice}</p>}
     {loading && <p role="status">Consultando ventas y compromisos…</p>}
     {!loading && summary && <>

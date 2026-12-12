@@ -98,20 +98,20 @@ export function SalesPace({month,data,schedule}) {
   const {from,to,anchor}=pacePeriod(month,data.today,mode,period,picked)
   const days=useMemo(()=>datesBetween(from,to),[from,to])
   const months=useMemo(()=>[...new Set(days.map(d=>d.slice(0,7)))],[days])
-  const missing=months.filter(m=>m!==month && !adjacent[m]).join(',')
+  const missing=months.filter(m=>m!==month && adjacent[m]?.snapshot!==data).join(',')
   useEffect(()=>{
     setFetchError('')
     if (!missing) return
     let active=true
-    Promise.all(missing.split(',').map(async m=>[m,await getFinanceMonth(m)]))
+    Promise.all(missing.split(',').map(async m=>[m,{snapshot:data,value:await getFinanceMonth(m)}]))
       .then(pairs=>{if(active)setAdjacent(prev=>({...prev,...Object.fromEntries(pairs)}))})
       .catch(()=>{if(active)setFetchError('No se pudo cargar todo el período.')})
     return ()=>{active=false}
-  },[missing,attempt])
-  const models = useMemo(()=>Object.fromEntries(Object.entries({...adjacent,[month]:data})
-    .map(([m,d])=>[m,monthEconomics(d,m,schedule)])),[adjacent,month,data,schedule])
+  },[missing,attempt,data])
+  const records=useMemo(()=>({...Object.fromEntries(Object.entries(adjacent).map(([m,entry])=>[m,entry.value])),[month]:data}),[adjacent,month,data])
+  const models = useMemo(()=>Object.fromEntries(Object.entries(records)
+    .map(([m,d])=>[m,monthEconomics(d,m,schedule)])),[records,schedule])
   const primary=models[month]
-  const records={...adjacent,[month]:data}
   const unavailable=months.some(m=>records[m] && records[m].ledger===null)
   const future=!planning && from>data.today
   const closed=planning && to<data.today

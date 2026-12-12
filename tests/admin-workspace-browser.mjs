@@ -40,6 +40,7 @@ export const supabase = { ...operations, from(name) {
   }}
 }, async rpc(name,args) {
   if(name==='admin_monthly_finance_plan') {
+    window.__qaPlanReads=(window.__qaPlanReads || 0)+1
     const items=JSON.parse(sessionStorage.getItem('qa-plan-'+args.p_month)||JSON.stringify(defaults))
     return {data:{today:monthPrefix+'-12',orders:3,revenue:840000,contribution:386000,items,entries}}
   }
@@ -186,6 +187,9 @@ try {
       await click('.pace-scenario summary')
       await choose('.pace-periods button','7 días')
       await until("document.querySelector('.pace-sheet tbody')?.children.length===7")
+      const reads=await evaluate("window.__qaPlanReads")
+      await evaluate("(() => {const now=Date.now; Date.now=()=>now()+61000; try {document.dispatchEvent(new Event('visibilitychange'))} finally {Date.now=now}})()")
+      await until('window.__qaPlanReads>'+reads+" && document.querySelector('.pace-periods button[aria-pressed=true]')?.textContent==='7 días'")
       const area=await evaluate("(() => {const r=document.querySelector('.pace-board').getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height,scale:1}})()")
       const board=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:area})
       await writeFile(join(profile,'tablero-diario.png'),Buffer.from(board.data,'base64'))

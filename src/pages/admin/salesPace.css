@@ -26,6 +26,7 @@
 .pace-base span,.pace-base small { color:var(--fin-muted); }
 .pace-base small { font-size:11px; }
 .pace-base progress { width:100%; display:block; height:8px; margin:6px 0 3px; border:0; appearance:none; }
+@media(prefers-reduced-motion:no-preference) { .pace-board progress::-webkit-progress-value { transition:width .28s ease-out; } }
 .fin-workspace .pace-note { margin-top:-7px; font-size:12px; color:var(--fin-muted); }
 .pace-activity { padding:14px 16px; background:#f4f6ef; border:1px solid #e1e7db; border-radius:7px; }
 .pace-linehead h3 { margin:0; font-size:15px; font-weight:650; letter-spacing:-.018em; }
