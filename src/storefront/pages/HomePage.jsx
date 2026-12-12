@@ -14,7 +14,8 @@ import { useStoreSeo } from '../seo'
 
 function CampaignBanner({ banner }) {
   if (!banner) return null
-  const content = <><picture>{banner.desktop_image_url && <source media="(min-width: 768px)" srcSet={banner.desktop_image_url} />}<img src={banner.mobile_image_url} alt="" width="1200" height="800" decoding="async" onError={imageFallback} /></picture><div><h1>{banner.title}</h1>{banner.subtitle && <p>{banner.subtitle}</p>}{banner.button_text && <span>{banner.button_text} <ArrowRight size={18} /></span>}</div></>
+  const hasTitle=/[\p{L}\p{N}]/u.test(banner.title || '')
+  const content = <><picture>{banner.desktop_image_url && <source media="(min-width: 768px)" srcSet={banner.desktop_image_url} />}<img src={banner.mobile_image_url} alt="" width="1200" height="800" decoding="async" onError={imageFallback} /></picture><div><h1 className={hasTitle?'':'sf-silent-title'}>{hasTitle?banner.title:'Camaraza Store'}</h1>{banner.subtitle && <p>{banner.subtitle}</p>}{banner.button_text && <span>{banner.button_text} <ArrowRight size={18} /></span>}</div></>
   if (!banner.target_url) return <div className="sf-campaign-banner">{content}</div>
   if (banner.target_url.startsWith('/')) return <Link className="sf-campaign-banner" to={banner.target_url}>{content}</Link>
   return <a className="sf-campaign-banner" href={banner.target_url} target="_blank" rel="noreferrer">{content}</a>
@@ -67,6 +68,7 @@ export function HomePage({ onAdd }) {
   },[home])
   const heroProduct = home?.featured?.[0] || home?.sections?.[0]?.products?.[0]
   const banner = home?.banner
+  const poster = banner && (!banner.desktop_image_url || !/[\p{L}\p{N}]/u.test(banner.title || ''))
 
   return <>
     <main className="sf-main">
@@ -77,7 +79,7 @@ export function HomePage({ onAdd }) {
         {catalog && !results.length && <div className="sf-empty"><strong>No encontramos productos</strong><p>Probá con otro nombre, marca o categoría.</p></div>}
         <div className="sf-grid">{results.map((product) => <ProductCard key={product.id} product={product} onAdd={onAdd} />)}</div>
       </section> : <>
-        {!loading&&(banner ? <CampaignBanner banner={banner} /> : <section className="sf-hero">
+        {!loading&&(banner ? (poster?<div className="sf-poster"><CampaignBanner banner={banner}/><GiftLinks/></div>:<CampaignBanner banner={banner}/>) : <section className="sf-hero">
           <div><span>Tu tienda de confianza</span><h1>Electrónica, tecnología y más</h1><p>Encontrá productos para disfrutar, regalar y resolver tu día.</p><Link to="/productos">Ver productos <ArrowRight size={18} /></Link></div>
           {heroProduct && <img src={getDisplayImageUrl(heroProduct.main_image_url, { width: 480, height: 400, resize: 'contain' })} alt={heroProduct.name} width="360" height="300" decoding="async" onError={imageFallback} />}
         </section>)}
