@@ -11,10 +11,13 @@ const products = [
   { id: 'qa-camera', slug: 'camara-qa', name: 'Cámara QA', brand: 'Sate', category: 'Electrónica', main_image_url: '/demo-ecopower.png', available_stock_quantity: 4, suggested_price: 100000, wholesale_price: 70000, sort_priority: 1, long_description: 'Descripción de prueba', faqs: [{ question: '¿Trae cable?', answer: 'Sí.' }] },
   { id: 'qa-speaker', slug: 'parlante-qa', name: 'Parlante QA', category: 'Audio', available_stock_quantity: 0, suggested_price: 45000, wholesale_price: 10000 }
 ]
-const fullShelf = products.concat([1, 2].map(n => ({...products[0], id:'extra-'+n, slug:'extra-'+n, name:'Bloques magnéticos con accesorios y piezas de construcción '+n})))
+const fullShelf = products.concat([
+  {...products[0], id:'extra-1', slug:'extra-1', name:'Bloques magnéticos con accesorios y piezas de construcción', wholesale_price:'125000', suggested_price:'195000', trade_price:100000},
+  {...products[0], id:'extra-2', slug:'extra-2', name:'Producto sin precio sugerido', suggested_price:null}
+])
 const fixture = 'const products = ' + JSON.stringify(products) + ';' +
   'export async function getProducts() { return sessionStorage.getItem("qa-shelf") ? '+JSON.stringify(fullShelf)+' : products };' +
-  'export async function getProductBySlug(slug) { const product = products.find(p => p.slug === slug); return product ? {product, images: [{ image_url: "/placeholder.svg" }]} : null }'
+  'export async function getProductBySlug(slug) { const product = (await getProducts()).find(p => p.slug === slug); return product ? {product, images: [{ image_url: "/placeholder.svg" }]} : null }'
 const registerFixture = `
 if (name === 'cashier_register') {
   if (sessionStorage.getItem('qa-occupied')) return {data:{account:'Caja de prueba',state:'busy'}}
@@ -142,12 +145,24 @@ try {
   }
   const click = selector => evaluate('document.querySelector(' + JSON.stringify(selector) + ').click()')
   const open = path => send('Page.navigate', { url: origin + path })
+  async function checkPrices(selector) {
+    const prices = await evaluate(`[...document.querySelectorAll('${selector} > div')].map(row=>[row.querySelector('dt').innerText, row.querySelector('dd').innerText])`)
+    assert.deepEqual(prices.slice(0,2), [['Precio base','70.000 Gs.'],['Precio sugerido','100.000 Gs.']])
+    assert.equal(await evaluate("document.querySelectorAll('.cz-calculator, #cz-sale-price, .cz-earnings input').length"),0)
+  }
+  async function captureResale(name, width) {
+    if (!process.argv.includes('--capturas')) return
+    await until('document.fonts.status==="loaded" && [...document.images].every(img=>img.complete || img.loading==="lazy")')
+    const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})
+    await writeFile(join(scratch,'reventa-'+name+'-'+width+'.png'),Buffer.from(shot.data,'base64'))
+  }
   for (const width of [320, 390, 768, 1366]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 845, deviceScaleFactor: 1, mobile: width < 700 })
     await open('/catalogo')
     await until("document.querySelectorAll('.cz-card').length === 2")
     assert.equal(await evaluate("document.querySelector('.cz-card .cz-profit')?.innerText.includes('30.000 Gs.')"), true)
-    assert.equal(await evaluate("/base de reventa|precio sugerido|comisión sugerida|70.000 Gs.|100.000 Gs./i.test(document.querySelector('.cz-resale').innerText)"), false)
+    await checkPrices('.cz-card:first-child .cz-card-prices')
+    await captureResale('catalogo',width)
     assert.ok(await evaluate('document.documentElement.scrollWidth') <= width + 1, 'overflow en catálogo, ' + width)
     if (width === 320) {
       await evaluate("document.documentElement.style.fontSize='200%'")
@@ -157,20 +172,21 @@ try {
     await click('.cz-card-link')
     await until("document.querySelector('.cz-item h1')?.textContent === 'Cámara QA'")
     assert.equal(await evaluate("document.querySelector('.cz-earnings .cz-profit')?.innerText.includes('30.000 Gs.')"), true)
-    assert.equal(await evaluate("/base de reventa|precio sugerido|comisión sugerida|70.000 Gs.|100.000 Gs./i.test(document.querySelector('.cz-resale').innerText)"), false)
+    await checkPrices('.cz-earnings')
+    await captureResale('ficha',width)
     assert.ok(await evaluate('document.documentElement.scrollWidth') <= width + 1, 'overflow en ficha, ' + width)
   }
-  await click('.cz-calculator summary')
-  await evaluate("document.querySelector('#cz-sale-price').focus()")
-  await send('Input.insertText', { text: '120000' })
-  await until("document.querySelector('#cz-sale-price').value === '120.000' && document.querySelector('.cz-earnings strong').innerText.includes('50.000 Gs.')")
-  await click('.cz-calculator summary')
-  await until("document.querySelector('.cz-earnings strong').innerText.includes('30.000 Gs.')")
+  await evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}})")
+  await click('.cz-copy-price')
+  await until("window.copied")
+  assert.equal(await evaluate("window.copied"),'Cámara QA · 100.000 Gs.')
   await click('.cz-thumbs button:nth-child(2)')
   await until("document.querySelector('.cz-main-photo img').src.endsWith('/placeholder.svg')")
   await click('.cz-item-save')
   await until("document.querySelector('.cz-item-save').getAttribute('aria-pressed') === 'true'")
-  await open('/catalogo?guardados=1')
+  await click('.cz-back')
+  await until("document.querySelector('.cz-saved-view')?.textContent.includes('(1)')")
+  await click('.cz-saved-view')
   await until("document.querySelectorAll('.cz-card').length === 1 && document.querySelector('.cz-card h2').textContent === 'Cámara QA'")
   await click('.cz-card-link')
   await until("document.querySelector('.cz-item h1')")
@@ -194,7 +210,7 @@ try {
   await until("document.querySelector('h1')?.textContent==='Catálogo mayorista' && document.querySelector('.tr-product h2')?.textContent==='Mayorista QA'")
   assert.ok(!(await evaluate("document.body.innerText.includes('Base de reventa')")))
   await verifyTradeAndAccount()
-  console.log('Reventa: catálogo, ficha, ganancia por unidad, calculadora, filtros, fotos, guardados y acceso mayorista verificados.')
+  console.log('Reventa: precios visibles, copia para cliente, ganancia por unidad, filtros, fotos, guardados y acceso mayorista verificados.')
   await verifyMobileShelf()
   await verifySignup()
   if (!process.argv.includes('--catalog-only')) await verifyRegister()
@@ -294,6 +310,8 @@ try {
       await send('Emulation.setDeviceMetricsOverride', {width,height:844,deviceScaleFactor:1,mobile:true})
       await open('/catalogo')
       await until("document.querySelectorAll('.cz-card').length===4")
+      await captureResale('grilla',width)
+      assert.deepEqual(await evaluate("[...document.querySelectorAll('.cz-card:has([href=\"/producto/extra-1\"]) dd, .cz-card:has([href=\"/producto/extra-1\"]) .cz-profit strong')].map(el=>el.textContent)"),['125.000 Gs.','195.000 Gs.','70.000 Gs.'])
       const grid = await evaluate(`(() => {
         document.querySelector('.cz-products').scrollIntoView()
         const rects=[...document.querySelectorAll('.cz-card')].map(x=>x.getBoundingClientRect())
@@ -305,8 +323,12 @@ try {
       })()`)
       assert.deepEqual(grid,{two:true,fit:true,fills:true,clickable:true,color:'rgb(255, 255, 255)'},'Tarjetas a '+width+' px')
       await click('.cz-profit-link')
-      await until("location.hash==='#ganancia' && document.querySelector('.cz-calculator')?.open")
+      await until("location.hash==='#ganancia' && document.activeElement.id==='ganancia'")
+      await checkPrices('.cz-earnings')
     }
+    await open('/producto/extra-2')
+    await until("document.querySelector('.cz-earnings .cz-profit')?.innerText.includes('A consultar')")
+    assert.equal(await evaluate("!!document.querySelector('.cz-copy-price')"), false)
     await evaluate("sessionStorage.removeItem('qa-shelf')")
   }
 

@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft, Bookmark, Copy, Download, MessageCircle } from 'lucide-react'
 import { getProductBySlug } from '../lib/api'
-import { productFaqs, catalogAvailability, possibleProfit } from '../lib/resellerCatalog'
+import { productFaqs, catalogAvailability, resalePrices } from '../lib/resellerCatalog'
 import { contactLink } from '../lib/resellerContact'
 import { toggleSavedProduct, useSavedProducts } from '../lib/useSavedProducts'
 import { copyToClipboard, formatGs, getDisplayImageUrl, imageFallback } from '../lib/utils'
-import { GuaraniInput } from '../components/GuaraniInput'
 import '../styles/reseller-catalog.css'
 import '../styles/reseller-shop.css'
 
@@ -19,7 +18,6 @@ export function ProductDetail() {
   const [attempt, setAttempt] = useState(0)
   const [photo, setPhoto] = useState(0)
   const [notice, setNotice] = useState('')
-  const [salePrice, setSalePrice] = useState('')
   const saved = useSavedProducts()
   const back = { pathname: '/catalogo', search: location.state?.catalogSearch || '' }
   useEffect(() => {
@@ -35,7 +33,6 @@ export function ProductDetail() {
     setLoading(true)
     setFailed(false)
     setPhoto(0)
-    setSalePrice('')
     setNotice('')
     getProductBySlug(slug).then(result => { if (active) setData(result) })
       .catch(() => { if (active) setFailed(true) })
@@ -67,21 +64,22 @@ export function ProductDetail() {
   ].filter(([, value]) => value)
   const savedHere = saved.has(product.id)
   const stock = catalogAvailability(product)
-  const profit = possibleProfit(product, salePrice || undefined)
-  const invalidPrice = salePrice !== '' && profit == null
+  const { base, suggested, profit } = resalePrices(product)
   const contact = contactLink('Hola, ¿me confirmás si hay stock de ' + product.name + (product.model ? ' (' + product.model + ')' : '') + '?')
 
   return <div className="cz-catalog cz-resale cz-detail"><div className="cz-inner">
-    <Link className="cz-back" to={back}><ArrowLeft size={15} aria-hidden="true" /> Volver al catálogo</Link>
+    <div className="cz-detail-bar">
+      <Link className="cz-back" to={back}><ArrowLeft size={18} aria-hidden="true" /> Volver al catálogo</Link>
+      <button className="cz-item-save" type="button" aria-pressed={savedHere} onClick={() => toggleSavedProduct(product.id)}>
+        <Bookmark aria-hidden="true" size={18} fill={savedHere ? 'currentColor' : 'none'} /> {savedHere ? 'Guardado' : 'Guardar'}
+      </button>
+    </div>
     <div className="cz-item">
       <header className="cz-item-heading">
         {product.category && <span className="cz-category">{product.category}</span>}
         <h1>{product.name}</h1>
         <div className="cz-meta">
           <span className={'cz-stock cz-stock-' + stock.state}>{stock.label}</span>
-          <button className="cz-item-save" type="button" aria-pressed={savedHere} onClick={() => toggleSavedProduct(product.id)}>
-            <Bookmark aria-hidden="true" size={17} fill={savedHere ? 'currentColor' : 'none'} /> {savedHere ? 'Guardado' : 'Guardar producto'}
-          </button>
         </div>
       </header>
       <div className="cz-item-media">
@@ -99,19 +97,25 @@ export function ProductDetail() {
         </div>}
       </div>
       <div className="cz-item-info">
-        <div className="cz-earnings" id="ganancia" tabIndex="-1" aria-label="Posible ganancia">
-          <p className="cz-profit" aria-live="polite" aria-atomic="true">
-            <span>Posible ganancia <small>por unidad</small></span>
-            <strong>{profit != null ? formatGs(profit) : invalidPrice ? 'Revisá tu precio' : 'A consultar'}</strong>
-          </p>
-          {product.wholesale_price != null && product.wholesale_price !== '' &&
-            <details className="cz-calculator" open={location.hash === '#ganancia' || undefined} onToggle={e => { if (!e.currentTarget.open) setSalePrice('') }}>
-              <summary>Calcular con mi precio</summary>
-              <label htmlFor="cz-sale-price">Mi precio de venta (Gs.)</label>
-              <GuaraniInput id="cz-sale-price" value={salePrice} onAmount={setSalePrice} aria-invalid={invalidPrice} aria-describedby={invalidPrice ? 'cz-price-error' : undefined} />
-              {invalidPrice && <p id="cz-price-error">Ese importe queda por debajo del mínimo de reventa. Probá con un precio mayor.</p>}
-            </details>}
-        </div>
+        <dl className="cz-earnings" id="ganancia" tabIndex="-1" aria-label="Precios y ganancia por unidad">
+          <div>
+            <dt>Precio base</dt>
+            <dd>{base == null ? 'A consultar' : formatGs(base)}</dd>
+            {base != null && <dd className="cz-base-help">Sumale lo que querés ganar por unidad.</dd>}
+          </div>
+          <div>
+            <dt>Precio sugerido</dt>
+            <dd>{suggested == null ? 'A consultar' : formatGs(suggested)}</dd>
+          </div>
+          <div className="cz-profit">
+            <dt>Posible ganancia</dt>
+            <dd>{profit == null ? 'A consultar' : formatGs(profit)}</dd>
+          </div>
+        </dl>
+        {suggested != null && <button className="cz-button cz-copy-price" type="button"
+          onClick={() => copy(product.name + ' · ' + formatGs(suggested), 'Nombre y precio sugerido copiados.')}>
+          <Copy size={18} aria-hidden="true" /> Copiar precio para el cliente
+        </button>}
         <div className="cz-copy-actions">
           {materialUrl ? <a className="cz-button cz-download" href={materialUrl} target="_blank" rel="noreferrer"><Download size={17} /> Descargar imágenes y videos</a> :
             <span className="cz-missing">Este producto todavía no tiene material de descarga.</span>}

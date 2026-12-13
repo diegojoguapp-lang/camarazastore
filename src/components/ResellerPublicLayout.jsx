@@ -9,7 +9,8 @@ export function CamarazaWordmark() {
 export function ResellerPublicLayout({ children }) {
   const { pathname, search } = useLocation()
   const saved = pathname === '/catalogo' && new URLSearchParams(search).get('guardados') === '1'
-  const catalog = pathname.startsWith('/producto/') || (pathname === '/catalogo' && !saved)
+  const shop = pathname.startsWith('/producto/') || pathname === '/catalogo'
+  const catalog = shop && !saved
   const whatsapp = contactLink('Hola, quiero información sobre la reventa en Camaraza Store.')
 
   return (
@@ -17,7 +18,9 @@ export function ResellerPublicLayout({ children }) {
       <a className="cz-skip" href="#contenido">Saltar al contenido</a>
       <header className="cz-header">
         <div className="cz-wrap cz-masthead">
-          <Link to="/" className="cz-brand" aria-label="Camaraza Store, inicio"><CamarazaWordmark /></Link>
+          <Link to="/" className="cz-brand" aria-label="Camaraza Store, inicio">
+            {shop ? <span className="cz-resale-logo">Camaraza<span>.</span></span> : <CamarazaWordmark />}
+          </Link>
           <nav className="cz-nav" aria-label="Navegación principal">
             <Link to="/catalogo" aria-current={catalog ? 'page' : undefined}>Catálogo</Link>
             <NavLink to="/reventa">Cómo funciona</NavLink>

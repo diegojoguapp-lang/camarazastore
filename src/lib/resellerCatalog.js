@@ -2,11 +2,18 @@ export const catalogSorts = [
   ['priority', 'Recomendados'], ['recent', 'Más recientes'], ['profit_desc', 'Mayor ganancia'], ['name', 'Nombre (A–Z)']
 ]
 
-export function possibleProfit(product, price = product.suggested_price) {
-  const base = product.wholesale_price
-  if (base == null || base === '' || price == null || price === '') return null
-  const amount = Number(price) - Number(base)
-  return Number(base) >= 0 && Number.isSafeInteger(amount) && amount >= 0 ? amount : null
+function catalogPrice(value) {
+  const amount = Number(value)
+  return Number.isSafeInteger(amount) && amount > 0 ? amount : null
+}
+
+export function resalePrices(product) {
+  // wholesale_price is the reseller's base. trade_price belongs to the wholesale catalog.
+  const base = catalogPrice(product.wholesale_price)
+  const price = catalogPrice(product.suggested_price)
+  const suggested = base != null && price != null && price < base ? null : price
+  const profit = base != null && suggested != null ? suggested - base : null
+  return { base, suggested, profit }
 }
 
 function searchable(value) {
@@ -39,7 +46,7 @@ export function selectCatalogProducts(products, { search, category, stock, order
     const haystack = searchable([product.name, product.brand, product.model, product.category].filter(Boolean).join(' '))
     return terms.every(term => haystack.includes(term))
   }).sort((a, b) => {
-    if (order === 'profit_desc') return (possibleProfit(b) ?? -1) - (possibleProfit(a) ?? -1)
+    if (order === 'profit_desc') return (resalePrices(b).profit ?? -1) - (resalePrices(a).profit ?? -1)
     if (order === 'name') return a.name.localeCompare(b.name, 'es')
     if (order !== 'recent') {
       const priority = Number(b.sort_priority || 0) - Number(a.sort_priority || 0)

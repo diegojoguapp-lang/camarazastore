@@ -5,7 +5,7 @@ import { savedProductIds } from '../src/lib/useSavedProducts.js'
 
 const compiled = await build({ entryPoints: ['src/lib/resellerCatalog.js'], bundle: true,
   write: false, format: 'esm', platform: 'node', define: { 'import.meta.env': '{}' } })
-const { selectCatalogProducts, productFaqs, catalogAvailability, possibleProfit } = await import('data:text/javascript;base64,' + Buffer.from(compiled.outputFiles[0].text).toString('base64'))
+const { selectCatalogProducts, productFaqs, catalogAvailability, resalePrices } = await import('data:text/javascript;base64,' + Buffer.from(compiled.outputFiles[0].text).toString('base64'))
 const products = [
   { id: 'a', name: 'Máquina portátil', model: 'EP-2811', brand: 'Ecopower', category: 'Barbería', suggested_price: 90, wholesale_price: 55, sort_priority: 5, available_stock_quantity: 0, created_at: '2026-01-01' },
   { id: 'b', name: 'Parlante', category: 'Audio', suggested_price: 50, wholesale_price: 10, available_stock_quantity: 3, created_at: '2026-02-01' }
@@ -23,14 +23,17 @@ test('reseller order uses profit, recency, name and priority without modifying t
   for (const order of ['name', 'priority']) assert.deepEqual(select({ order }), ['a', 'b'])
   assert.deepEqual(products.map(p => p.id), ['a', 'b'])
 })
-test('profit uses the same sale basis in the list and the calculator, including zero and incomplete prices', () => {
-  const product = { wholesale_price: '125000', suggested_price: '195000' }
-  assert.equal(possibleProfit(product), 70000)
-  assert.equal(possibleProfit(product, '200000'), 75000)
-  assert.equal(possibleProfit(product, '125000'), 0)
-  assert.equal(possibleProfit(product, '100000'), null)
-  assert.equal(possibleProfit({ ...product, wholesale_price: null }), null)
-  assert.equal(possibleProfit({ ...product, suggested_price: null }), null)
+test('resale only uses the reseller base and suggested price, including zero margin', () => {
+  const product = { wholesale_price: '125000', suggested_price: '195000', retail_price: 205000, trade_price: 100000 }
+  assert.deepEqual(resalePrices(product), { base: 125000, suggested: 195000, profit: 70000 })
+  assert.equal(resalePrices({ ...product, suggested_price: 125000 }).profit, 0)
+  assert.deepEqual(resalePrices({ ...product, suggested_price: 110000 }), { base: 125000, suggested: null, profit: null })
+})
+test('unconfigured prices never turn into free products or inflated earnings', () => {
+  for (const missing of [null, undefined, ' ', 'invalid', 0, -1, 0.5]) {
+    assert.deepEqual(resalePrices({ wholesale_price: missing, suggested_price: 45000 }), { base: null, suggested: 45000, profit: null })
+    assert.deepEqual(resalePrices({ wholesale_price: 125000, suggested_price: missing }), { base: 125000, suggested: null, profit: null })
+  }
 })
 test('only configured FAQ answers appear, including legacy JSON and safely ignoring invalid data', () => {
   const real = { question: '¿Incluye cable?', answer: 'Sí' }
