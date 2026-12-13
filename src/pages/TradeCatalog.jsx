@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, LogOut, Minus, Plus, ReceiptText, Search, ShoppingBag, Store, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, ChevronRight, LogOut, Minus, Plus, ReceiptText, Search, ShoppingBag, Store, Trash2, X } from 'lucide-react'
 import { CamarazaWordmark } from '../components/ResellerPublicLayout'
 import { supabase } from '../lib/supabase'
+import { callStore, useResource } from '../lib/storefront'
 import { signOut } from '../lib/roles'
 import { contactLink } from '../lib/resellerContact'
 import { matchesWords } from '../lib/recordSearch'
@@ -14,6 +15,7 @@ const minimum = 1000000
 const stockLimit = product => Math.min(9999, product.available ?? 9999)
 const units = count => count === 1 ? '1 unidad' : count + ' unidades'
 const totalFor = lines => lines.reduce((sum, item) => sum + item.price * item.qty, 0)
+const loadDescription = id => callStore('trade_product_description', {p_product_id: id})
 
 function readCart(key) {
   try {
@@ -53,6 +55,20 @@ function TradeDialog({title, close, children, photo = false}) {
   </dialog>
 }
 
+function TradeDetail({product, close}) {
+  const {data, error, reload} = useResource(loadDescription, product.id)
+  return <TradeDialog photo title={product.name} close={close}>
+    <img alt={product.name} src={product.main_image_url || '/placeholder.svg'} onError={imageFallback}/>
+    <section className="tr-description">
+      <div><span>Precio mayorista por unidad</span><strong>{formatGs(product.price)}</strong></div>
+      <h3>Descripción</h3>
+      {error ? <p role="alert">No se pudo cargar la descripción. <button type="button" onClick={reload}>Reintentar</button></p> :
+        data === undefined ? <p role="status">Cargando descripción…</p> :
+        <p>{data || 'Este producto todavía no tiene descripción.'}</p>}
+    </section>
+  </TradeDialog>
+}
+
 function Minimum({total}) {
   const remaining = minimum - total
   return <div className="trade-minimum">
@@ -87,7 +103,7 @@ export function TradeCatalog({profile, preview = false}) {
   const [status,setStatus] = useState('loading')
   const [revision,setRevision] = useState(0)
   const [panel,setPanel] = useState(cart.pending ? 'confirm' : '')
-  const [photo,setPhoto] = useState(null)
+  const [detail,setDetail] = useState(null)
   const [phone,setPhone] = useState(cart.pending?.p_phone || profile?.phone || '')
   const [saved,setSaved] = useState(cart.lastOrder || null)
   const [busy,setBusy] = useState(false)
@@ -233,12 +249,15 @@ export function TradeCatalog({profile, preview = false}) {
         filtered.length === 0 ? <div className="tr-empty">{query ? <><p>No encontramos ese producto.</p><button onClick={() => setQuery('')}>Ver todos</button></> : 'Todavía no hay productos publicados para mayoristas.'}</div> :
         <section className="tr-products" aria-label="Productos mayoristas">{filtered.map(product =>
           <article className="tr-product" key={product.id}>
-            <button className="tr-photo" aria-label={'Ampliar foto de ' + product.name} onClick={() => setPhoto(product)}>
+            <button className="tr-photo" aria-haspopup="dialog" aria-label={'Ver foto y descripción de ' + product.name} onClick={() => setDetail(product)}>
               <img src={getDisplayImageUrl(product.main_image_url,{width:680,height:600,resize:'contain'})} onError={imageFallback} loading="lazy" alt={product.name}/>
             </button>
             <div className="tr-info">
               <h2>{product.name}</h2>
               <small>{product.available == null ? 'Disponible' : product.available === 1 ? 'Última unidad' : product.available > 0 ? product.available + ' disponibles' : 'Sin stock'}</small>
+              <button type="button" className="tr-details" aria-haspopup="dialog" aria-label={'Ver descripción de ' + product.name} onClick={() => setDetail(product)}>
+                Ver descripción <ChevronRight size={16} aria-hidden="true"/>
+              </button>
               <strong>{formatGs(product.price)}</strong>
               <Quantity product={product} qty={quantities.get(product.id)} change={change}/>
             </div>
@@ -247,9 +266,7 @@ export function TradeCatalog({profile, preview = false}) {
         <ShoppingBag size={20}/> <span>Ver carrito · {count}</span> <b>{formatGs(total)}</b><ArrowRight size={18}/>
       </button></div>}
     </main>
-    {photo && <TradeDialog photo title={photo.name} close={() => setPhoto(null)}>
-      <img alt={photo.name} src={photo.main_image_url || '/placeholder.svg'} onError={imageFallback}/>
-    </TradeDialog>}
+    {detail && <TradeDetail product={detail} close={() => setDetail(null)}/>}
     {panel && <TradeDialog key={panel} title={panel==='saved' ? 'Pedido registrado' : panel==='confirm' ? 'Confirmar retiro' : 'Mi carrito'} close={closeCart}>
       {panel==='saved' ? <div className="tr-done">
         <CheckCircle2 size={42}/><strong>{saved.code}</strong><p>{units(saved.count)} · {formatGs(saved.total)}</p>

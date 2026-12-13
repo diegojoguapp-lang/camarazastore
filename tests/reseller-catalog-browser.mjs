@@ -61,6 +61,11 @@ if (name === 'trade_catalog') return {data:[
   {id:'m2',name:'Parlante portátil con conexión Bluetooth y luz de colores',price:200000,available:4,main_image_url:product.main_image_url},
   {id:'m3',name:'Cámara de prueba',price:200000,available:0,main_image_url:product.main_image_url}
 ]}
+if (name === 'trade_product_description') {
+  if (p.p_product_id === 'm1') return {data:'Cámara portátil con batería recargable.\\nIncluye cable y estuche.\\n' + 'Características del producto. '.repeat(35)}
+  if (p.p_product_id === 'm2' && window.descriptionOffline) return {error:{message:'offline'}}
+  return {data:p.p_product_id === 'm2' ? 'Parlante portátil.' : null}
+}
 if (name === 'trade_create_pickup') {
   const key = sessionStorage.getItem('qa-request')
   if (!key) {sessionStorage.setItem('qa-request',p.p_request);return {error:{message:'Failed to fetch'}}}
@@ -167,6 +172,7 @@ try {
     const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})
     await writeFile(join(scratch,'reventa-'+name+'-'+width+'.png'),Buffer.from(shot.data,'base64'))
   }
+  await send('Page.addScriptToEvaluateOnNewDocument',{source:"Object.defineProperty(navigator,'share',{value:async()=>{},configurable:true})"})
   for (const width of [320, 390, 768, 1366]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 845, deviceScaleFactor: 1, mobile: width < 700 })
     await open('/catalogo')
@@ -185,6 +191,7 @@ try {
     await until("document.querySelector('.cz-item h1')?.textContent === 'Cámara QA'")
     assert.equal(await evaluate("document.querySelector('.cz-earnings .cz-profit')?.innerText.includes('30.000 Gs.')"), true)
     await checkPrices('.cz-earnings')
+    assert.equal(await evaluate("document.querySelector('.rs-download').textContent.includes('Compartir foto')"), false)
     await captureResale('ficha',width)
     assert.ok(await evaluate('document.documentElement.scrollWidth') <= width + 1, 'overflow en ficha, ' + width)
   }
@@ -287,11 +294,27 @@ try {
     for(const width of [1366,390,320]) {
       await resize(width)
       await check('catalogo',width)
+      await click('.tr-details')
+      await until("document.querySelector('.tr-description p')?.textContent.includes('Incluye cable y estuche.')")
+      assert.ok(await evaluate("document.querySelector('.tr-description strong').textContent.includes('400.000')"))
+      assert.ok(await evaluate("document.querySelector('.tr-zoom').scrollWidth<=document.querySelector('.tr-zoom').clientWidth"))
+      await check('detalle-mayorista',width)
+      await click('.tr-zoom header button')
     }
     await resize(390)
     assert.equal(await evaluate("document.querySelector('.tr-product:last-child .tr-add').disabled && !document.querySelector('input[type=number]')"),true)
     await click('.tr-photo')
-    await until("document.querySelector('.tr-zoom[open]')")
+    await until("document.querySelector('.tr-zoom[open] .tr-description p')?.textContent.includes('Cámara portátil')")
+    await click('.tr-zoom header button')
+    await evaluate('window.descriptionOffline=true')
+    await click('.tr-product:nth-child(2) .tr-details')
+    await until("document.querySelector('.tr-description [role=alert] button')")
+    await evaluate('window.descriptionOffline=false')
+    await click('.tr-description button')
+    await until("document.querySelector('.tr-description p')?.textContent==='Parlante portátil.'")
+    await click('.tr-zoom header button')
+    await click('.tr-product:last-child .tr-details')
+    await until("document.querySelector('.tr-description p')?.textContent.includes('todavía no tiene descripción')")
     await click('.tr-zoom header button')
     await click('.tr-add')
     await click('.tr-step button:last-child')

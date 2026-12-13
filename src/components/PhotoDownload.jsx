@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Download, Share2 } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { slugify } from '../lib/utils'
 
 async function original(url, name) {
@@ -24,7 +24,6 @@ function save(file) {
 export function PhotoDownload({gallery,photo,name}){
   const [busy,wait]=useState(false)
   const [status,say]=useState('')
-  const [ready,prepare]=useState(null)
   if(!gallery.length)return <p>Este producto no tiene foto.</p>
   const label=(slugify(name)||'producto').slice(0,80)
   const load=i=>original(gallery[i],label+'-'+(i+1))
@@ -45,15 +44,7 @@ export function PhotoDownload({gallery,photo,name}){
         }
         save(new File([zipSync(files,{level:0})],label+'.zip',{type:'application/zip'}))
       } else {
-        const file=ready || await load(photo)
-        prepare(file)
-        if(mode==='share') {
-          if(!navigator.canShare?.({files:[file]}))return say('Descargá la foto para compartirla desde tu celular.')
-          if(navigator.userActivation && !navigator.userActivation.isActive)return say('Foto lista. Tocá Compartir otra vez.')
-          await navigator.share({files:[file]})
-          return
-        }
-        save(file)
+        save(await load(photo))
       }
       say('Si la descarga no se inició, abrí el original y guardá la imagen.')
     }catch(err){if(err.name!=='AbortError')say(mode==='all'?'No se pudo preparar el ZIP. Descargá cada foto por separado.':'Abrí la foto original y guardala desde tu navegador.')}
@@ -61,10 +52,9 @@ export function PhotoDownload({gallery,photo,name}){
   }
   return <div className="rs-download">
     <button type="button" className="cz-button cz-download" disabled={busy} onClick={()=>handle('one')}><Download size={18}/> Descargar foto</button>
-    <div>
-      {gallery.length>1 && <button type="button" disabled={busy} onClick={()=>handle('all')}>Descargar todas (.zip)</button>}
-      {navigator.share && <button type="button" disabled={busy} onClick={()=>handle('share')}><Share2 size={16}/> Compartir foto</button>}
-    </div>
+    {gallery.length>1 && <div>
+      <button type="button" disabled={busy} onClick={()=>handle('all')}>Descargar todas (.zip)</button>
+    </div>}
     {(busy||status) && <small role="status">{busy?'Preparando…':status+' '}{!busy && <a href={gallery[photo]} target="_blank" rel="noreferrer">Abrir original</a>}</small>}
   </div>
 }

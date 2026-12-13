@@ -47,7 +47,9 @@
 .tr-info { display:flex; flex-direction:column; flex:1; gap:7px; padding: 8px 20px 20px; }
 .tr-info h2 { font: 620 18px/1.32 var(--cam-font); letter-spacing:-.02em; }
 .tr-info small,.tr-line small { color:var(--cam-muted); font-size:14px; }
-.tr-info strong { margin-top:auto; padding:5px 0 7px; font-size:24px; letter-spacing:-.035em; }
+.trade .tr-details { align-self:flex-start; margin-top:auto; gap:2px; text-align:left; font-size:14px; color:var(--pine); }
+.trade .tr-details:hover,.tr-description button { text-decoration:underline; text-underline-offset:3px; }
+.tr-info strong { padding:0 0 7px; font-size:24px; letter-spacing:-.035em; }
 .trade .tr-add { background:var(--mint); color:var(--pine); }
 .trade .tr-add:not(:disabled):hover { background:#d4ebdc; }
 .trade .tr-last { justify-self: start; color:var(--pine); font-size:15px; }
@@ -93,8 +95,15 @@ body:has(.tr-dialog[open]) { overflow:hidden; }
 .tr-contact input { border:1px solid #bdc5b9; background:white; padding:10px; }
 .tr-contact p,.tr-sheet footer p { font-size:14px; line-height:1.45; }
 .tr-dialog.tr-zoom { margin:auto; inset:0; max-width:94vw; width:700px; height:auto; max-height:92dvh; border-radius:18px; }
-.tr-zoom img { display:block; max-height:70dvh; object-fit:contain; padding:10px; }
+.tr-zoom .tr-sheet { display:block; height:auto; }
+.tr-zoom header { position:sticky; top:0; background:white; }
+.tr-zoom img { display:block; width:100%; height:clamp(190px,38dvh,420px); object-fit:contain; padding:16px; }
 .tr-zoom h2 { font-size:18px; }
+.tr-description { padding:0 20px 24px; }
+.tr-description > div { display:flex; gap:4px 14px; flex-wrap:wrap; align-items:center; justify-content:space-between; background:var(--mint); color:var(--pine); padding:12px 16px; border-radius:12px; font-size:15px; }
+.tr-description strong { font-size:21px; overflow-wrap:anywhere; }
+.tr-description h3 { font:650 18px/1.3 var(--cam-font); margin:20px 0 8px; }
+.tr-description p { white-space:pre-line; font-size:16px; line-height:1.55; }
 @media(max-width:880px) {
   .tr-products { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
 }
@@ -117,6 +126,7 @@ body:has(.tr-dialog[open]) { overflow:hidden; }
   .tr-info { gap:5px; padding:6px 10px 10px; }
   .tr-info h2 { font-size:15px; }
   .tr-info small { font-size:13px; }
+  .trade .tr-details { font-size:clamp(13px,3.8vw,14px); }
   .tr-info strong { font-size:clamp(16px,4.6vw,21px); overflow-wrap:anywhere; }
   .tr-info .tr-add { padding:8px; font-size:15px; gap:5px; }
   .tr-tools { gap:8px; }
