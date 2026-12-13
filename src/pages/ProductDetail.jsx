@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { ArrowLeft, Bookmark, Copy, Download, MessageCircle } from 'lucide-react'
+import { ArrowLeft, Bookmark, Copy, ChevronLeft, ChevronRight, MessageCircle } from 'lucide-react'
 import { getProductBySlug } from '../lib/api'
 import { productFaqs, catalogAvailability, resalePrices } from '../lib/resellerCatalog'
 import { contactLink } from '../lib/resellerContact'
@@ -9,7 +9,12 @@ import { copyToClipboard, formatGs, getDisplayImageUrl, imageFallback } from '..
 import '../styles/reseller-catalog.css'
 import '../styles/reseller-shop.css'
 
-export function ProductDetail() {
+import { AddToShop } from './panel/PersonalStore'
+import { PhotoDownload } from '../components/PhotoDownload'
+
+export function ProductDetail({reseller=false}) {
+  const [own, setOwn]=useState(null)
+  const touch=useRef(null)
   const { slug } = useParams()
   const location = useLocation()
   const [data, setData] = useState(null)
@@ -19,7 +24,7 @@ export function ProductDetail() {
   const [photo, setPhoto] = useState(0)
   const [notice, setNotice] = useState('')
   const saved = useSavedProducts()
-  const back = { pathname: '/catalogo', search: location.state?.catalogSearch || '' }
+  const back = { pathname: ['/panel','/panel/ideas','/'].includes(location.state?.from) ? location.state.from : '/catalogo', search: location.state?.catalogSearch || '' }
   useEffect(() => {
     if (location.hash === '#ganancia' && !loading && data?.product) {
       const earnings = document.getElementById('ganancia')
@@ -33,6 +38,8 @@ export function ProductDetail() {
     setLoading(true)
     setFailed(false)
     setPhoto(0)
+    setOwn(null)
+    window.scrollTo(0,0)
     setNotice('')
     getProductBySlug(slug).then(result => { if (active) setData(result) })
       .catch(() => { if (active) setFailed(true) })
@@ -47,7 +54,7 @@ export function ProductDetail() {
 
   const product = data?.product
   if (loading || failed || !product) return <div className="cz-catalog cz-resale"><div className="cz-inner">
-    <Link className="cz-back" to={back}><ArrowLeft size={15} aria-hidden="true" /> Volver al catálogo</Link>
+    <Link className="cz-back" to={back}><ArrowLeft size={15} aria-hidden="true" /> {back.pathname === '/catalogo'?'Volver al catálogo':'Volver'}</Link>
     {loading ? <p role="status">Cargando producto…</p> : <div className="cz-empty">
       <h1>{failed ? 'No se pudo cargar la ficha' : 'Producto no encontrado'}</h1>
       {failed && <button className="cz-button" type="button" onClick={() => setAttempt(a => a + 1)}>Volver a intentar</button>}
@@ -55,6 +62,14 @@ export function ProductDetail() {
   </div></div>
 
   const gallery = [...new Set([product.main_image_url, ...(data.images || []).map(image => image.image_url)].filter(Boolean))]
+  const advance=step=>setPhoto(i=>(i+step+gallery.length)%gallery.length)
+  function swipe(e) {
+    if(!touch.current || gallery.length<2)return
+    const dx=e.changedTouches[0].clientX-touch.current.clientX
+    const dy=e.changedTouches[0].clientY-touch.current.clientY
+    if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy))advance(dx<0?1:-1)
+    touch.current=null
+  }
   const materialUrl = /^https?:\/\//i.test(product.drive_link?.trim()) ? product.drive_link.trim() : ''
   const description = product.long_description || product.short_description || ''
   const faqs = productFaqs(product)
@@ -65,11 +80,12 @@ export function ProductDetail() {
   const savedHere = saved.has(product.id)
   const stock = catalogAvailability(product)
   const { base, suggested, profit } = resalePrices(product)
+  const clientAmount=own || suggested
   const contact = contactLink('Hola, ¿me confirmás si hay stock de ' + product.name + (product.model ? ' (' + product.model + ')' : '') + '?')
 
   return <div className="cz-catalog cz-resale cz-detail"><div className="cz-inner">
     <div className="cz-detail-bar">
-      <Link className="cz-back" to={back}><ArrowLeft size={18} aria-hidden="true" /> Volver al catálogo</Link>
+      <Link className="cz-back" to={back}><ArrowLeft size={18} aria-hidden="true" /> {back.pathname === '/catalogo'?'Volver al catálogo':'Volver'}</Link>
       <button className="cz-item-save" type="button" aria-pressed={savedHere} onClick={() => toggleSavedProduct(product.id)}>
         <Bookmark aria-hidden="true" size={18} fill={savedHere ? 'currentColor' : 'none'} /> {savedHere ? 'Guardado' : 'Guardar'}
       </button>
@@ -83,7 +99,12 @@ export function ProductDetail() {
         </div>
       </header>
       <div className="cz-item-media">
-        <div className="cz-main-photo">
+        <div className="cz-main-photo" onTouchStart={e=>{touch.current=e.touches[0]}} onTouchEnd={swipe}>
+          {gallery.length>1 && <>
+            <button type="button" className="rs-arrow prev" aria-label="Foto anterior" onClick={()=>advance(-1)}><ChevronLeft/></button>
+            <button type="button" className="rs-arrow next" aria-label="Foto siguiente" onClick={()=>advance(1)}><ChevronRight/></button>
+            <small aria-live="polite">{photo+1} de {gallery.length}</small>
+          </>}
           <img src={getDisplayImageUrl(gallery[photo], { width: 1000, height: 900, resize: 'contain' })}
             alt={product.name + (gallery.length > 1 ? ', foto ' + (photo + 1) + ' de ' + gallery.length : '')}
             width="1000" height="900" decoding="async" fetchpriority="high" onError={imageFallback} />
@@ -112,13 +133,15 @@ export function ProductDetail() {
             <dd>{profit == null ? 'A consultar' : formatGs(profit)}</dd>
           </div>
         </dl>
-        {suggested != null && <button className="cz-button cz-copy-price" type="button"
-          onClick={() => copy(product.name + ' · ' + formatGs(suggested), 'Nombre y precio sugerido copiados.')}>
+        <PhotoDownload key={slug+photo} gallery={gallery} photo={photo} name={product.name}/>
+        {own != null && own !== suggested && <p>Tu precio al cliente · <strong>{formatGs(own)}</strong></p>}
+        {clientAmount != null && <button className="cz-button cz-copy-price" type="button"
+          onClick={() => copy(product.name + ' · ' + formatGs(clientAmount), 'Nombre y precio copiados.')}>
           <Copy size={18} aria-hidden="true" /> Copiar precio para el cliente
         </button>}
+        {reseller && <AddToShop key={product.id} product={product} base={base} suggested={suggested} onPrice={setOwn}/>}
         <div className="cz-copy-actions">
-          {materialUrl ? <a className="cz-button cz-download" href={materialUrl} target="_blank" rel="noreferrer"><Download size={17} /> Descargar imágenes y videos</a> :
-            <span className="cz-missing">Este producto todavía no tiene material de descarga.</span>}
+          {materialUrl && <a className="cz-button cz-secondary" href={materialUrl} target="_blank" rel="noreferrer">Más material en Drive</a>}
           {contact && <a className="cz-button cz-secondary" href={contact} target="_blank" rel="noreferrer"><MessageCircle size={18} aria-hidden="true" /> Consultar por WhatsApp</a>}
           <button className="cz-button cz-secondary" type="button" onClick={() => copy(product.name, 'Título copiado.')}><Copy size={15} /> Copiar título</button>
           {description && <button className="cz-button cz-secondary" type="button" onClick={() => copy(description, 'Descripción copiada.')}><Copy size={15} /> Copiar descripción</button>}

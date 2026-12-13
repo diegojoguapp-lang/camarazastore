@@ -17,8 +17,19 @@ const fullShelf = products.concat([
 ])
 const fixture = 'const products = ' + JSON.stringify(products) + ';' +
   'export async function getProducts() { return sessionStorage.getItem("qa-shelf") ? '+JSON.stringify(fullShelf)+' : products };' +
-  'export async function getProductBySlug(slug) { const product = (await getProducts()).find(p => p.slug === slug); return product ? {product, images: [{ image_url: "/placeholder.svg" }]} : null }'
+  'export async function getProductBySlug(slug) { const product = (await getProducts()).find(p => p.slug === slug); return product ? {product, images: slug==="extra-2"?[]:[{ image_url: "/demo-ecopower.png?gallery=2" }]} : null }'
 const registerFixture = `
+if(name==='seller_space'){
+  const shop={name:'Tienda QA',slug:'tienda-qa',phone:'595981000001',live:true}
+  const product={id:'qa-camera',name:'Cámara QA',slug:'camara-qa',photo:'/demo-ecopower.png',price:130000,base:70000,available:3}
+  const week={start:'2026-12-07',end:'2026-12-13',due:'2026-12-14',balances:{available:80000,estimated:0,liquidating:0,pending_adjustments:0},lines:[],confirmed:80000}
+  const profile={name:'María QA',store:shop.name,requests:1,lessons:[]}
+  return { data:({week,summary:profile,item:{price:null},orders:[{ref:'T-100',customer:'Cliente QA',created:'2026-12-13T12:00:00Z',total:260000,contact:'595991000000',lines:[{...product,qty:2}]}],
+    discover:${JSON.stringify(fullShelf)}.filter(p=>p.available_stock_quantity>0).map(p=>({...p,recent:5,gift:true})),read:{shop,products:[product]},price:{shop,products:[product]},
+    lesson:{...profile,lessons:[{id:p.payload.lesson,done:p.payload.finished}]}})[p.action] }
+}
+if(name==='personal_store')return {data:{slug:p.k,name:'Tienda QA',phone:'595981000001',products:[{id:'qa-camera',name:'Cámara QA',price:130000,available:3,photo:'/demo-ecopower.png'}]}}
+if(name==='personal_order')return {data:{ref:'T-100',total:260000}}
 if (name === 'cashier_register') {
   if (sessionStorage.getItem('qa-occupied')) return {data:{account:'Caja de prueba',state:'busy'}}
   if (p.p_action === 'open') sessionStorage.setItem('qa-turn', p.p_session)
@@ -161,7 +172,8 @@ try {
     await open('/catalogo')
     await until("document.querySelectorAll('.cz-card').length === 2")
     assert.equal(await evaluate("document.querySelector('.cz-card .cz-profit')?.innerText.includes('30.000 Gs.')"), true)
-    await checkPrices('.cz-card:first-child .cz-card-prices')
+    assert.deepEqual(await evaluate("[...document.querySelectorAll('.cz-card:first-child .cz-card-prices dd')].map(x=>x.innerText)"),['70.000 Gs.'])
+    assert.equal(await evaluate("document.querySelector('.cz-profit-link').nextElementSibling.className"),'cz-card-prices')
     await captureResale('catalogo',width)
     assert.ok(await evaluate('document.documentElement.scrollWidth') <= width + 1, 'overflow en catálogo, ' + width)
     if (width === 320) {
@@ -180,8 +192,23 @@ try {
   await click('.cz-copy-price')
   await until("window.copied")
   assert.equal(await evaluate("window.copied"),'Cámara QA · 100.000 Gs.')
-  await click('.cz-thumbs button:nth-child(2)')
-  await until("document.querySelector('.cz-main-photo img').src.endsWith('/placeholder.svg')")
+  await click('.rs-arrow.next')
+  await until("document.querySelector('.cz-main-photo img').src.endsWith('/demo-ecopower.png?gallery=2')")
+  await click('.cz-thumbs button:first-child')
+  await until("document.querySelector('.cz-main-photo img').src.endsWith('/demo-ecopower.png')")
+  await evaluate("window.downloads=[]; window.anchorClick=HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click=function(){if(this.download)window.downloads.push(this.download);else window.anchorClick.call(this)}")
+  await click('.rs-download .cz-download')
+  await until("window.downloads[0]?.endsWith('-1.png')")
+  await click('.rs-arrow.next')
+  await click('.rs-download .cz-download')
+  await until("window.downloads[1]?.endsWith('-2.png')")
+  await click('.rs-download > div button:first-child')
+  await until("window.downloads[2]?.endsWith('.zip')")
+  await evaluate("HTMLAnchorElement.prototype.click=window.anchorClick")
+  await click('.rs-add summary')
+  await click('.rs-add form button')
+  await until("document.querySelector('.rs-add').textContent.includes('Guardado en tu tienda')")
+  assert.equal(await evaluate("window.__calls.find(x=>x.name==='seller_space' && x.p.action==='price')?.p.payload.price"),100000)
   await click('.cz-item-save')
   await until("document.querySelector('.cz-item-save').getAttribute('aria-pressed') === 'true'")
   await click('.cz-back')
@@ -212,6 +239,39 @@ try {
   await verifyTradeAndAccount()
   console.log('Reventa: precios visibles, copia para cliente, ganancia por unidad, filtros, fotos, guardados y acceso mayorista verificados.')
   await verifyMobileShelf()
+  await open('/panel/asistente')
+  await until("document.querySelector('.rs-list .rs-row')")
+  await click('.rs-list .rs-row')
+  await until("document.querySelector('.rs-answer')?.textContent.includes('Cámara QA')")
+  await open('/panel/academia')
+  await until("document.querySelector('.rs-list .rs-row')")
+  await click('.rs-list .rs-row')
+  await until("document.querySelector('.rs-box .rs-btn')")
+  await click('.rs-box .rs-btn')
+  await until("document.querySelector('progress')?.value===1")
+  await open('/panel/tienda')
+  await until("document.querySelector('.rs-identity')")
+  await click('.rs-page > .rs-btn')
+  await until("document.querySelector('.rs-cart.preview')")
+  await evaluate("sessionStorage.setItem('qa-profile','guest')")
+  await open('/tienda/tienda-qa')
+  await until("document.querySelector('.rs-grid .rs-btn')")
+  assert.equal(await evaluate("/base|comisión|ganancia|70[.]000/i.test(document.body.innerText)"),false)
+  await click('.rs-grid .rs-btn')
+  await click('.rs-step button:last-child')
+  await until("document.querySelector('.rs-cart').textContent.includes('260.000')")
+  await open('/tienda/otra')
+  await until("document.querySelector('.rs-cart')?.textContent.includes('(0)')")
+  await open('/tienda/tienda-qa')
+  await until("document.querySelector('.rs-cart')?.textContent.includes('(2)')")
+  await click('.rs-cart button')
+  for(const [name,text] of [['name','Prueba'],['tel','0981000001']]) {
+    await evaluate("document.querySelector('[autocomplete="+name+"]').focus()")
+    await send('Input.insertText',{text})
+  }
+  await click('.rs-form .rs-btn')
+  await until("document.querySelector('.rs-form a.rs-btn')?.href.includes('T-100')")
+  assert.equal(await evaluate("window.__calls.filter(c=>c.name==='personal_order').length"),1)
   await verifySignup()
   if (!process.argv.includes('--catalog-only')) await verifyRegister()
 
@@ -279,8 +339,8 @@ try {
     assert.equal(await evaluate("!!document.querySelector('dialog footer') && !document.querySelector('dialog footer .tr-primary')"),true)
     await evaluate("sessionStorage.setItem('qa-profile','reseller')")
     await open('/')
-    await until("document.querySelector('.reventa-links nav a:nth-child(3)')?.pathname==='/panel/ventas'")
-    await click('.reventa-links nav a:nth-child(3)')
+    await until("document.querySelector('.rs-nav a:nth-child(4)')?.pathname==='/panel/ventas'")
+    await click('.rs-nav a:nth-child(4)')
     await until("document.querySelector('.rx-order-row')")
     await evaluate("document.querySelector('.ov-sale-filters input').focus()")
     await send('Input.insertText',{text:'PED-000001'})
@@ -289,7 +349,7 @@ try {
     await until("document.querySelector('.rx-timeline')")
     await click('.back-link')
     await until("document.querySelector('.ov-sale-filters input')?.value==='PED-000001'")
-    for(const [url,selector] of [['/panel','.rx-week'],['/panel/ventas','.rx-order-row'],['/panel/ventas/s1','.rx-timeline'],['/panel/pagos','.rx-payment'],['/panel/pagos/pay1','.rx-info-list'],['/panel/progreso','.rx-week-line'],['/panel/progreso?seccion=objetivos','.rx-goal-line'],['/panel/logros','.rx-achievement'],['/panel/perfil','.rx-activity-row'],['/panel/cuenta-bancaria','.rx-form']]) {
+    for(const [url,selector] of [['/panel','.rs-hero'],['/panel/hoy','.rx-week'],['/panel/cuenta','.rs-identity'],['/panel/tienda','.rs-identity'],['/panel/asistente','.rs-query'],['/panel/academia','.rs-list'],['/panel/ideas','.rs-options'],['/panel/ganancias','.rs-totals'],['/panel/ventas','.rx-order-row'],['/panel/ventas/s1','.rx-timeline'],['/panel/pagos','.rx-payment'],['/panel/pagos/pay1','.rx-info-list'],['/panel/progreso','.rx-week-line'],['/panel/progreso?seccion=objetivos','.rx-goal-line'],['/panel/logros','.rx-achievement'],['/panel/perfil','.rx-activity-row'],['/panel/cuenta-bancaria','.rx-form']]) {
       await open(url)
       await until('document.querySelector('+JSON.stringify(selector)+')')
       for(const width of [1366,390,320]) {
@@ -311,7 +371,7 @@ try {
       await open('/catalogo')
       await until("document.querySelectorAll('.cz-card').length===4")
       await captureResale('grilla',width)
-      assert.deepEqual(await evaluate("[...document.querySelectorAll('.cz-card:has([href=\"/producto/extra-1\"]) dd, .cz-card:has([href=\"/producto/extra-1\"]) .cz-profit strong')].map(el=>el.textContent)"),['125.000 Gs.','195.000 Gs.','70.000 Gs.'])
+      assert.deepEqual(await evaluate("[...document.querySelectorAll('.cz-card:has([href=\"/producto/extra-1\"]) dd, .cz-card:has([href=\"/producto/extra-1\"]) .cz-profit strong')].map(el=>el.textContent)"),['70.000 Gs.','125.000 Gs.'])
       const grid = await evaluate(`(() => {
         document.querySelector('.cz-products').scrollIntoView()
         const rects=[...document.querySelectorAll('.cz-card')].map(x=>x.getBoundingClientRect())
@@ -328,7 +388,7 @@ try {
     }
     await open('/producto/extra-2')
     await until("document.querySelector('.cz-earnings .cz-profit')?.innerText.includes('A consultar')")
-    assert.equal(await evaluate("!!document.querySelector('.cz-copy-price')"), false)
+    assert.equal(await evaluate("!!document.querySelector('.cz-copy-price,.rs-arrow,.cz-thumbs')"), false)
     await evaluate("sessionStorage.removeItem('qa-shelf')")
   }
 

@@ -99,6 +99,8 @@ export function isLikelyImageUrl(url) {
 
 export function getDisplayImageUrl(url, { width = 640, height = 640, resize = 'cover' } = {}) {
   if (!isLikelyImageUrl(url)) return '/placeholder.svg'
+  const gallery = String(url).match(/^(https:\/\/camarazareventa\.com)?\/media\/reventa\/([a-f0-9]{24})\.(?:jpeg|webp|png|avif)$/)
+  if (gallery) return (gallery[1] || '')+'/media/reventa/'+(width<=160?'small':'large')+'/'+gallery[2]+'.webp'
   if (String(url).startsWith('/')) return url
 
   try {

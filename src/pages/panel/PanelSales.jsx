@@ -5,6 +5,7 @@ import { ResellerPanelLayout } from '../../components/ResellerPanelLayout'
 import { CompactPageHeader, OrderListItem } from '../../components/ResellerUX'
 import { getMyOperationSales } from '../../lib/operationApi'
 import { operationRange } from '../../lib/operationDates'
+import { StoreRequests } from './PersonalStore'
 
 const periods = [['today','Hoy'],['this_week','Esta semana'],['last_week','Semana anterior'],['month','Este mes'],['custom','Elegir fechas'],['all','Todas']]
 const states = [['','Todos'],['confirmed','Coordinado'],['out_for_delivery','En camino'],['delivered_paid','Entregado'],['pending_contact','Pendiente'],['preparing','Preparando'],['cancelled','Cancelado'],['failed_delivery','Entrega fallida'],['returned','Devuelto']]
@@ -48,6 +49,7 @@ export function PanelSales() {
   const clear = () => setParams({periodo:'all'},{replace:true})
   return <ResellerPanelLayout><div className="rx-page">
     <CompactPageHeader title="Mis ventas" />
+    <StoreRequests/>
     <div className="ov-sale-filters">
       <label>Buscar pedido<input type="search" placeholder="N.º, producto o cliente" value={search} onChange={e=>setFilter('buscar',e.target.value)}/></label>
       <label>Período<select value={period} onChange={e=>setFilter('periodo',e.target.value)}>{periods.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
@@ -63,10 +65,18 @@ export function PanelSales() {
           <span>{result.total === 1 ? '1 pedido' : result.total+' pedidos'}</span>
           {(period!=='all' || status || search) && <button className="rx-text" onClick={clear}>Ver todas las ventas</button>}
         </div>
-        <section className="rx-order-list" aria-label="Pedidos">
-          {result.rows.map(sale=><OrderListItem key={sale.id} sale={sale}/>)}
-          {!result.rows.length && <p className="rx-empty">No encontramos pedidos con estos filtros.</p>}
-        </section>
+        {[
+          ['En coordinación',s=>!['delivered_paid','cancelled','returned','failed_delivery'].includes(s.status)],
+          ['Entregadas y cobradas',s=>s.status==='delivered_paid'],
+          ['Cancelaciones y devoluciones',s=>['cancelled','returned','failed_delivery'].includes(s.status)]
+        ].map(([title,match])=>{
+          const group=result.rows.filter(match)
+          return group.length>0 && <section key={title} className="rx-order-list" aria-label={title}>
+            <h2>{title}</h2>
+            {group.map(sale=><OrderListItem key={sale.id} sale={sale}/>)}
+          </section>
+        })}
+        {!result.rows.length && <p className="rx-empty">No encontramos pedidos con estos filtros.</p>}
         {(result.total>20 || page>1) && <nav className="ov-pagination" aria-label="Páginas">
           <button className="icon-button" aria-label="Página anterior" disabled={page===1} onClick={()=>setFilter('pagina',page-1)}><ChevronLeft/></button>
           <span>Página {page}</span>

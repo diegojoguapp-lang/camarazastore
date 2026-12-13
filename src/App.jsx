@@ -63,6 +63,11 @@ const CommissionPaymentDetail = lazyNamed(() => import('./pages/admin/Commission
 const CommissionPayments = lazyNamed(() => import('./pages/admin/CommissionPayments'), 'CommissionPayments')
 
 const PanelHome = lazyNamed(() => import('./pages/panel/PanelHome'), 'PanelHome')
+const SellerHome = lazyNamed(() => import('./pages/panel/SellerHub'), 'SellerHome')
+const SellerTools = lazyNamed(() => import('./pages/panel/SellerHub'), 'SellerTools')
+const SellerShop = lazyNamed(() => import('./pages/panel/PersonalStore'), 'SellerShop')
+const CustomerShop = lazyNamed(() => import('./pages/panel/PersonalStore'), 'CustomerShop')
+const SellerShell = lazyNamed(() => import('./components/SellerShell'), 'SellerShell')
 const PanelSales = lazyNamed(() => import('./pages/panel/PanelSales'), 'PanelSales')
 const BankAccount = lazyNamed(() => import('./pages/panel/BankAccount'), 'BankAccount')
 const PanelPayments = lazyNamed(() => import('./pages/panel/PanelPayments'), 'PanelPayments')
@@ -109,12 +114,13 @@ export default function App() {
     <BrowserRouter>
       <Suspense fallback={<RouteFallback />}>
         <Routes>
-          <Route path="/" element={<RoleRoute role={catalogRoles}>{profile => <Home profile={profile}/>}</RoleRoute>} />
+          <Route path="/" element={<RoleRoute role={catalogRoles}>{profile => profile.role === 'reseller' ? <SellerHome/> : <Home profile={profile}/>}</RoleRoute>} />
+          <Route path="/tienda/:slug" element={<CustomerShop/>} />
           <Route path="/registro" element={<Public><ResellerSignup /></Public>} />
           <Route path="/reventa" element={<Public><Reventa /></Public>} />
           <Route path="/precio-mayorista" element={<RoleRoute role={catalogRoles}>{profile => <TradeCatalog profile={profile}/>}</RoleRoute>} />
-          <Route path="/catalogo" element={<RoleRoute role={catalogRoles}>{profile => profile.role === 'wholesaler' ? <TradeCatalog profile={profile}/> : <Public><Catalogo /></Public>}</RoleRoute>} />
-          <Route path="/producto/:slug" element={<RoleRoute role={resellerRoles}><Public><ProductDetail /></Public></RoleRoute>} />
+          <Route path="/catalogo" element={<RoleRoute role={catalogRoles}>{profile => profile.role === 'wholesaler' ? <TradeCatalog profile={profile}/> : profile.role === 'reseller' ? <SellerShell catalog><Catalogo /></SellerShell> : <Public><Catalogo /></Public>}</RoleRoute>} />
+          <Route path="/producto/:slug" element={<RoleRoute role={resellerRoles}>{profile => profile.role === 'reseller' ? <SellerShell catalog><ProductDetail reseller /></SellerShell> : <Public><ProductDetail /></Public>}</RoleRoute>} />
           <Route path="/materiales" element={<RoleRoute role={resellerRoles}><Public><Materiales /></Public></RoleRoute>} />
           <Route path="/ayuda" element={<Public><Ayuda /></Public>} />
           <Route path="/reglas" element={<Public><Reglas /></Public>} />
@@ -122,7 +128,10 @@ export default function App() {
           <Route path="/login" element={<LoginPage/>} />
           <Route path="/recuperar-contrasena" element={<Public><PasswordRecovery /></Public>} />
           <Route path="/actualizar-contrasena" element={<Public><UpdatePassword /></Public>} />
-          <Route path="/panel" element={<Panel><PanelHome /></Panel>} />
+          <Route path="/panel" element={<Panel><SellerHome /></Panel>} />
+          <Route path="/panel/hoy" element={<Panel><PanelHome /></Panel>} />
+          <Route path="/panel/tienda" element={<Panel><SellerShop /></Panel>} />
+          {['asistente','academia','ganancias','cuenta','ideas'].map(tool => <Route key={tool} path={'/panel/'+tool} element={<Panel><SellerTools tool={tool}/></Panel>} />)}
           <Route path="/panel/ventas" element={<Panel><PanelSales /></Panel>} />
           <Route path="/panel/ventas/:id" element={<Panel><PanelSaleDetail /></Panel>} />
           <Route path="/panel/cuenta-bancaria" element={<Panel><BankAccount /></Panel>} />

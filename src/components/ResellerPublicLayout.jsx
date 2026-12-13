@@ -21,11 +21,6 @@ export function ResellerPublicLayout({ children }) {
           <Link to="/" className="cz-brand" aria-label="Camaraza Store, inicio">
             {shop ? <span className="cz-resale-logo">Camaraza<span>.</span></span> : <CamarazaWordmark />}
           </Link>
-          <nav className="cz-nav" aria-label="Navegación principal">
-            <Link to="/catalogo" aria-current={catalog ? 'page' : undefined}>Catálogo</Link>
-            <NavLink to="/reventa">Cómo funciona</NavLink>
-            <NavLink to="/ayuda">Ayuda</NavLink>
-          </nav>
           <div className="cz-account-links">
             <Link to="/catalogo?guardados=1" className="cz-saved-link" aria-label="Productos guardados" aria-current={saved ? 'page' : undefined}>
               <Bookmark size={18} aria-hidden="true" /><span>Guardados</span>
@@ -39,7 +34,7 @@ export function ResellerPublicLayout({ children }) {
         <div className="cz-wrap">
           <Link to="/" className="cz-brand" aria-label="Camaraza Store, inicio"><CamarazaWordmark /></Link>
           <nav aria-label="Información para revendedores">
-            <Link to="/materiales">Materiales</Link><Link to="/reglas">Reglas de reventa</Link><Link to="/redes">Redes y contacto</Link>
+            <Link to="/catalogo" aria-current={catalog ? 'page' : undefined}>Catálogo</Link><Link to="/ayuda">Ayuda</Link><Link to="/materiales">Materiales</Link><Link to="/reglas">Reglas de reventa</Link><Link to="/redes">Redes y contacto</Link>
             {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer">WhatsApp</a>}
           </nav>
         </div>

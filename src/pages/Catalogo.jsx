@@ -33,6 +33,17 @@ export function Catalogo() {
     return () => { active = false }
   }, [attempt])
 
+  useEffect(() => {
+    if (loading || failed) return
+    const key = 'catalogScroll:' + window.location.pathname + window.location.search
+    try {
+      const position = sessionStorage.getItem(key)
+      if (position) {
+        window.scrollTo(0, Number(position))
+        sessionStorage.removeItem(key)
+      }
+    } catch { /* navegación privada */ }
+  }, [loading,failed])
   function change(key, value) {
     const next = new URLSearchParams(params)
     if (value) next.set(key, value)
@@ -55,7 +66,7 @@ export function Catalogo() {
   return (
     <div className="cz-catalog cz-resale"><div className="cz-inner">
       <div className="cz-detail-bar">
-        <Link className="cz-back" to="/"><ArrowLeft size={18} aria-hidden="true" /> Inicio</Link>
+        <Link className="cz-back rs-brand" to="/"><ArrowLeft size={18} aria-hidden="true" /> Camaraza.</Link>
         <button type="button" className="cz-saved-view" onClick={() => change('guardados', savedOnly ? '' : '1')}>
           <Bookmark size={18} fill={savedOnly ? 'currentColor' : 'none'} aria-hidden="true" />
           {savedOnly ? 'Ver todos' : 'Guardados' + (savedCount ? ' (' + savedCount + ')' : '')}

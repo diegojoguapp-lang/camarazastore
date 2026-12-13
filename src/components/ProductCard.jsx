@@ -5,28 +5,26 @@ import { catalogAvailability, resalePrices } from '../lib/resellerCatalog'
 import { toggleSavedProduct } from '../lib/useSavedProducts'
 
 export function ProductCard({ product, saved, priority }) {
-  const { search } = useLocation()
+  const { pathname, search } = useLocation()
   const availability = catalogAvailability(product)
-  const { base, suggested, profit } = resalePrices(product)
+  const { base, profit } = resalePrices(product)
   const path = '/producto/' + product.slug
+  const remember = () => { try { sessionStorage.setItem('catalogScroll:' + pathname + search, String(window.scrollY)) } catch { /* navegación privada */ } }
   return <article className="cz-card">
     <div className="cz-card-photo">
       <img src={getDisplayImageUrl(product.main_image_url, { width: 700, height: 610, resize: 'contain' })}
         alt="" width="700" height="610" loading={priority ? 'eager' : 'lazy'} decoding="async" onError={imageFallback} />
     </div>
     <div className="cz-card-copy">
-      <h2><Link className="cz-card-link" to={path} state={{ catalogSearch: search }}><span>{product.name}</span></Link></h2>
+      <h2><Link className="cz-card-link" to={path} onClick={remember} state={{ catalogSearch: search, from: pathname }}><span>{product.name}</span></Link></h2>
       <span className={'cz-stock cz-stock-' + availability.state}>{availability.label}</span>
     </div>
-    <dl className="cz-card-prices">
-      <div><dt>Precio base</dt><dd>{base == null ? 'A consultar' : formatGs(base)}</dd></div>
-      <div><dt>Precio sugerido</dt><dd>{suggested == null ? 'A consultar' : formatGs(suggested)}</dd></div>
-    </dl>
-    <Link className="cz-profit cz-profit-link" to={path + '#ganancia'} state={{ catalogSearch: search }}
+    <Link className="cz-profit cz-profit-link" to={path + '#ganancia'} onClick={remember} state={{ catalogSearch: search, from: pathname }}
       aria-label={'Ver posible ganancia de ' + product.name + ': ' + (profit == null ? 'A consultar' : formatGs(profit))}>
       <span>Posible ganancia</span><strong>{profit == null ? 'A consultar' : formatGs(profit)}</strong>
       <ChevronRight size={17} aria-hidden="true" />
     </Link>
+    <dl className="cz-card-prices"><div><dt>Precio base:</dt><dd>{base == null ? 'A consultar' : formatGs(base)}</dd></div></dl>
     <button type="button" className="cz-save" aria-label={'Guardar ' + product.name} aria-pressed={saved} onClick={() => toggleSavedProduct(product.id)}>
       <Bookmark size={19} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
     </button>

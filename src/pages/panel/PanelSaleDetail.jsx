@@ -8,9 +8,13 @@ import { operationRpc } from '../../lib/operationApi'
 import { formatDatePy } from '../../lib/dateUtils'
 import { formatGs } from '../../lib/utils'
 import { orderCode } from '../../lib/operationDates'
+import { seller, useResource } from '../../lib/storefront'
+
+const reference = id => seller('reference',{id})
 
 export function PanelSaleDetail() {
   const { id } = useParams()
+  const request = useResource(reference,id)
   const from = useLocation().state?.from
   const back = /^\/panel(?:\/ventas|\/pagos(?:\/[\w-]+)?)?(?:\?|$)/.test(from) ? from : '/panel/ventas'
   const [sale, setSale] = useState(null)
@@ -43,6 +47,7 @@ export function PanelSaleDetail() {
               <div>
                 <span>{formatDatePy(sale.operation_date || sale.created_at)}</span>
                 <h1>{orderCode(sale)}</h1>
+                {request.data?.ref && <p>Pedido de tienda {request.data.ref}</p>}
                 {!sale.items?.length && <p>{sale.product_name_snapshot}</p>}
                 <p>{sale.customer_name} {sale.customer_phone_masked ? `- ${sale.customer_phone_masked}` : ''}</p>
               </div>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { seller } from '../../lib/storefront'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AdminPageHeader, MoneyCell, StickySummary } from '../../components/AdminUX'
 import { createProduct, getProductById, updateProduct } from '../../lib/api'
@@ -92,6 +93,14 @@ export function ProductForm({productId,onSaved}={}) {
   const {id:routeId}=useParams()
   const id=productId||routeId
   const editing = Boolean(id)
+  const [gift, setGift] = useState(null)
+  useEffect(()=>{
+    let active=true
+    setGift(null)
+    if(id) seller('gift',{id}).then(result=>{if(active)setGift({value:result.gift})}).catch(()=>{})
+    else setGift({value:false})
+    return ()=>{active=false}
+  },[id])
   const navigate = useNavigate()
   const [form, setForm] = useState(initial)
   const [savedBarcode, setSavedBarcode] = useState('')
@@ -334,6 +343,10 @@ export function ProductForm({productId,onSaved}={}) {
           }
         }
       }
+      if(gift?.changed) {
+        try { await seller('set_gift',{id:savedProduct.id,gift:gift.value}) }
+        catch { window.alert('Producto guardado. Volvé a editar para marcar la opción de regalo.') }
+      }
       if (savedProduct.mainImageCleanupWarning?.code === MAIN_IMAGE_CLEANUP_WARNING.code) {
         window.alert(MAIN_IMAGE_CLEANUP_WARNING.message)
         if(onSaved){onSaved(savedProduct);return}
@@ -476,6 +489,7 @@ export function ProductForm({productId,onSaved}={}) {
               </select>
             </label>
             <div className="ax-readonly-field"><span>Stock disponible</span><strong>{Number(form.available_stock_quantity ?? form.stock_quantity ?? 0)} unidades</strong></div>
+            {gift && <label className="checkbox-label"><input type="checkbox" checked={gift.value} onChange={e=>setGift({value:e.target.checked,changed:true})}/> Para regalar en Reventa</label>}
             <label>Destacado
               <select value={form.is_featured ? 'yes' : 'no'} onChange={(e) => setField('is_featured', e.target.value === 'yes')}>
                 <option value="no">No</option>
