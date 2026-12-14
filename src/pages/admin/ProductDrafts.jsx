@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Plus, Search } from 'lucide-react'
+import { ArrowLeft, ClipboardCheck, Plus, Search } from 'lucide-react'
 import { AdminPageHeader } from '../../components/AdminUX'
 import { DraftForm } from './ProductDraftForm'
 import { allPages, matchesWords } from '../../lib/recordSearch'
@@ -257,6 +257,7 @@ export function ProductDrafts() {
     <Link className="draft-link" to="/admin/productos"><ArrowLeft size={15}/> Productos</Link>
     <AdminPageHeader title="Productos sin terminar" actions={<>
       {!loading && !error && <span className="draft-count">{rows.length} {rows.length === 1 ? 'borrador' : 'borradores'} · {units(rows.reduce((sum,row) => sum + Number(row.opening_stock || 0), 0))}</span>}
+      <Link className="secondary-button" to="/admin/inventario/conteo?tipo=borradores"><ClipboardCheck size={16}/> Conteo rápido</Link>
       <button type="button" className="secondary-button" onClick={() => setCreating(v => !v)} aria-expanded={creating}><Plus size={16}/> Nuevo borrador</button></>}/>
     {creating && <DraftForm onCancel={() => setCreating(false)} onCreated={row => {
       setRows(previous => [draftRecord(row),...previous]); switchQueue(false); setSelectedId(row.id); setCreating(false); setNotice('Borrador guardado.')

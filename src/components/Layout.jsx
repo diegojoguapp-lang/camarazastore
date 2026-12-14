@@ -50,6 +50,7 @@ const groups = [
 ]
 const destinations = [
   {path:'/admin/inventario?movimiento=nuevo',title:'Registrar movimiento de stock',group:'Acciones',Icon:Boxes},
+  {path:'/admin/inventario/conteo',title:'Conteo rápido de stock',group:'Acciones',Icon:ClipboardList},
   {path:'/admin/productos/sin-terminar', title:'Productos sin terminar', group:'Mercadería', Icon:Boxes},
   {path:'/admin/ventas/nueva', title:'Crear pedido', group:'Acciones', Icon:ReceiptText},
   {path:'/admin/productos/nuevo', title:'Nuevo producto', group:'Acciones', Icon:Boxes},

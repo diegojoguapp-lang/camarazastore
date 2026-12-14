@@ -35,6 +35,7 @@ const ProductForm = lazyNamed(() => import('./pages/admin/ProductForm'), 'Produc
 const RetailCategoriesAdmin = lazyNamed(() => import('./pages/admin/RetailCategoriesAdmin'), 'RetailCategoriesAdmin')
 const RetailBannersAdmin = lazyNamed(() => import('./pages/admin/RetailBannersAdmin'), 'RetailBannersAdmin')
 const InventoryAdmin = lazyNamed(() => import('./pages/admin/InventoryAdmin'), 'InventoryAdmin')
+const QuickCount = lazyNamed(() => import('./pages/admin/QuickCount'), 'QuickCount')
 const InventoryHistory = lazyNamed(() => import('./pages/admin/InventoryHistory'), 'InventoryHistory')
 const SuppliersAdmin = lazyNamed(() => import('./pages/admin/SuppliersAdmin'), 'SuppliersAdmin')
 const FinanceAdmin = lazyNamed(() => import('./pages/admin/FinanceAdmin'), 'FinanceAdmin')
@@ -151,6 +152,7 @@ export default function App() {
           <Route path="/admin/categorias-retail" element={<Admin><RetailCategoriesAdmin /></Admin>} />
           <Route path="/admin/banners-retail" element={<Admin><RetailBannersAdmin /></Admin>} />
           <Route path="/admin/inventario" element={<Admin><InventoryAdmin /></Admin>} />
+          <Route path="/admin/inventario/conteo" element={<Admin><QuickCount /></Admin>} />
           <Route path="/admin/inventario/:productId" element={<Admin><InventoryHistory /></Admin>} />
           <Route path="/admin/proveedores" element={<Admin><SuppliersAdmin /></Admin>} />
           <Route path="/admin/finanzas" element={<Admin><FinanceAdmin /></Admin>} />

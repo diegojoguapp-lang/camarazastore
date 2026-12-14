@@ -2,7 +2,7 @@ import { rank, findProducts } from '../../lib/catalogSearch'
 import { MerchTools, MerchDrawer } from './Merchandise'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Edit3, Eye, EyeOff, History, MoreHorizontal, Package, Plus, Save, SlidersHorizontal, X } from 'lucide-react'
+import { ClipboardCheck, Edit3, Eye, EyeOff, History, MoreHorizontal, Package, Plus, Save, SlidersHorizontal, X } from 'lucide-react'
 import { AdminMetric, AdminModal, AdminPageHeader, AdminStatusBadge, Drawer, MoneyCell } from '../../components/AdminUX'
 import {
   bulkUpdateInventoryProducts,
@@ -488,6 +488,7 @@ export function InventoryAdmin() {
           </>
         ) : (
           <>
+            <Link className="secondary-button" to={'/admin/inventario/conteo' + (supplierId === 'all' ? '' : '?proveedor=' + supplierId)}><ClipboardCheck size={16}/> Conteo rápido</Link>
             <button className="secondary-button" type="button" onClick={()=>setHistory(true)}><History size={16}/>Historial</button>
             <button className="secondary-button" type="button" onClick={startQuickEdit}><Edit3 size={16} /> Editar inventario</button>
             <button className="primary-button" type="button" onClick={() => setDrawerOpen(true)}><Package size={16} /> Registrar movimiento</button>
