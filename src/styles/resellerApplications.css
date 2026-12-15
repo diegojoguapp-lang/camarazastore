@@ -1,0 +1,155 @@
+.cz-admin .ax-page:has(.reseller-applications) { max-width:1340px; }
+.cz-admin .reseller-applications {
+  --ra-green:#155a40; --ra-quiet:#526459; --ra-edge:#dce3dc; --ra-tint:#edf5ef;
+  font:450 14px/1.45 var(--cam-font); font-variant-numeric:tabular-nums; color:var(--cam-ink);
+  container-type:inline-size; min-width:0;
+}
+.reseller-applications :is(h1,h2,h3,dl,dt,dd,p,article,footer) {margin:0;padding:0;letter-spacing:normal;color:inherit}
+.reseller-applications :is(h1,h2,h3) {font-family:var(--cam-font);font-weight:660;line-height:1.17}
+.reseller-applications h1 {font-size:clamp(26px,3.5cqw,36px);letter-spacing:-.048em}
+.reseller-applications h2 {font-size:clamp(20px,2.45cqw,26px);letter-spacing:-.036em;overflow-wrap:anywhere}
+.reseller-applications h3 {font-size:17px;letter-spacing:-.025em}
+.reseller-applications :is(button,a) {
+  font:590 14px/1.28 var(--cam-font); cursor:pointer; background:none;color:inherit;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;
+  min-width:0;padding:0;text-decoration:none;min-height:40px;
+}
+.reseller-applications svg {flex:none;stroke-width:1.8}
+.reseller-applications button:disabled {opacity:.45;cursor:default}
+.reseller-applications :is(.ra-heading,.ra-toolbar,.ra-actions,.ra-contact,.ra-pages,.ra-search,.ra-tabs,.ra-identity,.ra-dates),
+.reseller-applications .ra-dates span {
+  display:flex;align-items:center;gap:10px;
+}
+.reseller-applications :is(.ra-heading,.ra-toolbar,.ra-contact) {justify-content:space-between}
+.reseller-applications .ra-heading {align-items:end;flex-wrap:wrap;gap:2px 18px}
+.reseller-applications .ra-heading a:first-child {color:var(--ra-quiet);min-height:32px;font-size:13px;margin-bottom:5px}
+.reseller-applications .ra-heading a:hover,.reseller-applications .ra-next:hover {text-decoration:underline;text-underline-offset:3px}
+.reseller-applications .ra-toolbar {margin:20px 0 16px;gap:6px}
+.reseller-applications .ra-tabs {padding:4px;background:#e8ece7;border-radius:12px;gap:2px}
+.reseller-applications .ra-tabs button {border-radius:9px;min-height:38px;padding:7px 14px;color:var(--ra-quiet)}
+.reseller-applications .ra-tabs button span {font-size:12px;min-width:23px;padding:2px 6px;border-radius:6px;background:#dce3dc}
+.reseller-applications .ra-tabs button[aria-pressed=true] {background:#fff;box-shadow:0 1px 3px #15291c1c;color:var(--cam-ink)}
+.reseller-applications .ra-tabs button[aria-pressed=true] span {background:var(--ra-green);color:white}
+.reseller-applications .ra-refresh {min-width:40px;color:var(--ra-quiet);font-size:13px;border-radius:9px}
+.reseller-applications .ra-refresh:hover {color:var(--ra-green)}
+.reseller-applications .ra-work {
+  display:grid; grid-template-columns:minmax(294px,34%) minmax(0,1fr); align-items:start;gap:18px;
+}
+.reseller-applications .ra-work.empty {grid-template-columns:minmax(0,1fr)}
+.reseller-applications :is(.ra-candidates,.ra-panel,.ra-button,.ra-confirm) {background:white;border:1px solid var(--ra-edge);border-radius:15px;min-width:0}
+.reseller-applications .ra-candidates {padding:14px 10px}
+.reseller-applications .ra-search {padding:0 11px;border:1px solid #cdd8cf;border-radius:10px;color:var(--ra-quiet);margin:0 4px;gap:8px}
+.reseller-applications .ra-search:focus-within {outline:2px solid var(--ra-green);outline-offset:1px}
+.cz-admin .ax-page .reseller-applications .ra-search input[type=search] {
+  width:100%;min-width:0;min-height:42px;font:440 14px/1.35 var(--cam-font);
+  padding:0;outline:none;border:0;box-shadow:none;background:transparent;color:var(--cam-ink);
+}
+.reseller-applications .ra-search input::-webkit-search-cancel-button {display:none}
+.reseller-applications .ra-search button {min-width:30px}
+.reseller-applications .ra-sort {margin:17px 11px 7px;color:var(--ra-quiet);font-size:12px;font-weight:530}
+.reseller-applications .ra-candidate {
+  display:grid;width:100%;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;
+  text-align:left;padding:13px 11px;border:1px solid transparent;border-radius:11px;overflow-wrap:anywhere;
+}
+.reseller-applications .ra-candidate:hover {background:#f5f7f4}
+.reseller-applications .ra-candidate[aria-pressed=true] {background:var(--ra-tint);border-color:#c9e0d1;color:#144a34}
+.reseller-applications .ra-candidate strong {font:620 15px/1.35 var(--cam-font);display:block}
+.reseller-applications .ra-candidate small {display:block;margin-top:4px;font:450 13px/1.35 var(--cam-font);color:var(--ra-quiet)}
+.reseller-applications .ra-avatar {width:39px;height:39px;border-radius:50%;display:grid;place-items:center;color:var(--ra-green);background:#edf1ed;font:650 13px/1 var(--cam-font)}
+.reseller-applications .ra-candidate[aria-pressed=true] .ra-avatar {background:var(--ra-green);color:white}
+.reseller-applications .ra-pages {font-size:13px;gap:4px;color:var(--ra-quiet);margin:7px 5px 0;padding-top:7px;border-top:1px solid var(--ra-edge)}
+.reseller-applications .ra-pages span {margin-right:auto}
+.reseller-applications .ra-icon {width:38px;min-width:38px;min-height:38px;border-radius:9px;color:var(--ra-quiet)}
+.reseller-applications .ra-icon:hover:enabled {background:#e7eee8}
+.reseller-applications .ra-empty {display:grid;justify-items:center;text-align:center;gap:12px;padding:50px 12px;color:var(--ra-quiet)}
+.reseller-applications .ra-panel {--inset:clamp(18px,2.6cqw,32px);padding:var(--inset);overflow-wrap:anywhere}
+.reseller-applications .ra-panel {scroll-margin-top:78px}
+.reseller-applications .ra-panel:focus {outline:none}
+.reseller-applications .ra-back {display:none}
+.reseller-applications .ra-identity {gap:14px}
+.reseller-applications .ra-identity .ra-avatar {width:56px;height:56px;font-size:19px;background:#e2f0e7}
+.reseller-applications .ra-identity p {margin-top:4px;color:var(--ra-quiet)}
+.reseller-applications .ra-status {margin-left:auto;align-self:start;display:inline-flex;gap:7px;align-items:center;background:#fff3dc;color:#86510b;padding:5px 10px;border-radius:15px;font-size:12px;font-weight:610;white-space:nowrap}
+.reseller-applications .ra-status::before {content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.reseller-applications .ra-status.complete {background:var(--ra-tint);color:var(--ra-green)}
+.reseller-applications .ra-dates {margin:17px 0;flex-wrap:wrap;color:var(--ra-quiet);font-size:13px;gap:6px 20px}
+.reseller-applications .ra-dates span {gap:7px}
+.reseller-applications .ra-contacts {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:9px}
+.reseller-applications .ra-contact {background:#f5f7f4;border-radius:11px;padding:13px 9px 13px 16px;gap:4px}
+.reseller-applications .ra-contact dt {display:flex;align-items:center;gap:7px;color:var(--ra-quiet);font-size:13px;margin-bottom:5px}
+.reseller-applications .ra-contact dd {font-weight:570;user-select:all}
+.reseller-applications .ra-contact small {color:var(--ra-green);font-weight:550}
+.reseller-applications .ra-answers {padding:24px 0 20px}
+.reseller-applications .ra-answers dl {margin-top:6px}
+.reseller-applications .ra-answers dl>div {display:grid;grid-template-columns:minmax(150px,40%) minmax(0,1fr);gap:8px 20px;padding:12px 0}
+.reseller-applications .ra-answers dl>div+div {border-top:1px solid #ecf0eb}
+.reseller-applications .ra-answers dt {color:var(--ra-quiet)}
+.reseller-applications .ra-answers dd {font-weight:540;white-space:pre-wrap}
+.reseller-applications footer {border-top:1px solid var(--ra-edge);padding-top:18px;background:white}
+.reseller-applications footer p {color:var(--ra-quiet);font-size:13px;margin-bottom:13px}
+.reseller-applications .ra-actions {justify-content:flex-end;flex-wrap:wrap}
+.reseller-applications .ra-button {padding:10px 16px;min-height:45px;border-radius:10px;font-weight:620}
+.reseller-applications .ra-button:hover:enabled,.reseller-applications a.ra-button:hover {border-color:#91ac9b;background:var(--ra-tint)}
+.reseller-applications .ra-button.ra-primary {background:var(--ra-green);color:#fff;border-color:var(--ra-green)}
+.reseller-applications .ra-button.ra-primary:hover:enabled,.reseller-applications a.ra-button.ra-primary:hover {background:#0f452f;color:#fff}
+.reseller-applications dialog.ra-confirm {
+  position:fixed;inset:0;width:min(450px,calc(100% - 28px));max-height:calc(100dvh - 30px);margin:auto;
+  padding:25px;box-shadow:0 10px 42px #0e211b25;color:var(--cam-ink);overflow-wrap:anywhere;
+}
+.reseller-applications .ra-confirm::backdrop {background:#13231d66}
+.reseller-applications .ra-confirm h2 {font-size:22px;line-height:1.25}
+.reseller-applications .ra-confirm p {margin:12px 0;color:var(--ra-quiet)}
+.reseller-applications .ra-confirm [role=alert] {color:#982e20}
+.reseller-applications .ra-confirm-data {display:grid;background:#f3f6f3;gap:4px;padding:14px;border-radius:10px;margin:17px 0 20px}
+.reseller-applications .ra-success {text-align:center;display:flex;flex-direction:column;align-items:center;padding:33px 0 18px}
+.reseller-applications .ra-success>svg,.reseller-applications .ra-next {color:var(--ra-green)}
+.reseller-applications .ra-success h2 {margin:15px 0}
+.reseller-applications .ra-success strong {font-size:17px}
+.reseller-applications .ra-success p {margin:15px 0 21px;color:var(--ra-quiet)}
+.reseller-applications .ra-success .ra-next {margin-top:10px}
+@container (max-width:925px) {
+  .reseller-applications .ra-work {grid-template-columns:minmax(255px,35%) minmax(0,1fr);gap:12px}
+  .reseller-applications .ra-contacts {grid-template-columns:minmax(0,1fr)}
+  .reseller-applications .ra-contact {padding-block:10px}
+  .reseller-applications .ra-actions {gap:8px}
+  .reseller-applications .ra-button {padding:10px 12px}
+  .reseller-applications .ra-identity .ra-avatar {width:46px;height:46px;font-size:16px}
+}
+@container (max-width:730px) {
+  .reseller-applications .ra-work {grid-template-columns:minmax(0,1fr)}
+  .reseller-applications .ra-work:not(.reviewing) .ra-panel,
+  .reseller-applications .ra-work.reviewing .ra-candidates {display:none}
+  .reseller-applications .ra-back {display:flex;color:var(--ra-green);margin-bottom:10px;min-height:40px}
+  .reseller-applications .ra-panel:has(article) {padding-top:5px}
+  .reseller-applications .ra-toolbar {margin:13px 0}
+  .reseller-applications .ra-heading a {font-size:13px;min-height:32px}
+  .reseller-applications .ra-heading h1 {font-size:26px}
+  .reseller-applications .ra-heading {align-items:start}
+  .reseller-applications .ra-refresh span {display:none}
+  .reseller-applications .ra-icon,.reseller-applications .ra-tabs button,.reseller-applications .ra-refresh {min-height:44px}
+  .reseller-applications .ra-icon,.reseller-applications .ra-refresh {min-width:44px}
+  .cz-admin .ax-page .reseller-applications .ra-search input[type=search] {font-size:16px}
+  .reseller-applications .ra-candidate[aria-pressed=true] {color:var(--cam-ink);background:white;border-color:transparent}
+  .reseller-applications .ra-candidate[aria-pressed=true] .ra-avatar {background:#edf1ed;color:var(--ra-green)}
+}
+@container (max-width:500px) {
+  .reseller-applications .ra-heading {position:relative}
+  .reseller-applications .ra-heading>a {position:absolute;top:0;right:0;font-size:12px}
+  .reseller-applications .ra-tabs {flex:1;min-width:0}
+  .reseller-applications .ra-tabs button {font-size:13px;gap:5px;padding:7px 5px;flex:1}
+  .reseller-applications .ra-tabs button span {padding:2px 4px;min-width:18px}
+  .reseller-applications .ra-identity {display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 11px}
+  .reseller-applications .ra-status {grid-column:2;margin:0;justify-self:start}
+  .reseller-applications .ra-identity .ra-avatar {grid-row:1 / span 2;align-self:start}
+  .reseller-applications .ra-answers dl>div {grid-template-columns:minmax(0,1fr);gap:3px;padding:10px 0}
+  .reseller-applications .ra-answers {padding:18px 0}
+  .reseller-applications .ra-answers dt {font-size:13px}
+  .reseller-applications .ra-actions {display:grid;grid-template-columns:minmax(0,1fr)}
+  .reseller-applications dialog.ra-confirm {padding:18px}
+  .reseller-applications .ra-success {padding-top:16px}
+}
+@container (max-width:330px) {
+  .reseller-applications .ra-tabs button {flex-direction:column;gap:2px;padding:5px}
+  .reseller-applications .ra-panel {--inset:13px}
+  .reseller-applications .ra-success .ra-button {width:100%}
+}

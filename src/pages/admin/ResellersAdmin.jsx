@@ -16,24 +16,24 @@ export function ResellersAdmin() {
   const [params, setParams] = useSearchParams()
   const applications = params.get('solicitudes') === '1'
   const period = Object.hasOwn(periods, params.get('periodo')) ? params.get('periodo') : 'history'
+  if (applications) return <div className="admin-page ax-page cam-workspace"><ResellerApplications/></div>
   return <div className="admin-page ax-page cam-workspace">
     <div className="reseller-stats">
     <header className="rv-line rv-heading">
       <h1>Revendedores</h1>
       <nav aria-label="Revendedores">
-        <Link to={applications ? '/admin/revendedores' : '?solicitudes=1'}>{applications?'Volver a revendedores':'Solicitudes'}</Link>
+        <Link to="?solicitudes=1">Solicitudes</Link>
         <Link to="/admin/seguridad">Administrar accesos</Link>
-        {!applications && <label className="rv-period">
+        <label className="rv-period">
           <CalendarDays size={17}/><span>{periods[period]}</span><ChevronDown size={15}/>
           <select value={period} aria-label="Período de ventas" onChange={e=>setParams({periodo:e.target.value},{replace:true})}>
             {Object.entries(periods).map(([key,title])=><option key={key} value={key}>{title}</option>)}
           </select>
-        </label>}
+        </label>
       </nav>
     </header>
-    {!applications && <ResellerDirectory key={period} period={period}/>}
+    <ResellerDirectory key={period} period={period}/>
     </div>
-    {applications && <ResellerApplications/>}
   </div>
 }
 
