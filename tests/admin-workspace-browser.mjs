@@ -43,6 +43,19 @@ export const supabase = { ...operations, from(name) {
     return builder
   }}
 }, async rpc(name,args) {
+  if(name==='admin_reseller_statistics') {
+    const monthly=args.p_period==='month'
+    const names=['Ana Díaz','Lucas Giménez','Carolina Rodríguez de San Lorenzo','Raúl García']
+    const rows=Array.from({length:14},(_,i)=>{
+      const count=!monthly && i<4 ? [4,6,3,1][i] : 0
+      const gross=count*290000
+      return {id:'seller-'+i,registered:true,is_active:i!==4,full_name:names[i]||'Persona '+i,reseller_code:'REV-00'+(12+i),
+        phone:'099100000'+i,city:'Asunción',email:'qa'+i+'@example.com',orders:count,units:count*2,gross,
+        earned:count*65000,cost:count*135000,shipping:count*10000,net:count*80000,pending:count*5000}
+    })
+    return {data:{rows,first:monthly?'2026-12-01':'2026-07-22',last:'2026-12-15',
+      trend:monthly?{}:{0:580000,1:1160000,2:290000,3:1450000,4:580000}}}
+  }
   if(name==='seller_space') return {data:args.action==='summary'?{name:'Persona QA',lessons:[],requests:0}:[]}
   if(name==='billing_desk') {
     const buyer={type:'ci',name:'Cliente de prueba',document:'1234567'}
@@ -213,6 +226,30 @@ try {
   }
   for (const width of [320,390,768,1366]) {
     await send('Emulation.setDeviceMetricsOverride',{width,height:860,deviceScaleFactor:1,mobile:width<700})
+    await open('/admin/revendedores')
+    await until("document.querySelector('.rv-value')?.textContent.includes('4.060.000')")
+    assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),'Ancho de revendedores '+width)
+    assert.equal(await evaluate("document.querySelector('.rv-entry strong').textContent"),'Lucas Giménez')
+    assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.rv-metrics b'),el=>el.textContent)"),['14','4','28'])
+    await writeFile(join(profile,'revendedores-'+width+'.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'))
+    await click('.rv-action')
+    await until("document.querySelector('#rv-formula:not([hidden])')?.innerText.includes('1.120.000')")
+    await click('.rv-entry')
+    await until("document.querySelector('.rv-profile a[href*=seller-1]')")
+    assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),'Desglose de revendedores '+width)
+    await type('.rv-ctrl input','diaz')
+    await until("document.querySelectorAll('.rv-entry').length===1 && document.querySelector('.rv-entry strong').textContent==='Ana Díaz'")
+    await type('.rv-ctrl input','inexistente')
+    await until("document.querySelector('.rv-empty')")
+    await evaluate("document.querySelector('.rv-period select').value='month'; document.querySelector('.rv-period select').dispatchEvent(new Event('change',{bubbles:true}))")
+    await until("document.querySelector('.rv-no-sales') && document.querySelectorAll('.rv-entry').length===10")
+    await click('.rv-paging button:last-child')
+    await until("document.querySelectorAll('.rv-entry').length===4")
+    await open('/admin/revendedores?periodo=history')
+    await until("document.querySelector('.rv-curve input')")
+    await evaluate("document.querySelector('.rv-ctrl select').value='none'; document.querySelector('.rv-ctrl select').dispatchEvent(new Event('change',{bubbles:true}))")
+    await until("document.querySelector('.rv-paging span')?.textContent.includes('de 10 revendedores')")
+    assert.ok(await evaluate("document.querySelector('.rv-value').textContent.includes('4.060.000')"),'El filtro del directorio no modifica el total del canal')
     await open('/admin/facturacion')
     await until("document.querySelector('.bill-rows button')")
     assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),'Ancho de facturación '+width)
