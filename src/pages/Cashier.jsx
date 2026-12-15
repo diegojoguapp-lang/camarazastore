@@ -17,6 +17,8 @@ export function Cashier() {
   const [turn,setTurn]=useState(null)
   const [amount,setAmount]=useState('')
   const [params, setParams] = useSearchParams()
+  const order = /^[1-9]\d{0,15}$/.test(params.get('pedido') || '') ? params.get('pedido') : null
+  const saleParams = id => ({ venta: id, ...(order ? { pedido: order } : {}) })
   const openingAmount = useRef(null)
   const [note,setNote]=useState('')
   const [message,setMessage]=useState('')
@@ -65,22 +67,25 @@ export function Cashier() {
       }
       const next = await register()
       setTurn(next)
-      if (action === 'open' && next.state === 'open') setParams({ venta: next.id }, { replace: true })
+      if (action === 'open' && next.state === 'open') setParams(saleParams(next.id), { replace: true })
       if (action === 'close') setParams({}, { replace: true })
     } catch(e) {setMessage(e.message);try {setTurn(await register())}catch{/* conservar el aviso */}}
     finally {setBusy(false)}
   }
   const open=turn?.state==='open'
   if (open && params.get('venta') !== turn.id && (params.get('vista') !== 'turno' || hasRegisterDraft(turn.id))) {
-    return <Navigate replace to={'?venta=' + turn.id} />
+    return <Navigate replace to={'?' + new URLSearchParams(saleParams(turn.id))} />
   }
   if (open && params.get('venta') === turn.id) {
-    return <main><RegisterTerminal key={turn.id} turn={turn}
-      onRefresh={async () => setTurn(await register())}
+    return <main><RegisterTerminal key={turn.id} turn={{...turn,order}}
+      onRefresh={async () => {
+        if (order) setParams({venta:turn.id},{replace:true})
+        setTurn(await register())
+      }}
       onBack={() => setParams({ vista: 'turno' }, { replace: true })} /></main>
   }
   function startSale() {
-    if (open) setParams({ venta: turn.id })
+    if (open) setParams(saleParams(turn.id))
     else {
       setMessage('Ingresá el fondo inicial y abrí la caja para empezar la venta.')
       openingAmount.current?.focus()
@@ -88,8 +93,10 @@ export function Cashier() {
   }
   return <main className="cashier-workspace cam-workspace"><header><div><h1>Caja</h1><small>{turn?.account || 'Camaraza'}</small></div><div>
     <button type="button" className="primary-button pos-new-sale" disabled={!turn || occupied || busy} onClick={startSale}>Vender en mostrador</button>
+    <button type="button" disabled={busy} onClick={()=>navigate('/ventas-web?reventa=1')}>Ventas web</button>
     <FullscreenButton/> <button disabled={busy} onClick={async()=>{if(open && !window.confirm('Tu turno seguirá abierto. ¿Cerrar sesión?'))return;await signOut();navigate('/admin/caja',{replace:true});window.location.reload()}}>Cerrar sesión</button></div></header>
     {message&&<p role="status">{message}</p>}
+    {order && !open && <p role="status">Pedido #{order} pendiente de cobro. Abrí tu turno para revisar los productos y cobrar.</p>}
     {!turn ? <button disabled={checking} onClick={() => setRefreshCount(count => count + 1)}>{checking ? 'Consultando caja…' : 'Actualizar'}</button> : occupied ? (
       <section aria-labelledby="occupied-register">
         <h2 id="occupied-register">{turn.account} tiene un turno abierto</h2>

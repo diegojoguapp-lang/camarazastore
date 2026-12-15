@@ -95,6 +95,24 @@ export const supabase = { ...operations, from(name) {
     return {data:905}
   }
   if(name==='web_pickup_orders') return {data:[]}
+  if(name==='web_resale_search') return {data:args.p_kind==='seller'
+    ? [{id:'rev-qa',name:'Andrea QA',code:'REV-0099'}]
+    : [{id:'toy',name:'Auto a control remoto de prueba',sku:'QA-01',price:55000,base:45000,available:3,main_image_url:'/demo-ecopower.png'}]}
+  if(name==='web_create_resale') {
+    const prior=JSON.parse(sessionStorage.getItem('qa-resale'))
+    if (!prior) {
+      sessionStorage.setItem('qa-resale',JSON.stringify(args))
+      return {error:{message:'Conexión interrumpida'}}
+    }
+    if(JSON.stringify(args)!==JSON.stringify(prior)) throw Error('Pedido duplicado')
+    return {data:906}
+  }
+  if(name==='web_cashier_pickups') return {data:[{sale_number:906,customer:'Retiro QA',phone:'0981000000',
+    status:'confirmed',created_at:new Date().toISOString(),total:120000,reseller:'Andrea QA'}]}
+  if(name==='pos_lookup_order' && Number(args.p_order)===906) {
+    return {data:{number:906,customer:'Retiro QA',amount:120000,ordered:new Date().toISOString(),delivery:0,
+      lines:[{name:'Auto a control remoto de prueba',qty:2,price:60000,subtotal:120000}]}}
+  }
   if(name==='pos_find_pickups') {
     const order=JSON.parse(sessionStorage.getItem('qa-pickup'))
     return {data:order && args.p_mode==='phone' && args.p_term===order.p_phone
@@ -105,11 +123,18 @@ export const supabase = { ...operations, from(name) {
     return {data:{number:905,customer:order.p_name,amount:50000,ordered:new Date().toISOString(),delivery:0,
       lines:[{name:'Producto de prueba',qty:1,price:50000,subtotal:50000,main_image_url:'/demo-ecopower.png',sku:'123',model:'XYZ'}]}}
   }
-  if(name === 'cashier_register') return {data:{state:'open',id:'turn-qa',account:'Caja de prueba'}}
+  if(name === 'cashier_register') {
+    if(args.p_action==='open') sessionStorage.removeItem('qa-closed')
+    return {data:{state:sessionStorage.getItem('qa-closed')?'closed':'open',id:'turn-qa',account:'Caja de prueba'}}
+  }
   if(name === 'pos_find_with_photo') return {data:[{product_id:'p1',name:'Producto de prueba',code:'123',price:50000,main_image_url:'/demo-ecopower.png'}]}
   if(name === 'pos_checkout') {
     const body=args.p_body
     if(body.channel==='pickup') {
+      if(body.order===906 && body.expected===120000 && body.tender===120000) {
+        return {data:{number:906,at:new Date().toISOString(),channel:'pickup',client_code:'RE',register:'Caja QA',
+          lines:[{name:'Auto a control remoto de prueba',qty:2,price:60000,subtotal:120000}],total:120000,bank:0,cash:120000,tender:120000,change:0}}
+      }
       if(body.order!==905 || body.expected!==50000) throw Error('Pedido equivocado')
       return {data:{number:905,at:new Date().toISOString(),channel:'pickup',client_code:'MI',register:'Caja QA',lines:[{name:'Producto de prueba',qty:1,price:50000,subtotal:50000}],total:50000,bank:0,cash:50000,tender:50000,change:0}}
     }
@@ -469,8 +494,9 @@ try {
   assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"))
   assert.match(await evaluate("document.querySelector('.sales-workspace .desk-cell small').textContent"), /11:30/)
   await type('.desk-search input', 'drone')
+  await until("history.state?.usr?.term==='drone' && document.querySelector('.desk-search input').value==='drone'")
   await evaluate("(() => { const el=document.querySelectorAll('.desk-sales-tools select')[1]; el.value='confirmed'; el.dispatchEvent(new Event('change',{bubbles:true})) })()")
-  await until("document.querySelectorAll('.sales-workspace tbody tr').length === 1")
+  await until("location.search.includes('estado=confirmed') && document.querySelectorAll('.sales-workspace tbody tr').length === 1")
   await click('.desk-cell a')
   await until("document.querySelector('h1')?.textContent === 'PED-000001'")
   await click('.ax-page-header .ax-actions button')
@@ -536,6 +562,7 @@ try {
     await until("document.querySelector('#pos-products [role=option] img')?.naturalWidth > 0")
     await click('#pos-products [role=option]')
     await until("document.querySelector('.pos-sale tbody tr')?.innerText.includes('Producto de prueba')")
+    assert.ok(await evaluate("document.querySelector('.pos-terminal header button[title]')?.disabled"))
     await type('.pos-scan input','123')
     await click('.pos-scan button')
     await until("document.querySelector('.register-photo img')?.naturalWidth > 0")
@@ -562,6 +589,55 @@ try {
     assert.equal(await evaluate("getComputedStyle(document.querySelector('.pos-paper')).display !== 'none' && getComputedStyle(document.querySelector('#root')).display === 'none'"),true)
     await send('Emulation.setEmulatedMedia',{media:'screen'})
     if (role === 'cashier') {
+      await until("!document.querySelector('.pos-terminal header button[title]').disabled")
+      await click('.pos-terminal header button[title]')
+      await until("location.pathname==='/ventas-web' && document.querySelector('.web-resale .resale-lookup input')")
+      assert.equal(await evaluate("Boolean(document.querySelector('.cz-admin-sidebar,.web-desk a[href=\"/admin\"]'))"),false)
+      await type('.resale-lookup input','REV-0099')
+      await until("document.querySelector('.resale-results button')?.innerText.includes('Andrea QA')")
+      await click('.resale-results button')
+      await type('.web-fields input','Retiro QA')
+      await type('.web-fields input[type=tel]','0981000000')
+      await type('.resale-lookup input','Auto')
+      await until("document.querySelector('.resale-results button')?.innerText.includes('45.000')")
+      await click('.resale-results button')
+      await type('.resale-lookup input','01234567')
+      await press('Enter')
+      await until("document.querySelector('.resale-values input[type=number]').value==='2'")
+      await type('.resale-values input[inputmode=numeric]','40000')
+      await until("document.querySelector('.resale-line [role=alert]') && document.querySelector('.web-resale footer .primary-button').disabled")
+      await type('.resale-values input[inputmode=numeric]','60000')
+      await until("document.querySelector('.web-resale footer')?.innerText.includes('120.000') && document.querySelector('.web-resale footer small')?.innerText.includes('30.000')")
+      for (const width of [320,390,1366]) {
+        await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<700})
+        assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),'Venta de revendedor a '+width)
+        const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})
+        await writeFile(join(profile,'reventa-'+width+'.png'),Buffer.from(shot.data,'base64'))
+      }
+      await click('.web-resale footer .primary-button')
+      await until("document.querySelector('.web-resale footer .primary-button').innerText.includes('Recuperar')")
+      const order=await evaluate("JSON.parse(sessionStorage.getItem('qa-resale'))")
+      assert.equal(order.p_reseller,'rev-qa')
+      assert.deepEqual(order.p_items,[{id:'toy',price:60000,qty:2,base:45000}])
+      await open('/ventas-web')
+      await until("document.querySelector('.resale-seller')?.innerText.includes('Andrea QA') && document.querySelector('.web-resale fieldset').disabled")
+      await click('.web-resale footer .primary-button')
+      await until("document.querySelector('.web-confirmation')?.innerText.includes('PED-000906') && document.querySelector('.web-table summary')")
+      assert.equal(await evaluate("document.querySelector('.web-confirmation a.primary-button').getAttribute('href')"),'/admin/caja?pedido=906')
+      await click('.web-confirmation a.primary-button')
+      await until("document.querySelector('.pickup-lines')?.innerText.includes('Auto a control') && document.querySelector('.register-exact')")
+      await evaluate("sessionStorage.setItem('qa-closed','yes');localStorage.removeItem('camaraza.pos.turn-qa')")
+      await open('/admin/caja?pedido=906')
+      await until("document.querySelector('.cashier-workspace form') && document.body.innerText.includes('#906')")
+      assert.ok(await evaluate("document.querySelector('.cashier-workspace header').innerText.includes('Ventas web') && !document.querySelector('.pos-payment')"))
+      await type('.cashier-workspace form input[inputmode=numeric]','300000')
+      await click('.cashier-workspace form .primary-button')
+      await until("document.querySelector('.pickup-lines')?.innerText.includes('Auto a control') && document.querySelector('.register-exact')")
+      await click('.register-exact')
+      await click('.pos-payment button.primary-button')
+      await until("document.querySelector('.pos-paper')?.textContent.includes('Cliente: RE')")
+      assert.ok(await evaluate("!location.search.includes('pedido=') && !document.querySelector('.pos-paper').textContent.includes('Andrea QA')"))
+      console.log('Cajero, revendedor, base, comisión, recuperación y cobro único con ticket RE verificados.')
       await open('/admin/productos')
       await until("location.pathname === '/login'")
       await evaluate("localStorage.removeItem('camaraza.pos.turn-qa')")

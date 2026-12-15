@@ -13,7 +13,7 @@ const TradeCatalog = lazyNamed(() => import('./pages/TradeCatalog'), 'TradeCatal
 const Cashier = lazyNamed(() => import('./pages/Cashier'), 'Cashier')
 const catalogRoles = ['reseller','wholesaler','admin']
 const registerRoles = ['cashier','admin']
-const webSalesRoles = ['web_sales','admin']
+const webSalesRoles = ['web_sales','admin','cashier']
 const WebSales = lazyNamed(() => import('./pages/WebSales'), 'WebSales')
 const resellerRoles = ['reseller','admin']
 const Reventa = lazyNamed(() => import('./pages/Reventa'), 'Reventa')

@@ -35,7 +35,7 @@ export function Login({registerOnly=false}) {
       setError('Esta sección requiere una cuenta administrativa.')
       return false
     }
-    if (profile.role === 'cashier') { navigate('/admin/caja', {replace:true}); return true }
+    if (profile.role === 'cashier') { navigate(target.split('?')[0]==='/ventas-web' ? '/ventas-web' : '/admin/caja', {replace:true}); return true }
     if (profile.role === 'web_sales' || (target === '/ventas-web' && isActiveAdmin(profile))) { navigate('/ventas-web', {replace:true}); return true }
     if (target === '/precio-mayorista' && ['reseller','wholesaler','admin'].includes(profile.role)) { navigate(target,{replace:true}); return true }
     if (profile.role === 'wholesaler') { navigate('/catalogo', {replace:true}); return true }

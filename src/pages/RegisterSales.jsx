@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { TicketTools } from './RegisterReceipt'
 import { BillingDialog } from '../components/Billing'
 import { FullscreenButton } from '../components/FullscreenButton'
@@ -78,10 +79,13 @@ function ProductPhoto({ item }) {
 
 export function RegisterTerminal({ turn, onRefresh, onBack }) {
   const [locked, setLocked] = useState(false)
+  const navigate = useNavigate()
   return <div className="cashier-workspace pos-terminal cam-workspace">
     <header>
       <div className="register-brand"><span className="register-mark"><ShoppingBag size={24}/></span><div><h1>Caja</h1><small>{turn.account} · Turno abierto</small></div></div>
-      <div><FullscreenButton /><button type="button" disabled={locked} onClick={onBack}>Ver turno</button></div>
+      <div><button type="button" disabled={locked} title={locked?'Terminá la venta en curso antes de salir de Caja':'Crear un pedido de revendedor'}
+        onClick={()=>navigate('/ventas-web?reventa=1')}>Ventas web</button>
+        <FullscreenButton /><button type="button" disabled={locked} onClick={onBack}>Ver turno</button></div>
     </header>
     <RegisterSales key={turn.id} turn={turn} onRefresh={onRefresh} onLock={setLocked} />
   </div>
@@ -142,6 +146,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     return { ...blank, ...saved?.draft }
   })
   const [lastAdded, setLastAdded] = useState(null)
+  const [previousDraft] = useState(Boolean(turn.order && hasRegisterDraft(turn.id)))
   const [pickupMatches, setPickupMatches] = useState([])
   const [pickupMode, setPickupMode] = useState(draft.pickupMode || (turn.order || draft.order ? 'order' : 'phone'))
   const [pending, setPending] = useState(() => readStored(storageKey)?.pending || null)
@@ -420,6 +425,8 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
         <TicketTools payment={ticket} disabled={frozen || reading > 0}/>
         {billingNumber && <BillingDialog number={billingNumber} close={()=>showBilling(null)}/>}
       </div>
+      {previousDraft && turn.order && (draft.items.length>0 || (draft.pickup && String(draft.pickup.number)!==turn.order)) &&
+        <p role="status" className="pos-notice">Conservamos la venta en curso. Al terminar, buscá el pedido #{turn.order} en «Cobrar pedido».</p>}
       {notice && (
         <p role="status" className="pos-notice">
           {notice}
