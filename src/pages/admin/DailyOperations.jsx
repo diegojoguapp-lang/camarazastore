@@ -1,109 +1,228 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Plus, RefreshCw } from 'lucide-react'
-import { AdminPageHeader } from '../../components/AdminUX'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import {
+  ArrowDownWideNarrow, ArrowUpNarrowWide, CalendarDays, ChevronLeft, ChevronRight, CircleCheck,
+  CircleDollarSign, PackageCheck, Plus, ReceiptText, RefreshCw, Search, SearchX, X
+} from 'lucide-react'
 import { getDailyOperations, operationRpc } from '../../lib/operationApi'
-import { businessDate, customerWhatsApp, orderCode } from '../../lib/operationDates'
-import { canCollectPickup } from '../../lib/businessOperations'
+import { businessDate, orderCode, shiftDate } from '../../lib/operationDates'
+import { customerName, dayTotals, filterOrders, groups, matchesGroup, orderAmounts } from '../../lib/dailyOrders'
 import { formatGs } from '../../lib/utils'
 import { formatDatePy } from '../../lib/dateUtils'
+import { DailyOrderDetail, OrderBadge, orderTime } from './DailyOrderDetail'
 import './dailyOperations.css'
 
-const groups={coordinate:'Por coordinar',pickup:'Para retirar',route:'En reparto',pending:'Pendientes',all:'Todos',done:'Entregados'}
-function orderGroup(sale) {
-  if (sale.status==='delivered_paid') return 'done'
-  if (sale.fulfillment_type==='pickup') return 'pickup'
-  return sale.status==='out_for_delivery' ? 'route' : 'coordinate'
+function DayPicker({ day, change, disabled }) {
+  const label = formatDatePy(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replaceAll('.', '')
+  return <div className="day-date">
+    <button aria-label="Día anterior" disabled={disabled || day === '0001-01-01'} onClick={() => change(shiftDate(day, -1))}><ChevronLeft /></button>
+    <label><CalendarDays />{label.charAt(0).toUpperCase() + label.slice(1)}
+      <input type="date" value={day} min="0001-01-01" max="9999-12-31" required aria-label="Fecha de operación"
+        disabled={disabled} onChange={e => e.target.validity.valid && change(e.target.value)} />
+    </label>
+    <button aria-label="Día siguiente" disabled={disabled || day === '9999-12-31'} onClick={() => change(shiftDate(day, 1))}><ChevronRight /></button>
+  </div>
+}
+
+function DaySummary({ totals }) {
+  const { count, done, total, due, received } = totals
+  const bars = Math.min(count, 12)
+  return <section className="day-stats" aria-label="Resumen de los pedidos de la fecha">
+    <div><span><PackageCheck /> Entregados</span>
+      <div className="day-progress"><strong>{done} <small>de {count}</small></strong>
+        {count > 0 && <span aria-hidden="true">{Array.from({ length: bars }, (_, i) =>
+          <i key={i} className={i < Math.floor(done * bars / count) ? 'filled' : ''} />)}</span>}
+      </div>
+    </div>
+    <div><span><ReceiptText /> Total del día</span><strong>{formatGs(total)}</strong></div>
+    <div><span><CircleDollarSign /> Por cobrar</span><strong className="day-due">{formatGs(due)}</strong></div>
+    <div><span><CircleCheck /> Cobrado</span><strong className="day-paid">{formatGs(received)}</strong></div>
+  </section>
+}
+
+function OrderRow({ sale, selected, onSelect, disabled }) {
+  const { total, label, due } = orderAmounts(sale)
+  const first = sale.items?.[0]
+  const product = first?.product_name_snapshot || sale.product_name_snapshot || 'Sin detalle'
+  return <button className="day-row op-order" data-status={sale.status} aria-current={selected}
+    disabled={disabled} onClick={onSelect}>
+    <span><b>{orderTime(sale)}</b><small>{orderCode(sale).replace('PED-', '#')}</small></span>
+    <span><b>{customerName(sale)}</b>
+      <small className="day-product"><span>{first?.quantity > 1 && first.quantity + ' × '}{product}</span>
+        {sale.items?.length > 1 && <b>+ {sale.items.length - 1}</b>}</small>
+    </span>
+    <span><OrderBadge sale={sale} /><small>{sale.fulfillment_type === 'pickup' ? 'En local' : sale.delivery_city || sale.delivery_schedule}</small></span>
+    <span><b>{formatGs(total)}</b><small className={sale.status === 'cancelled' ? '' : due ? 'day-due' : 'day-paid'}>{label}</small></span>
+  </button>
+}
+
+function isValidDay(day) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= '0001-01-01' &&
+    Number.isFinite(Date.parse(day)) && shiftDate(day, 0) === day
 }
 
 export function DailyOperations() {
-  const [day, setDay] = useState(() => new URLSearchParams(window.location.search).get('fecha') || businessDate())
-  const [group,setGroup] = useState(() => new URLSearchParams(window.location.search).get('grupo') === 'pendientes' ? 'pending' : 'all')
-  const [filter, setFilter] = useState('')
+  const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const today = businessDate()
+  const day = isValidDay(params.get('fecha')) ? params.get('fecha') : today
+  const view = location.state?.daily || {}
+  const { selected, descending = true, inspect = false } = view
+  // Una transición de React Router puede terminar después de la siguiente tecla.
+  const [filter, setFilter] = useState(view.filter || '')
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [revision, setRevision] = useState(0)
   const pending = useRef(false)
   const generation = useRef(0)
-  const load = async () => {
-    const token = ++generation.current
-    setLoading(true)
-    try {
-      const data = await getDailyOperations(day)
-      if (token === generation.current) { setRows(data); setError('') }
-    } catch (err) { if (token === generation.current) setError(err.message) }
-    finally { if (token === generation.current) setLoading(false) }
+  const invalidate = useCallback(() => { generation.current += 1 }, [])
+  const workspace = useRef(null)
+  const hasCancelled = rows.some(s => s.status === 'cancelled')
+  const wanted = view.group || (params.get('grupo') === 'pendientes' ? 'pending' : 'all')
+  const group = wanted === 'cancelled' && !hasCancelled ? 'all' : wanted
+  const totals = useMemo(() => dayTotals(rows), [rows])
+  const results = useMemo(() => filterOrders(rows, filter, descending), [rows, filter, descending])
+  const visible = results.filter(s => matchesGroup(s, group))
+  const current = visible.find(s => s.id === selected) || visible[0]
+
+  // La búsqueda y el pedido quedan en el historial de esta pantalla, sin datos de clientes en la URL.
+  function changeView(changes, date = day) {
+    const next = { ...view, filter, ...changes }
+    if (next.filter !== filter) setFilter(next.filter)
+    const search = new URLSearchParams(params)
+    search.set('fecha', date)
+    if (next.group === 'pending') search.set('grupo', 'pendientes')
+    else if (next.group) search.delete('grupo')
+    setParams(search, { replace: true, state: { daily: next } })
+    setMessage('')
   }
-  useEffect(() => { setRows([]); load(); return () => { generation.current++ } }, [day])
-  const act = async (sale, args) => {
-    if (pending.current) return
-    pending.current = true
-    setBusy(sale.id)
+  function changeDate(date) {
+    if (!isValidDay(date) || date === day) return
+    changeView({ group: 'all', inspect: false, selected: null, filter: '' }, date)
+  }
+  function clear() {
+    changeView({ group: 'all', filter: '', inspect: false, selected: null })
+  }
+  function select(sale) {
+    changeView({ selected: sale.id, inspect: true })
+    requestAnimationFrame(() => {
+      const back = workspace.current?.querySelector('.day-back')
+      if (back?.offsetWidth) {
+        back.focus({ preventScroll: true })
+        workspace.current.scrollIntoView({ block: 'start' })
+      }
+    })
+  }
+  function back() {
+    changeView({ inspect: false })
+    requestAnimationFrame(() => {
+      const row = workspace.current?.querySelector('.op-order[aria-current=true]')
+      row?.focus({ preventScroll: true })
+      row?.scrollIntoView({ block: 'nearest' })
+    })
+  }
+
+  const load = useCallback(async () => {
+    invalidate()
+    const token = generation.current
+    setLoading(true)
     setError('')
     try {
-      await operationRpc('admin_operate_sale_v2', { p_sale_id: sale.id, p_expected_status: sale.status, ...args })
-      setMessage('Pedido actualizado.')
+      const data = await getDailyOperations(day)
+      if (token === generation.current) {
+        setRows(data)
+        setRevision(n => n + 1)
+      }
+    } catch (err) {
+      if (token === generation.current) {
+        setRows([])
+        setError(err.message || 'No se pudieron cargar los pedidos.')
+      }
+    } finally {
+      if (token === generation.current) setLoading(false)
+    }
+  }, [day, invalidate])
+  useEffect(() => {
+    setRows([])
+    load()
+    return invalidate
+  }, [load, invalidate])
+
+  async function act(args) {
+    if (pending.current || loading || !current) return
+    pending.current = true
+    const token = generation.current
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      await operationRpc('admin_operate_sale_v2', { p_sale_id: current.id, p_expected_status: current.status, ...args })
+      if (token !== generation.current) return
+      const next = args.p_next_status
+      const keepGroup = !next || matchesGroup({ ...current, status: next }, group)
+      changeView({ selected: current.id, group: keepGroup ? group : 'all', inspect: next !== 'delivered_paid' })
+      const text = next === 'delivered_paid' ? 'Entregado y cobrado' : next === 'out_for_delivery' ? 'En reparto'
+        : args.p_contacted ? 'Cliente contactado' : 'Contacto pendiente'
+      setMessage(orderCode(current) + ' · ' + text)
       await load()
-    } catch (err) { setError(err.message) }
-    finally { pending.current = false; setBusy('') }
+    } catch (err) {
+      if (token === generation.current) setError(err.message || 'No se pudo actualizar el pedido.')
+    } finally {
+      pending.current = false
+      setBusy(false)
+    }
   }
-  const normalize = value => value.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
-  const words = normalize(filter.trim()).split(/\s+/).filter(Boolean)
-  const visible = words.length ? rows.filter(sale => {
-    const value = normalize([orderCode(sale), sale.customer_name_snapshot || sale.customer?.full_name,
-      sale.customer_phone_snapshot || sale.customer?.phone, sale.reseller?.full_name, sale.delivery_city,
-      ...sale.items.map(item => item.product_name_snapshot)].filter(Boolean).join(' '))
-    return words.every(word => value.includes(word))
-  }) : rows
-  const matchesGroup = (sale, key) => key === 'all' || (key === 'pending' ? ['confirmed','preparing','out_for_delivery'].includes(sale.status) : orderGroup(sale) === key)
-  const filtered = visible.filter(sale => matchesGroup(sale, group))
-  return <div className="admin-page ax-page op-page">
-    <AdminPageHeader title="Operación de hoy" actions={<Link className="secondary-button" to="/admin/ventas/nueva"><Plus size={16} /> Crear pedido</Link>} />
-    <div className="op-toolbar">
-      <label>Fecha<input type="date" required value={day} disabled={Boolean(busy)} onChange={(e) => e.target.value && setDay(e.target.value)} /></label>
-      <label className="cz-op-filter">Filtrar pedidos<input type="search" value={filter} placeholder="N.º de pedido, cliente o producto" onChange={e => setFilter(e.target.value)} /></label>
-      <button className="icon-button" title="Actualizar" aria-label="Actualizar" disabled={loading} onClick={load}><RefreshCw size={18} /></button>
+
+  const detailOpen = inspect && current
+  const showData = rows.length > 0 || (!loading && !error)
+  return <div ref={workspace} className={'admin-page ax-page cam-workspace op-page' + (detailOpen ? ' day-open' : '')}>
+    <div className="day-heading">
+      <h1>{day === today ? 'Operación de hoy' : 'Operación diaria'}</h1>
+      {day !== today && <button className="day-today" onClick={() => changeDate(today)} disabled={busy}>Hoy</button>}
+      <DayPicker day={day} change={changeDate} disabled={busy} />
+      <Link className="day-primary day-link" to="/admin/ventas/nueva"><Plus /> Crear pedido</Link>
     </div>
-    {words.length > 0 && <span className="cz-op-count" role="status">{visible.length} de {rows.length} pedidos</span>}
-    {error && <div role="alert" className="error-box">{error}</div>}
-    {message && <p role="status">{message}</p>}
-    {loading && <p role="status">Cargando pedidos...</p>}
+    {showData && <DaySummary totals={totals} />}
+    {message && <div className="day-notice" role="status">{message}
+      <button aria-label="Cerrar aviso" onClick={() => setMessage('')}><X /></button></div>}
+    {error && <div className="day-notice day-error" role="alert">{error}
+      <button disabled={busy || loading} onClick={load}><RefreshCw /> Actualizar</button></div>}
+    {loading && <div role="status" className="day-loading">Actualizando pedidos…</div>}
     <nav className="op-filters" aria-label="Estado de los pedidos">
-      {Object.entries(groups).map(([key,label])=><button key={key} aria-pressed={group===key} onClick={()=>setGroup(key)}>
-        {label} <b>{visible.filter(s=>matchesGroup(s,key)).length}</b></button>)}
+      {Object.entries(groups).filter(([key]) => key !== 'cancelled' || hasCancelled).map(([key, label]) =>
+        <button key={key} aria-pressed={group === key} disabled={busy}
+          onClick={() => changeView({ group: key, selected: null, inspect: false })}>
+          {label} <span>{results.filter(s => matchesGroup(s, key)).length}</span>
+        </button>)}
     </nav>
-    <div className="op-list" aria-busy={loading}>
-      {filtered.length>0 && <div className="op-row op-labels"><span>Hora / pedido</span><span>Cliente</span><span>Entrega</span><span>Pago</span><span>Importe</span><span>Próxima acción</span></div>}
-      {filtered.map(sale=>{
-        const phone=sale.customer_phone_snapshot || sale.customer?.phone
-        const contact=customerWhatsApp(phone)
-        const pickup=sale.fulfillment_type==='pickup'
-        const paid=sale.status==='delivered_paid' || Boolean(sale.financial_income_movement_id)
-        const payable=canCollectPickup(sale)
-        return <article className="op-row op-order" data-status={sale.status} key={sale.id}>
-          <div><strong><Link to={'/admin/ventas/'+sale.id}>{orderCode(sale)}</Link></strong>
-          <small>{formatDatePy(sale.created_at,{hour:'2-digit',minute:'2-digit',hour12:false})}</small></div>
-          <div><strong>{sale.customer_name_snapshot || sale.customer?.full_name || 'Cliente'}</strong>
-          {contact && <a href={contact} target="_blank" rel="noreferrer">WhatsApp</a>}</div>
-          <div>{pickup?'Retiro en local':sale.fulfillment_type==='delivery'?'Delivery':'Encomienda'}<small>{sale.delivery_schedule || sale.delivery_city}</small></div>
-          <div>{paid?'Cobrado':Number(sale.amount_received)>0?'Con anticipo':'Pendiente'}</div>
-          <b className="op-amount">{formatGs(sale.total_collected)}</b>
-          <div>{payable ? <Link className="secondary-button" to={'/admin/caja?pedido='+sale.sale_number}>Cobrar en Caja</Link>
-            : sale.status==='delivered_paid' || (pickup && sale.status!=='out_for_delivery') ? <Link to={'/admin/ventas/'+sale.id}>Ver pedido</Link>
-            : <button className="secondary-button op-next" disabled={Boolean(busy)||loading} onClick={()=>act(sale,{p_next_status:sale.status==='out_for_delivery'?'delivered_paid':'out_for_delivery'})}>
-              {busy===sale.id?'Guardando…':sale.status==='out_for_delivery'?'Confirmar entrega y cobro':'Enviar a reparto'}</button>}
-            {sale.status==='confirmed' && <label className="op-contact"><input type="checkbox" checked={Boolean(sale.customer_contacted_at)} disabled={Boolean(busy)} onChange={e=>act(sale,{p_contacted:e.target.checked})}/>Contactado</label>}</div>
-          <details className="op-line-details"><summary>Productos y cobro</summary>
-            {sale.items.map(i=><div key={i.id}>{i.quantity} × {i.product_name_snapshot}</div>)}
-            <div>Envío {formatGs(sale.delivery_charged)} · {sale.account?.name || 'Cobro por definir'}</div>
-            {sale.register_transfer_amount>0 && <div>Transferencia {formatGs(sale.register_transfer_amount)}</div>}
-            {sale.cash_tendered_amount!=null && <div>Efectivo recibido {formatGs(sale.cash_tendered_amount)} · Vuelto {formatGs(Math.max(0,sale.cash_tendered_amount-(sale.total_collected-Number(sale.register_transfer_amount||0))))}</div>}
-          </details>
-        </article>
-      })}
-      {!loading && !filtered.length && <p>Sin pedidos para esta selección.</p>}
+    <div className={'day-grid' + (!current ? ' day-empty-grid' : '')} aria-busy={loading}>
+      <section className="day-queue" aria-label="Pedidos del día">
+        <div className="day-tools">
+          <label className="cz-op-filter"><Search />
+            <input type="search" aria-label="Buscar pedido, cliente, celular o producto" placeholder="Buscar pedidos"
+              value={filter} disabled={busy} onChange={e => changeView({ filter: e.target.value, inspect: false, selected: null })}
+              onKeyDown={e => { if (e.key === 'Enter' && visible.length) select(visible[0]) }} />
+          </label>
+          <button className="day-sort" aria-label={descending ? 'Mostrar primero los más antiguos' : 'Mostrar primero los más recientes'}
+            disabled={busy} onClick={() => changeView({ descending: !descending, selected: current?.id })}>
+            {descending ? <ArrowDownWideNarrow /> : <ArrowUpNarrowWide />} Hora
+          </button>
+          <button className="day-refresh" aria-label="Actualizar pedidos" disabled={busy || loading} onClick={load}><RefreshCw /></button>
+        </div>
+        {visible.length > 0 ? <>
+          <div className="day-row day-head"><span>Pedido</span><span>Cliente y producto</span><span>Entrega</span><span>Importe</span></div>
+          {visible.map(sale => <OrderRow key={sale.id} sale={sale} selected={current.id === sale.id} onSelect={() => select(sale)} disabled={busy} />)}
+          <div className="day-footer" role="status"><span>{visible.length} {visible.length === 1 ? 'pedido' : 'pedidos'}</span>
+            <span>Saldo de la lista <b>{formatGs(dayTotals(visible).due)}</b></span></div>
+        </> : showData && <div className="day-empty" role="status">
+          <SearchX />{rows.length ? 'Sin pedidos para esta selección.' : 'Sin pedidos para esta fecha.'}
+          {rows.length ? <button onClick={clear}>Ver todos</button> : day !== today && <button onClick={() => changeDate(today)}>Volver a hoy</button>}
+        </div>}
+      </section>
+      {current && <DailyOrderDetail key={current.id + ':' + revision} sale={current} back={back} act={act} disabled={busy || loading} saving={busy} />}
     </div>
   </div>
 }

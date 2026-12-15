@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { entry, transport } from './operations-ui-fixtures.js'
 
 const output = await mkdtemp(join(tmpdir(),'camaraza-operations-ui-'))
-const server = await createServer({configFile:false,server:{host:'127.0.0.1',port:0},plugins:[{
+const server = await createServer({configFile:false,envDir:false,cacheDir:'node_modules/.vite-operations-qa',server:{host:'127.0.0.1',port:0},plugins:[{
   name:'local-fixtures',enforce:'pre',
   resolveId(id) { if(id === './supabase') return '\0fixture-transport'; if(id === '/__checks.jsx') return '/__checks.jsx' },
   load(id) { if(id === '\0fixture-transport') return transport; if(id === '/__checks.jsx') return entry },
@@ -55,9 +55,10 @@ try {
 
   const cases = [
     ...[1024,1366,1440,1920].flatMap(width=>['/admin/operacion','/admin/ventas/nueva','/admin/finanzas','/admin/caja'].map(path=>[path,width,900])),
-    ...[320,360,375,390,412,430].flatMap(width=>['/panel','/panel/ventas'].map(path=>[path,width,850]))
+    ...[320,360,375,390,412,430].flatMap(width=>['/admin/operacion','/panel','/panel/ventas'].map(path=>[path,width,850]))
   ];
-  for(const [path,width,height] of cases) {
+  const dailyOnly = process.argv.includes('--daily')
+  for(const [path,width,height] of cases.filter(([path]) => !dailyOnly || path==='/admin/operacion')) {
     await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<700});
     await send('Page.navigate',{url:`http://127.0.0.1:${port}${path}`});
     await wait(path==='/admin/operacion'?"document.querySelectorAll('.op-order').length===3":
@@ -67,22 +68,33 @@ try {
       path==='/panel'?"document.querySelectorAll('.ov-balances button').length===4":
       "document.querySelectorAll('.rx-order-row').length===3");
     assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,`Overflow ${path} ${width}`);
-    if(path==='/admin/operacion') assert.equal(await evaluate("document.querySelectorAll('.op-filters button').length"),5);
+    if(path==='/admin/operacion') assert.equal(await evaluate("document.querySelectorAll('.op-filters button').length"),6);
     const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
     await writeFile(join(output,`${path.replaceAll('/','_')}-${width}.png`),Buffer.from(shot.data,'base64'));
     console.log(`OK UI aislada ${path} ${width}px`);
   }
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:850,deviceScaleFactor:1,mobile:true});
   await send('Page.navigate',{url:`http://127.0.0.1:${port}/admin/operacion`});
+  await wait("document.querySelector('.op-order[data-status=confirmed]')");
+  await evaluate("document.querySelector('.op-order[data-status=confirmed]').click()");
+  await wait("document.querySelector('.day-back')?.offsetWidth && !document.querySelector('.day-queue')?.offsetWidth");
   await wait("document.querySelector('.op-contact input')");
   await evaluate("document.querySelector('.op-contact input').click()");
   await wait("window.__calls.some(c=>c.name==='admin_operate_sale_v2'&&c.p.p_contacted===true)");
   await wait("!document.querySelector('.op-contact input').disabled");
-  await evaluate("document.querySelector('[data-status=confirmed] .op-next').click()");
+  await evaluate("document.querySelector('.op-next').click()");
   await wait("document.querySelectorAll('.op-order[data-status=out_for_delivery]').length===2");
-  await evaluate("document.querySelector('[data-status=out_for_delivery] .op-next').click()");
+  await wait("!document.querySelector('.op-next').disabled");
+  await evaluate("document.querySelector('.op-next').click()");
+  await wait("document.querySelector('.day-finish')");
+  assert.equal(await evaluate("window.__calls.filter(c=>c.name==='admin_operate_sale_v2').length"),2);
+  await evaluate("document.querySelector('.day-finish').click()");
   await wait("document.querySelectorAll('.op-order[data-status=delivered_paid]').length===2");
   assert.equal(await evaluate("window.__calls.filter(c=>c.name==='admin_operate_sale_v2').length"),3);
+  assert.equal(await evaluate("document.querySelector('.day-stats .day-paid').textContent"),'340.000 Gs.');
+  assert.equal(await evaluate("document.querySelector('.day-stats .day-due').textContent"),'170.000 Gs.');
   console.log('OK UI contacto y acciones delegadas a RPC (no prueba de stock/ledger SQL)');
+  if (!dailyOnly) {
   await send('Page.navigate',{url:`http://127.0.0.1:${port}/admin/ventas/nueva`});
   await wait("document.querySelector('.ax-sale-form')");
   await evaluate("(()=>{const el=document.querySelector('input[placeholder^=\"Buscar por codigo\"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'drone');el.dispatchEvent(new Event('input',{bubbles:true}));el.focus()})()");
@@ -90,6 +102,7 @@ try {
   assert.equal(await evaluate("document.querySelector('.ax-autocomplete-menu img').naturalWidth>0"),true);
   assert.equal(await evaluate("document.querySelectorAll('input[type=time]').length"),0);
   console.log('OK UI buscador debounce, imagen real local y sin Horario');
+  }
   assert.deepEqual(errors,[]);
   console.log('Sin excepciones JS. Capturas: '+output);
 } finally {

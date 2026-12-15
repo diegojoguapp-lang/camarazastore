@@ -1,0 +1,47 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { dayTotals, filterOrders, matchesGroup, orderAmounts, orderGroup } from '../src/lib/dailyOrders.js'
+
+const sample = {
+  sale_number: 194, status: 'confirmed', total_collected: '375000.00', delivery_charged: 35000,
+  customer_name_snapshot: 'María Sol', customer_phone_snapshot: '+595 991 000 001', delivery_city: 'Asunción',
+  items: [{ product_name_snapshot: 'Set de boxeo' }, { product_name_snapshot: 'Guantes' }]
+}
+
+test('el resumen cuenta pedidos activos, descuenta anticipos y omite anulados', () => {
+  const orders = [
+    sample,
+    { ...sample, status: 'out_for_delivery', amount_received: '75000' },
+    { ...sample, status: 'delivered_paid', amount_received: 0, register_transfer_amount: 100000, cash_tendered_amount: 300000 },
+    { ...sample, financial_income_movement_id: 'cobro' },
+    { ...sample, status: 'cancelled', amount_received: 120000 }
+  ]
+  assert.deepEqual(dayTotals(orders), { count: 4, done: 1, total: 1500000, received: 825000, due: 675000 })
+  assert.equal(orderAmounts(orders[1]).label, 'Con anticipo')
+  assert.equal(orderAmounts(orders[2]).label, 'Cobrado')
+  assert.equal(orderAmounts(orders[4]).due, 0)
+  assert.equal(orderAmounts({ ...sample, amount_received: 400000 }).received, 375000)
+  assert.equal(orderAmounts({ ...sample, payment_timing: 'prepaid' }).due, 375000)
+})
+
+test('estado de entrega y cobro son independientes', () => {
+  assert.equal(orderGroup({ ...sample, financial_income_movement_id: 'cobro' }), 'coordinate')
+  assert.equal(orderGroup({ ...sample, fulfillment_type: 'pickup', status: 'preparing' }), 'pickup')
+  assert.equal(orderGroup({ ...sample, status: 'out_for_delivery' }), 'route')
+  assert.equal(orderGroup({ ...sample, fulfillment_type: 'pickup', status: 'delivered_paid' }), 'done')
+  assert.equal(matchesGroup({ ...sample, status: 'cancelled' }, 'pending'), false)
+  assert.equal(matchesGroup({ ...sample, status: 'cancelled' }, 'cancelled'), true)
+  assert.equal(matchesGroup({ ...sample, status: 'preparing' }, 'pending'), true)
+})
+
+test('búsqueda por celular local, pedido, ciudad y segundo producto sin alterar el orden original', () => {
+  const other = { sale_number: 195, customer: { full_name: 'Ana', phone: '0981123456' } }
+  const rows = [sample, other]
+  for (const term of ['0991000001', '0991 000 001', 'maria guantes', 'asuncion boxeo', '#000194', 'PED-000194']) {
+    assert.deepEqual(filterOrders(rows, term, true), [sample])
+  }
+  assert.deepEqual(filterOrders(rows, '+595981123456', true), [other])
+  assert.deepEqual(filterOrders(rows, 'inexistente', true), [])
+  assert.deepEqual(filterOrders(rows, '', true), [other, sample])
+  assert.deepEqual(filterOrders(rows, '', false), [sample, other])
+})

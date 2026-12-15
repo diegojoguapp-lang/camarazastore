@@ -30,6 +30,8 @@ throw new Error('RPC sin fixture: '+name);
 export const entry = `
 import React from 'react';import {createRoot} from 'react-dom/client';import {BrowserRouter} from 'react-router-dom';
 import '/src/styles/main.css';
+import '/src/styles/camaraza.css';
+import '/src/styles/commercialWorkspaces.css';
 const pages={
 '/admin/operacion':['/src/pages/admin/DailyOperations.jsx','DailyOperations'],
 '/admin/ventas/nueva':['/src/pages/admin/SaleForm.jsx','SaleForm'],

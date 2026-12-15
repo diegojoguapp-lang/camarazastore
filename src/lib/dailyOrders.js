@@ -1,0 +1,63 @@
+import { customerWhatsApp, orderCode } from './operationDates.js'
+import { matchesWords } from './recordSearch.js'
+
+export const groups = {
+  all: 'Todos', pending: 'Pendientes', coordinate: 'Por coordinar', pickup: 'Para retirar',
+  route: 'En reparto', done: 'Entregados', cancelled: 'Cancelados'
+}
+
+export function orderGroup(sale) {
+  if (sale.status === 'cancelled') return 'cancelled'
+  if (sale.status === 'delivered_paid') return 'done'
+  if (sale.status === 'out_for_delivery') return 'route'
+  return sale.fulfillment_type === 'pickup' ? 'pickup' : 'coordinate'
+}
+
+export function matchesGroup(sale, key) {
+  if (key === 'all') return true
+  if (key === 'pending') return ['confirmed', 'preparing', 'out_for_delivery'].includes(sale.status)
+  return orderGroup(sale) === key
+}
+
+export function orderAmounts(sale) {
+  const total = Number(sale.total_collected || 0)
+  if (sale.status === 'cancelled') return { total, received: 0, due: 0, label: 'Anulado' }
+  // El efectivo entregado antes del vuelto y las transferencias mixtas no son anticipos.
+  const received = sale.status === 'delivered_paid' || sale.financial_income_movement_id
+    ? total : Math.min(total, Math.max(0, Number(sale.amount_received || 0)))
+  const due = total - received
+  return { total, received, due, label: !due ? 'Cobrado' : received ? 'Con anticipo' : 'Pendiente' }
+}
+
+export function dayTotals(rows) {
+  const result = { count: 0, done: 0, total: 0, received: 0, due: 0 }
+  for (const sale of rows) {
+    if (sale.status === 'cancelled') continue
+    result.count++
+    if (sale.status === 'delivered_paid') result.done++
+    const { total, received, due } = orderAmounts(sale)
+    result.total += total
+    result.received += received
+    result.due += due
+  }
+  return result
+}
+
+export const customerName = sale => sale.customer_name_snapshot || sale.customer?.full_name || 'Cliente'
+export const customerPhone = sale => sale.customer_phone_snapshot || sale.customer?.phone || ''
+
+export function filterOrders(rows, filter, descending) {
+  const term = filter.trim().replace(/^#/, '').replace(/(\d)[()-](?=\d)/g, '$1').replace(/^\+(?=\d)/, '')
+  const result = term ? rows.filter(sale => {
+    const phone = customerPhone(sale)
+    const digits = phone.replace(/\D/g, '')
+    const local = customerWhatsApp(phone)?.slice(-9)
+    return matchesWords([
+      orderCode(sale), customerName(sale), phone, digits, local && '0' + local, local && '595' + local,
+      sale.reseller?.full_name, sale.delivery_city, sale.product_name_snapshot,
+      ...(sale.items || []).map(item => item.product_name_snapshot)
+    ].join(' '), term)
+  }) : [...rows]
+  // La consulta ya está ordenada por created_at e id para todas las páginas.
+  return descending ? result.reverse() : result
+}

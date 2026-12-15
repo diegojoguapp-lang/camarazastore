@@ -112,7 +112,9 @@ export function SaleDetail() {
         description={`${sale.customer_display_name || 'Cliente'} - ${sale.is_wholesale ? 'Mayorista' : sale.sale_type === 'direct' ? 'Cliente final' : sale.reseller?.full_name || 'Revendedor'}`}
         actions={(
           <>
-            <button className="secondary-button" onClick={() => location.state?.fromSales ? navigate(-1) : navigate('/admin/ventas')}><ArrowLeft size={16} /> Ventas</button>
+            <button className="secondary-button" onClick={() => location.state?.fromSales || location.state?.fromOperations ? navigate(-1) : navigate('/admin/ventas')}>
+              <ArrowLeft size={16} /> {location.state?.fromOperations ? 'Operación diaria' : 'Ventas'}
+            </button>
             {canCollectPickup(sale) && <Link className="primary-button" to={'/admin/caja?pedido=' + sale.sale_number}>Cobrar pedido</Link>}
             {sale.sale_number && <BillingButton number={sale.sale_number}/>}
             <Link className="secondary-button" to={`/admin/ventas/${sale.id}/editar`}><Pencil size={16} /> Editar</Link>
