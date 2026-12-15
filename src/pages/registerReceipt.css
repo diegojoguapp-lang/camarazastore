@@ -42,7 +42,7 @@
 .pos-paper { display: none; }
 @media print {
   @page { margin: 2mm; }
-  body:has(> .pos-paper) > :not(.pos-paper), .register-tickets, .pos-print button { display: none !important; }
+  body:has(> .pos-paper) > :not(.pos-paper,.bill-print), .register-tickets, .pos-print button { display: none !important; }
   body:has(> .pos-paper) { margin: 0; padding: 0; min-width: 0; min-height: 0; background: #fff; overflow: visible; }
   .pos-paper { display: block; width: 100%; max-width: 72mm; }
   .pos-paper .pos-ticket { padding-inline: .75mm; }

@@ -506,6 +506,7 @@ export function ProductForm({productId,onSaved}={}) {
 
         <section className="form-section">
           <h2>Precios por canal</h2>
+          <p>Precios de venta con IVA incluido. {id ? <Link to={'/admin/facturacion?producto='+id} target="_blank">Configurar IVA del producto</Link> : 'Después de guardar, definí la tasa en Facturación → IVA por producto.'}</p>
           <div className="product-cost-row">
             <PriceInput label="Costo" value={form.cost_price} onChange={(value) => setField('cost_price', value)} />
           </div>

@@ -34,6 +34,7 @@ const groups = [
   ['Finanzas', [
     ['/admin/finanzas', 'Cuentas', Banknote],
     ['/admin/finanzas?vista=movimientos', 'Movimientos', ClipboardList],
+    ['/admin/facturacion', 'Facturación', ReceiptText],
     ['/admin/meta-mensual', 'Meta mensual', ChartNoAxesColumnIncreasing],
     ['/admin/gastos', 'Gastos', BookOpen],
     ['/admin/comisiones', 'Comisiones', CircleDollarSign],

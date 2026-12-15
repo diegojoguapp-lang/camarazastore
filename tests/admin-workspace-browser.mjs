@@ -43,6 +43,15 @@ export const supabase = { ...operations, from(name) {
     return builder
   }}
 }, async rpc(name,args) {
+  if(name==='seller_space') return {data:args.action==='summary'?{name:'Persona QA',lessons:[],requests:0}:[]}
+  if(name==='billing_desk') {
+    const buyer={type:'ci',name:'Cliente de prueba',document:'1234567'}
+    const order={number:11,channel:'Mayorista',saleStatus:'delivered_paid',date:'2026-12-10T14:16:30Z',name:buyer.name,status:'todo',
+      total:110000,items:[{item:'qa',qty:1,price:110000,amount:110000,rate:10,name:'Ejemplo de producto'}],admin:true,issuer:{},buyer,canSimulate:true}
+    return {data:({list:[order,{...order,number:12,name:'Comprador con nombre largo de prueba',channel:'Reventa',status:'preview',vat:{total:10000}}],
+      read:order,settings:{},rates:[{name:'Ejemplo de producto',rate:null,id:'qa'}],
+      simulate:{...order,id:'123-demo',vat:{five:0,ten:10000,total:10000,exempt:0},createdAt:order.date}})[args.action]}
+  }
   if(name==='admin_monthly_finance_plan') {
     window.__qaPlanReads=(window.__qaPlanReads || 0)+1
     const items=JSON.parse(sessionStorage.getItem('qa-plan-'+args.p_month)||JSON.stringify(defaults))
@@ -117,7 +126,7 @@ export const supabase = { ...operations, from(name) {
   if(name === 'get_admin_finance_dashboard') return {data:{month_income:840000,month_expense:750000,month_net_profit:-364000}}
   if(name === 'get_admin_business_dashboard') return business.rpc(name,args)
   if(name === 'admin_commission_balances_v2') return {data:[{available:120000}]}
-  if(name === 'admin_business_search') return {data: args.p_term === 'cliente externo' ?
+  if(name === 'admin_catalog_search' || name === 'admin_business_search') return {data: args.p_term === 'cliente externo' ?
     [{result_type:'Cliente',result_id:'qa',path:'/admin/clientes/qa',title:'Cliente de prueba',subtitle:'Ficha'}] : []}
   return operations.rpc(name,args)
 } }
@@ -204,6 +213,30 @@ try {
   }
   for (const width of [320,390,768,1366]) {
     await send('Emulation.setDeviceMetricsOverride',{width,height:860,deviceScaleFactor:1,mobile:width<700})
+    await open('/admin/facturacion')
+    await until("document.querySelector('.bill-rows button')")
+    assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),'Ancho de facturación '+width)
+    await writeFile(join(profile,'billing-'+width+'.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'))
+    await click('.bill-heading button')
+    await until("document.querySelector('.bill-summary')?.textContent.includes('15.000')")
+    await click('.bill-dialog .bill-main')
+    await until("document.querySelector('.bill-print')?.textContent.includes('SIN VALOR FISCAL')")
+    await send('Emulation.setEmulatedMedia',{media:'print'})
+    assert.ok(await evaluate("getComputedStyle(document.querySelector('.bill-print')).display==='block' && getComputedStyle(document.querySelector('#root')).display==='none'"))
+    await send('Emulation.setEmulatedMedia',{media:'screen'})
+    await press('Escape')
+    await until("!document.querySelector('.bill-dialog')")
+    await click('.bill-rows button')
+    await until("document.querySelector('.bill-summary')?.textContent.includes('10.000')")
+    assert.ok(await evaluate("document.querySelector('.bill-dialog').scrollWidth<=document.querySelector('.bill-dialog').clientWidth+1"),'Ancho ficha '+width)
+    await writeFile(join(profile,'invoice-'+width+'.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'))
+    await click('.bill-dialog .bill-main')
+    await until("document.querySelector('.bill-paper')?.textContent.includes('SIM-123-DEMO')")
+    await press('Escape')
+    await click('.bill-tabs button:nth-child(2)')
+    await until("document.querySelector('.bill-rates input')")
+    await click('.bill-tabs button:nth-child(3)')
+    await until("document.querySelector('.bill-settings input')")
     await open('/admin/meta-mensual')
     await until("document.querySelector('.target-card .bigvalue')")
     const overflow=await evaluate("document.documentElement.scrollWidth<=innerWidth+1 ? [] : [...document.querySelectorAll('.fin-workspace *')].filter(el=>el.getBoundingClientRect().right>innerWidth+1 && !el.parentElement?.closest('.ins-scroll,.pace-sheet-scroll,.ax-table-wrap')).map(el=>[el.tagName,el.className,Math.round(el.getBoundingClientRect().right)]).slice(0,28)")
@@ -436,8 +469,19 @@ try {
   await until("document.querySelector('.pickup-lines li')?.innerText.includes('Producto de prueba') && document.querySelector('.register-exact')")
   assert.ok(await evaluate("document.querySelector('.pickup-lines li').innerText.includes('Código 123') && !!document.querySelector('.pickup-lines img')"))
   await click('.register-exact')
+  await click('.pos-payment .bill-check input')
   await click('.pos-payment button.primary-button')
   await until("document.querySelector('.pos-paper')?.textContent.includes('PED-000905')")
+  await until("document.querySelector('.bill-dialog[open] .bill-main')")
+  await click('.bill-dialog .bill-main')
+  await until("document.querySelector('.bill-print .bill-paper')")
+  await send('Emulation.setEmulatedMedia',{media:'print'})
+  assert.ok(await evaluate("getComputedStyle(document.querySelector('.bill-print')).display==='block' && getComputedStyle(document.querySelector('.pos-paper')).display==='none'"))
+  const billPdf=await send('Page.printToPDF',{paperWidth:80/25.4,paperHeight:185/25.4,marginTop:0,marginLeft:0,marginRight:0,marginBottom:0})
+  await writeFile(join(profile,'prueba.pdf'),Buffer.from(billPdf.data,'base64'))
+  await send('Emulation.setEmulatedMedia',{media:'screen'})
+  await press('Escape')
+  await until("!document.querySelector('.bill-dialog')")
   await evaluate("window.print=()=>{window.__pickupPrinted=true};Array.from(document.querySelectorAll('button')).find(el=>el.textContent==='Imprimir ticket').click()")
   assert.equal(await evaluate('window.__pickupPrinted'),true)
   await evaluate("sessionStorage.setItem('qa-role','admin')")
@@ -488,9 +532,11 @@ try {
   }
   await evaluate("sessionStorage.setItem('qa-role','reseller')")
   await open('/')
-  await until("document.querySelector('.reventa-links nav a')")
-  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.reventa-links nav a'),a=>a.textContent)"),
-    ['Ver catálogo','Precio mayorista','Mis ventas','Videos de ayuda','Contactar por WhatsApp','Redes sociales','Reglas para revendedores'])
+  await until("document.querySelector('a[href=\"/panel/cuenta\"]')")
+  assert.equal(await evaluate("!!document.querySelector('a[href=\"/admin/facturacion\"]')"),false)
+  await click('a[href="/panel/cuenta"]')
+  await until("document.querySelector('a[href=\"/precio-mayorista\"]')")
+  assert.ok(await evaluate("document.querySelector('a[href=\"/precio-mayorista\"]').textContent.includes('Precio mayorista')"))
   await click('a[href="/precio-mayorista"]')
   await until("document.querySelector('.trade-minimum')?.innerText.includes('1.000.000 Gs') && document.querySelector('.tr-info')?.innerText.includes('45.000')")
   assert.deepEqual(errors, [], 'Excepciones sin controlar')

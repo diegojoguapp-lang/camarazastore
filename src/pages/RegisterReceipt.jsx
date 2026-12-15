@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { BillingButton } from '../components/Billing'
 import { ChevronRight, Printer, ReceiptText, Search, X } from 'lucide-react'
 import { saleCode } from '../lib/businessOperations'
 import { formatDateTimePy } from '../lib/dateUtils'
@@ -142,6 +143,7 @@ function TicketDialog({ close, latest }) {
           </button>)}
       </div>
       {ticket && <div className="pos-ticket-actions">
+        <BillingButton number={ticket.number} label="Factura de prueba"/>
         {!latest && rows.length>0 && <button type="button" onClick={()=>setTicket(null)}>Volver</button>}
         <button type="button" className="primary-button" onClick={()=>window.print()}><Printer size={17}/>Imprimir este ticket</button>
       </div>}
@@ -162,6 +164,7 @@ export function TicketTools({ payment, disabled }) {
         <span>Ticket N.º {payment.number}{payment.cash > 0 ? ' · Vuelto ' + formatGs(payment.change) : ' · Transferencia'}</span>
       </div>
       {!mode && <PrintableReceipt ticket={payment} preview={false}/>}
+      <BillingButton number={payment.number} label="Factura de prueba" disabled={disabled}/>
       <button type="button" className="primary-button" onClick={()=>window.print()}><Printer size={17}/>Imprimir ticket</button>
     </div>}
   </>

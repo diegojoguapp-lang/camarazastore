@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { TicketTools } from './RegisterReceipt'
+import { BillingDialog } from '../components/Billing'
 import { FullscreenButton } from '../components/FullscreenButton'
 import { formatGs } from '../lib/utils'
 import { saleCode } from '../lib/businessOperations'
@@ -150,6 +151,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     [reading, setReading] = useState(0),
     [notice, setNotice] = useState('')
   const [ticket, setTicket] = useState(null)
+  const [billingNumber, showBilling] = useState(null)
   const input = useRef(null),
     queue = useRef(Promise.resolve()),
     running = useRef(false)
@@ -168,7 +170,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
   },[ticket,busy])
   useEffect(() => {
     function focusField(event) {
-      if (document.querySelector('.register-tickets[open]') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      if (document.querySelector('dialog[open]') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
       const target = event.key === 'F2' ? input.current : event.key === 'F4' ? tenderInput.current : null
       if (!target || target.disabled) return
       event.preventDefault()
@@ -366,6 +368,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       setPickupMatches([])
       setPending(null)
       setTicket(result)
+      if (draft.openBilling) showBilling(result.number)
       setNotice('')
       try {
         await onRefresh()
@@ -415,6 +418,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       <div className="pos-heading">
         <h2>{draft.items.length || draft.pickup ? 'Venta en curso' : 'Punto de venta'}</h2>
         <TicketTools payment={ticket} disabled={frozen || reading > 0}/>
+        {billingNumber && <BillingDialog number={billingNumber} close={()=>showBilling(null)}/>}
       </div>
       {notice && (
         <p role="status" className="pos-notice">
@@ -635,6 +639,8 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                 {cash > 0 && <button className="register-exact" type="button" disabled={frozen} onClick={() => field('tender', String(cash))}>Recibí el importe exacto</button>}
               </>
             )}
+            <label className="bill-check"><input type="checkbox" checked={Boolean(draft.openBilling)} disabled={frozen}
+              onChange={e=>field('openBilling',e.target.checked)}/>Preparar factura de prueba después de cobrar</label>
             <button className="primary-button" disabled={!valid || frozen || reading > 0}>
               {busy ? 'Procesando…' : (draft.channel === 'pickup' ? 'Cobrar y entregar · ' : 'Cobrar ') + formatGs(total)}
             </button>

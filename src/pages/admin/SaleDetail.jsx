@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { PrintableReceipt } from '../RegisterReceipt'
+import { BillingButton } from '../../components/Billing'
 import { supabase } from '../../lib/supabase'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Pencil } from 'lucide-react'
@@ -113,6 +114,7 @@ export function SaleDetail() {
           <>
             <button className="secondary-button" onClick={() => location.state?.fromSales ? navigate(-1) : navigate('/admin/ventas')}><ArrowLeft size={16} /> Ventas</button>
             {canCollectPickup(sale) && <Link className="primary-button" to={'/admin/caja?pedido=' + sale.sale_number}>Cobrar pedido</Link>}
+            {sale.sale_number && <BillingButton number={sale.sale_number}/>}
             <Link className="secondary-button" to={`/admin/ventas/${sale.id}/editar`}><Pencil size={16} /> Editar</Link>
           </>
         )}

@@ -1,3 +1,4 @@
+import { BillingButton } from '../components/Billing'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -116,6 +117,7 @@ export function WebSales({profile}) {
       <div className="web-table"><table><thead><tr>{['Pedido','Creado','Cliente','Celular','Total','Estado'].map(label=><th key={label}>{label}</th>)}</tr></thead>
       <tbody>{orders.map(o=><tr key={o.sale_number}><td><details><summary>{saleCode(o)}</summary><strong>{o.customer}</strong><small>{o.phone}</small><small>{formatGs(o.total)} · {saleStatusLabel(o.status)}</small>
           <button type="button" onClick={async()=>{try {await navigator.clipboard.writeText(saleCode(o));setNotice('Número copiado.')} catch {setNotice(saleCode(o))}}}>Copiar número</button>
+          {o.status==='confirmed' && <BillingButton number={o.sale_number} label="Datos de facturación"/>}
           {profile.role==='admin' && o.status==='confirmed' && <Link to={'/admin/caja?pedido='+o.sale_number}>Abrir en Caja</Link>}</details></td><td>{formatDateTimePy(o.created_at)}</td><td>{o.customer}</td><td>{o.phone}</td><td>{formatGs(o.total)}</td><td>{saleStatusLabel(o.status)}</td></tr>)}</tbody></table></div>}
       {(offset>0 || orders.length===50) && <div className="row-actions"><button disabled={!offset || loading} onClick={()=>setOffset(n=>n-50)}>Anterior</button><button disabled={orders.length<50 || loading} onClick={()=>setOffset(n=>n+50)}>Siguiente</button></div>}
     </section>}
