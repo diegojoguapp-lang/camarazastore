@@ -435,6 +435,17 @@ try {
     await type('[autocomplete=address-level2]','Luque')
     await type('input[type=number]','40')
     await type('input[type=tel]','0981123456')
+    for (const width of [320, 390, 1366]) {
+      await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<700})
+      assert.ok(await evaluate(`(() => {
+        const input = document.querySelector('.reseller-signup input[type=tel]')
+        const hint = document.getElementById(input.getAttribute('aria-describedby'))
+        return hint?.innerText.includes('Te avisaremos por WhatsApp') && hint.offsetHeight > 0
+          && hint.getBoundingClientRect().top >= input.getBoundingClientRect().bottom
+          && document.documentElement.scrollWidth <= innerWidth + 1
+      })()`),'Aviso de WhatsApp debajo del número a '+width+' px')
+      if(process.argv.includes('--capturas')) await writeFile(join(scratch,'registro-'+width+'.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'))
+    }
     await click('.reseller-signup button[type=submit]')
     await until("document.querySelector('input[type=radio]')")
     await click('input[type=radio][value=no]')

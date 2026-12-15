@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { CircleAlert } from 'lucide-react'
 import { applicantPhone, sendResellerApplication } from '../lib/resellerApplications'
 import { getStorefrontWhatsapp } from '../lib/storefrontApi'
 import { contactLink } from '../lib/resellerContact'
@@ -57,7 +58,15 @@ export function ResellerSignup() {
       <label>Nombre y apellido<input {...field('name')} autoComplete="name" required minLength={2} maxLength={100}/></label>
       <label>Ciudad<input {...field('city')} autoComplete="address-level2" required minLength={2} maxLength={100}/></label>
       <label>Edad<input {...field('age')} type="number" inputMode="numeric" min="1" max="120" required/></label>
-      <label>Número de WhatsApp<input {...field('whatsapp')} type="tel" autoComplete="tel" maxLength={30} placeholder="Ej.: 0981 123 456" required/></label>
+      <div>
+        <label>Número de WhatsApp
+          <input {...field('whatsapp')} type="tel" autoComplete="tel" maxLength={30} placeholder="Ej.: 0981 123 456" aria-describedby="signup-whatsapp-hint" required/>
+        </label>
+        <p className="signup-whatsapp-hint" id="signup-whatsapp-hint">
+          <CircleAlert size={18} aria-hidden="true"/>
+          <span><strong>¿El número es correcto?</strong> Te avisaremos por WhatsApp cuando aprobemos tu cuenta.</span>
+        </p>
+      </div>
     </>}
     {step===1 && <>
       <fieldset><legend>¿Ya vendiste productos por comisión?</legend>

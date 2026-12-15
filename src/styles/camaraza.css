@@ -87,6 +87,20 @@ body { font-family: var(--cz-body); background: var(--cz-paper); color: var(--cz
 .cz-public .reseller-signup > span:first-child { font-size: 1rem; color: #43564a; }
 .cz-public .reseller-signup h1 { margin: 0 0 5px; font: 700 clamp(1.65rem, 4vw, 2.15rem)/1.15 var(--cz-body); }
 .cz-public .reseller-signup :is(p,label,.support-link) { margin: 0; font-size: 1rem; }
+.cz-public .reseller-signup .signup-whatsapp-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #fff7e5;
+  border-radius: 8px;
+  color: #67440d;
+  font-size: .9375rem;
+  line-height: 1.4;
+}
+.signup-whatsapp-hint svg { flex: none; margin-top: 2px; }
+.signup-whatsapp-hint strong { display: block; }
 .cz-public .reseller-signup :is(select,textarea,input:not([type=radio])) { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid #89968d; border-radius: 6px; font: inherit; background: white; color: #202924; }
 .cz-public .reseller-signup fieldset { margin: 0; padding: 0; border: 0; }
 .cz-public .reseller-signup legend { padding: 0; font-weight: 650; }
