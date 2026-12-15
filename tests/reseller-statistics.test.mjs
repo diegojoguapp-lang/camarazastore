@@ -1,6 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resellerSummary, salesTrend, visibleSellers } from '../src/lib/resellerStatistics.js'
+import { resellerPeriodLabel, resellerSummary, salesTrend, visibleSellers } from '../src/lib/resellerStatistics.js'
+
+test('la semana empieza el lunes de Asunción y muestra el domingo sin agregar ventas futuras',()=>{
+  const week={first:'2026-12-14',last:'2026-12-15',trend:{0:200,1:300}}
+  assert.equal(resellerPeriodLabel(week,'week'),'Lunes 14/12/2026 al domingo 20/12/2026')
+  assert.deepEqual(salesTrend(week,'week').map(d=>d.total),[200,300])
+  const first='2026-12-28'
+  for (const last of [first,'2027-01-01','2027-01-03']) {
+    assert.equal(resellerPeriodLabel({first,last},'week'),'Lunes 28/12/2026 al domingo 03/01/2027')
+  }
+  assert.equal(resellerPeriodLabel({first:'2026-11-30',last:'2026-12-06'},'lastWeek'),'Lunes 30/11/2026 al domingo 06/12/2026')
+})
 
 const account = { registered:true, is_active:true, full_name:'María Ruiz', reseller_code:'REV-0123', phone:'0981000000',
   orders:1, units:3, gross:310000, cost:200000, shipping:10000, earned:70000, pending:0, net:30000 }

@@ -1,8 +1,21 @@
 import { matchesWords } from './recordSearch.js'
+import { shiftDate } from './operationDates.js'
 
 export const periods = {
-  history: 'Histórico', month: 'Este mes', week: 'Esta semana', today: 'Hoy',
-  lastWeek: 'Semana pasada', lastMonth: 'Mes pasado'
+  week: 'Esta semana', lastWeek: 'Semana pasada', today: 'Hoy',
+  month: 'Este mes', lastMonth: 'Mes pasado', history: 'Histórico'
+}
+
+const shortDate = new Intl.DateTimeFormat('es-PY',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'})
+const rangeFormat = new Intl.DateTimeFormat('es-PY',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
+
+export function resellerPeriodLabel({first,last}, period) {
+  // The report starts on Monday in Asunción and stops at today. Only the label spans the full week.
+  if (period==='week' || period==='lastWeek') {
+    const sunday = shiftDate(first,6)
+    return 'Lunes '+shortDate.format(new Date(first))+' al domingo '+shortDate.format(new Date(sunday))
+  }
+  return rangeFormat.formatRange(new Date(first),new Date(last))
 }
 
 export const headers = {

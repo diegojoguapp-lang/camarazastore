@@ -3,19 +3,18 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { ResellerApplications } from '../../components/ResellerApplications'
 import { getResellerStatistics } from '../../lib/adminBusinessApi'
-import { headers, periods, resellerSummary, visibleSellers } from '../../lib/resellerStatistics'
+import { headers, periods, resellerPeriodLabel, resellerSummary, visibleSellers } from '../../lib/resellerStatistics'
 import { formatGs } from '../../lib/utils'
 import { formatDateTimePy } from '../../lib/dateUtils'
 import { ResellerOverview, ProfitBreakdown } from './ResellerOverview'
 import '../../styles/resellerStatistics.css'
 
 const pageSize = 10
-const rangeFormat = new Intl.DateTimeFormat('es-PY',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
 
 export function ResellersAdmin() {
   const [params, setParams] = useSearchParams()
   const applications = params.get('solicitudes') === '1'
-  const period = Object.hasOwn(periods, params.get('periodo')) ? params.get('periodo') : 'history'
+  const period = Object.hasOwn(periods, params.get('periodo')) ? params.get('periodo') : 'week'
   if (applications) return <div className="admin-page ax-page cam-workspace"><ResellerApplications/></div>
   return <div className="admin-page ax-page cam-workspace">
     <div className="reseller-stats">
@@ -56,8 +55,8 @@ function ResellerDirectory({period}) {
   const totals = resellerSummary(report.rows)
   return <>
     <div className="rv-date" role="status">
-      <span>{rangeFormat.formatRange(new Date(report.first),new Date(report.last))}</span>
-      <span>Pedidos entregados y cobrados</span>
+      <span>{resellerPeriodLabel(report,period)}</span>
+      <span>Pedidos entregados y cobrados{period==='week' && ' hasta hoy'}</span>
     </div>
     <ResellerOverview report={report} totals={totals} period={period}/>
     <DirectoryList rows={report.rows}/>
