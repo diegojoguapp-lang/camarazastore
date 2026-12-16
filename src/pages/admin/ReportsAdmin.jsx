@@ -1,115 +1,137 @@
-import { useEffect, useRef, useState } from 'react'
-import { AdminDataTable, AdminMetric, AdminPageHeader, MoneyCell } from '../../components/AdminUX'
-import { getBusinessReport } from '../../lib/adminBusinessApi'
-import { shiftDate } from '../../lib/operationDates'
-import { formatDatePy } from '../../lib/dateUtils'
-import { cancellationLabel } from '../../lib/businessOperations'
-import '../../styles/business.css'
+import { useMemo, useRef, useState } from 'react'
+import { BarChart3, CalendarDays, ChevronDown, Download, TrendingUp, Wallet, X } from 'lucide-react'
+import { periods, productRows, reportFilter } from '../../lib/reportModel'
+import { formatReportRows, reportRows } from '../../lib/reportExport'
+import { businessDate } from '../../lib/operationDates'
+import { range } from './reportFormat'
+import { useReports } from './useReports'
+import { ReportTrend } from './ReportTrend'
+import { ReportShare, ReportBreakdown, ReportSummary } from './ReportSummary'
+import { ReportExtras, ReportResults } from './ReportResults'
+import './reports.css'
 
-function exportReport(data) {
-  const sections = [
-    [['Canal','Entregados','Ingresos','Ganancia','Comisiones'], data.channels.map(r => [r.kind === 'direct' ? 'Minorista' : r.kind === 'wholesale' ? 'Mayorista' : 'Reventa', r.delivered_count, r.revenue, r.operating_profit, r.commissions_generated])],
-    [['Producto','Unidades','Ingresos','Ganancia','Disponible'], data.products.map(r => [r.name,r.units,r.revenue,r.profit,r.stock])],
-    [['Revendedor','Entregados','Ingresos','Comisiones'], (data.resellers || []).map(r => [r.name,r.delivered_count,r.revenue,r.commission])],
-    [['Motivo de cancelación','Pedidos'], (data.cancellation_reasons || []).map(r => [cancellationLabel(r.reason),r.count])]
-  ]
-  const quote = value => {
-    const raw = String(value ?? '')
-    const safe = typeof value === 'string' && /^\s*[=+@-]/.test(raw) ? "'" + raw : raw
-    return '"' + safe.replaceAll('"','""') + '"'
+const tabs = [['sales','Ventas',BarChart3],['profit','Rentabilidad',TrendingUp],['cash','Flujo de dinero',Wallet]]
+
+function ExportPanel({data,previous,products,cash,onClose}) {
+  const [csv,setCsv] = useState(false)
+  const output = useRef(null)
+  const rows = reportRows(data,previous,products,cash)
+  function download() {
+    const blob = new Blob(['\uFEFF',formatReportRows(rows,true)],{type:'text/csv;charset=utf-8'})
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = 'Camaraza-' + data.date_from + '-' + data.date_to + '.csv'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),2000)
   }
-  const csv = sections.map(([head,rows]) => [head,...rows].map(row => row.map(quote).join(';')).join('\r\n')).join('\r\n\r\n')
-  const url = URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = 'Camaraza-' + data.date_from + '-' + data.date_to + '.csv'
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-const metrics = {
-  Ventas: [['delivered_count','Pedidos entregados'],['cancelled_count','Cancelados'],['revenue','Ventas',true],['average','Ticket promedio',true]],
-  Rentabilidad: [['operating_profit','Ganancia operativa',true],['expenses','Gastos operativos',true],['net_profit','Ganancia neta',true]],
-  'Flujo de dinero': [['cash_income','Ingresos',true],['cash_expense','Egresos',true]]
-}
-function reportValue(data,key) {
-  if (key==='average') return data.delivered_count ? Math.round(data.revenue/data.delivered_count) : 0
-  return data[key] ?? 0
+  return <section id="cr-export" className="cr-box">
+    <div className="cr-tools"><h2>Vista previa · {range(data)}</h2>
+      <div className="cr-acts">
+        <div className="cr-mode">
+          <button aria-pressed={!csv} onClick={()=>setCsv(false)}>Tabla</button>
+          <button aria-pressed={csv} onClick={()=>setCsv(true)}>CSV</button>
+        </div>
+        <button onClick={()=>output.current.select()}>Seleccionar todo</button>
+        <button className="cr-download" onClick={download}><Download className="cr-icon"/>Descargar CSV</button>
+        <button onClick={onClose} aria-label="Cerrar exportación"><X className="cr-icon"/></button>
+      </div>
+    </div>
+    <textarea ref={output} rows="6" readOnly aria-label="Datos para copiar" value={formatReportRows(rows,csv)}/>
+  </section>
 }
 
 export function ReportsAdmin() {
-  const [section,setSection] = useState('Ventas')
-  const [previous,setPrevious] = useState(null)
-  const [comparing,setComparing] = useState(false)
-  const [filters, setFilters] = useState({ period: 'month', from: '', to: '' })
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
-  const request = useRef(0)
-  async function load(next = filters) {
-    const version = ++request.current
-    setLoading(true)
-    setPrevious(null); setComparing(false)
-    setError('')
-    try {
-      const result = await getBusinessReport(next)
-      if (version !== request.current) return
-      setData(result)
-      setFilters({ ...next, from: result.date_from, to: result.date_to })
-      if (result.date_from && result.date_to) {
-        const days = Math.round((Date.parse(result.date_to) - Date.parse(result.date_from)) / 86400000) + 1
-        const to = shiftDate(result.date_from,-1)
-        setComparing(true)
-        getBusinessReport({period:'custom',from:shiftDate(result.date_from,-days),to})
-          .then(comparison=>{if (version===request.current) setPrevious(comparison)})
-          .catch(()=>{if(version===request.current) setPrevious(null)})
-          .finally(()=>{if(version===request.current) setComparing(false)})
-      }
-    } catch (err) { if (version === request.current) { setData(null); setError(err.message) } }
-    finally { if (version === request.current) setLoading(false) }
+  const [tab,setTab] = useState('sales')
+  const [period,setPeriod] = useState('month')
+  const [filter,setFilter] = useState({period:'month'})
+  const [custom,setCustom] = useState({})
+  const [compare,setCompare] = useState(true)
+  const [expanded,setExpanded] = useState(false)
+  const [exporting,setExporting] = useState(false)
+  const flow = tab==='cash'
+  const report = useReports(filter,flow)
+  const {funds,error} = report
+  const {cash,opening,closing,priorOpening,priorCash} = funds
+  const data = report.data && (flow ? {...report.data,opening,closing} : report.data)
+  const previous = compare && report.previous && (flow ? {...report.previous,opening:priorOpening,closing:opening} : report.previous)
+  const products = useMemo(()=>report.data ? productRows(report.data,report.sales,report.photos) : [],
+    [report.data,report.sales,report.photos])
+  const detail = flow ? cash : report.sales
+  const prior = flow ? priorCash : report.prior
+  const customDirty = period==='custom' && (custom.from!==data?.date_from || custom.to!==data?.date_to)
+  const pending = !data || report.sales===undefined || (compare && previous===undefined) ||
+    (flow && (cash===undefined || opening===undefined || closing===undefined || (previous && priorOpening===undefined)))
+  const warning = data && (detail===null || (flow && (opening===null || closing===null)) ||
+    (compare && (previous===null || prior===null || (flow && priorOpening===null))))
+
+  function load(next) {
+    setExporting(false)
+    setExpanded(false)
+    setFilter({...next})
   }
-  useEffect(() => { load(); return () => { request.current += 1 } }, [])
-  return <div className="admin-page ax-page business-page">
-    <AdminPageHeader title="Reportes" actions={<button type="button" className="secondary-button" disabled={loading || !data} onClick={() => exportReport(data)}>Exportar período</button>} />
-    <form className="business-toolbar" onSubmit={e => { e.preventDefault(); load() }}>
-      <label>Periodo<select value={filters.period} onChange={e => {
-        const next = { ...filters, period: e.target.value }; setFilters(next)
-        if (next.period !== 'custom') load(next)
-      }}><option value="today">Hoy</option><option value="week">Esta semana</option><option value="month">Este mes</option><option value="custom">Rango personalizado</option></select></label>
-      {filters.period === 'custom' && <><label>Desde<input type="date" required value={filters.from} onChange={e=>setFilters({...filters,from:e.target.value})}/></label><label>Hasta<input type="date" required min={filters.from} value={filters.to} onChange={e=>setFilters({...filters,to:e.target.value})}/></label><button className="primary-button" disabled={loading}>Aplicar</button></>}
-    </form>
-    {error && <div role="alert" className="error-box">{error}</div>}
-    {loading && <div className="business-loading">Cargando reportes...</div>}
-    {!loading && data && <>
-      <nav className="desk-tabs" aria-label="Tipo de reporte">{['Ventas','Rentabilidad','Flujo de dinero'].map(view=><button key={view} aria-pressed={view===section} onClick={()=>setSection(view)}>{view}</button>)}</nav>
-      <p className="desk-period">{comparing ? 'Consultando el período anterior…' : previous ? 'Comparación con el período del '+formatDatePy(previous.date_from)+' al '+formatDatePy(previous.date_to) : 'Sin datos de comparación.'}</p>
-      <div className="ax-metric-grid">{metrics[section].map(([key,label,money])=>{
-        const value = reportValue(data,key)
-        const prior = previous && reportValue(previous,key)
-        return <AdminMetric key={key} label={label} value={money ? <MoneyCell value={value}/> : value}
-          hint={previous && <>Anterior · {money ? <MoneyCell value={prior}/> : prior}</>}/>
-      })}</div>
-      {section==='Flujo de dinero' ? <a href="/admin/finanzas?vista=movimientos">Ver movimientos</a> : <>
-      <section className="business-section"><h2>Ventas por canal</h2><AdminDataTable rows={data.channels} columns={[
-        {key:'kind',label:'Canal',render:r=>r.kind === 'wholesale' ? 'Mayoristas' : r.kind === 'direct' ? 'Cliente final' : 'Revendedores'},
-        {key:'delivered_count',label:'Entregados'},
-        {key:'revenue',label:'Facturacion',render:r=><MoneyCell value={r.revenue}/>},
-        {key:'operating_profit',label:'Ganancia',render:r=><MoneyCell value={r.operating_profit}/>},
-        {key:'commissions_generated',label:'Comisiones',render:r=><MoneyCell value={r.commissions_generated}/>}
-      ]}/></section>
-      <section className="business-section"><h2>Rendimiento por producto</h2><AdminDataTable searchLabel="Buscar producto" searchText={r=>r.name} rows={data.products} columns={[
-        {key:'name',label:'Producto'}, {key:'units',label:'Unidades entregadas'},
-        {key:'revenue',label:'Facturacion',render:r=><MoneyCell value={r.revenue}/>},
-        {key:'profit',label:'Ganancia',render:r=><MoneyCell value={r.profit}/>},
-        {key:'stock',label:'Stock disponible'}, {key:'units_30',label:'Vendidas ultimos 30 dias'}
-      ]}/></section>
-      <section className="business-section"><h2>Revendedores del periodo</h2><AdminDataTable searchLabel="Buscar revendedor" searchText={r=>r.name} rows={data.resellers || []} columns={[
-        {key:'name',label:'Revendedor'}, {key:'delivered_count',label:'Entregados'},
-        {key:'revenue',label:'Facturacion',render:r=><MoneyCell value={r.revenue}/>},
-        {key:'commission',label:'Comision generada',render:r=><MoneyCell value={r.commission}/>}
-      ]}/></section>
-      <section className="business-section"><h2>Motivos de cancelacion</h2><p>Tasa: {data.cancellation_rate || 0}%</p><AdminDataTable rows={data.cancellation_reasons} columns={[{key:'reason',label:'Motivo',render:r=>cancellationLabel(r.reason)},{key:'count',label:'Cancelados'}]}/></section>
-      </>}
-    </>}
+  function choose(value) {
+    setPeriod(value)
+    setExporting(false)
+    if (value==='custom') {
+      const today = data?.business_date || businessDate()
+      setCustom({from:data?.date_from || today,to:data?.date_to || today})
+    } else load(reportFilter(value,data?.business_date))
+  }
+  function selectTab(value) {
+    if (tab===value) return
+    setExpanded(false)
+    setExporting(false)
+    setTab(value)
+  }
+  return <div className="admin-page ax-page cam-workspace">
+    <div id="cz-reports"><div className="cr-app">
+      <div className="cr-head">
+        <h1>Reportes</h1>
+        <label className="cr-pick"><CalendarDays className="cr-icon"/>
+          <select value={period} aria-label="Período" onChange={e=>choose(e.target.value)}>
+            {periods.map(([key,label])=><option key={key} value={key}>{label}</option>)}
+          </select><ChevronDown className="cr-icon"/>
+        </label>
+        <button className="cr-primary" disabled={pending || customDirty} aria-expanded={exporting}
+          aria-controls="cr-export" onClick={()=>setExporting(!exporting)}>
+          <Download className="cr-icon"/>Exportar<span> período</span>
+        </button>
+      </div>
+      {period==='custom' && <form className="cr-dates" onSubmit={e=>{e.preventDefault();load({period:'custom',...custom})}}>
+        {['from','to'].map(key=><label key={key}>{key==='from'?'Desde':'Hasta'}
+          <input type="date" required min={key==='to'?custom.from:undefined} value={custom[key]}
+            onChange={e=>{setExporting(false);setCustom({...custom,[key]:e.target.value})}}/>
+        </label>)}
+        <button className="cr-primary">Aplicar</button>
+      </form>}
+      {error ? <div className="cr-notice" role="alert">{error}<button onClick={()=>load(filter)}>Reintentar</button></div>
+        : !data ? <p role="status" className="cr-empty">Cargando reportes…</p> : <>
+          <div className="cr-sub">
+            <span><b>{range(data)}</b>{previous && <span> vs. {range(previous)}</span>}
+              {compare && previous===undefined && ' · Consultando el período anterior…'}</span>
+            <label className="cr-check"><input type="checkbox" checked={compare} onChange={e=>setCompare(e.target.checked)}/>Comparar períodos</label>
+          </div>
+          <nav className="cr-nav" aria-label="Tipo de reporte">
+            {tabs.map(([key,label,Icon])=><button key={key} aria-pressed={tab===key} onClick={()=>selectTab(key)}>
+              <Icon className="cr-icon"/>{label}</button>)}
+          </nav>
+          {warning && <div className="cr-notice" role="status">
+            {compare && previous===null ? 'No se pudo consultar el período anterior.' : 'Faltan detalles por verificar. Actualizá para volver a consultar los datos.'}
+            <button onClick={()=>load(filter)}>Actualizar</button>
+          </div>}
+          {exporting && <ExportPanel data={data} previous={previous} products={products} cash={flow?cash:null} onClose={()=>setExporting(false)}/>}
+          <ReportSummary tab={tab} data={data} previous={previous}/>
+          <div className="cr-duo">
+            <ReportTrend tab={tab} data={data} previous={previous} detail={detail} prior={prior}/>
+            <ReportShare key={tab} tab={tab} data={data} cash={cash} open={expanded} onToggle={()=>setExpanded(!expanded)}/>
+          </div>
+          {expanded && <ReportBreakdown data={data} flow={flow} onClose={()=>setExpanded(false)}/>}
+          {(!flow || cash) && <ReportResults key={tab} tab={tab} rows={flow?cash.movements:products}/>}
+          {flow ? <a className="cr-link" href="/admin/finanzas?vista=movimientos">Ver movimientos en Finanzas</a> : <>
+            <p className="cr-caption">La facturación por producto excluye el envío. El stock es el disponible hoy y las ventas de 30 días se cuentan hasta hoy.</p>
+            <ReportExtras data={data}/>
+          </>}
+        </>}
+    </div></div>
   </div>
 }

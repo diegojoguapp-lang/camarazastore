@@ -40,8 +40,8 @@ export async function getBusinessDashboard(date = null) {
   return { ...data, finance: { ...data.finance, pending_commissions: balances.reduce((total, row) => total + Number(row.available || 0), 0) } }
 }
 export const getResellerStatistics = period => call('admin_reseller_statistics', { p_period: period })
-export const getBusinessReport = ({ period = 'month', from = null, to = null } = {}) =>
-  call('get_admin_business_report', { p_from: from || null, p_to: to || null, p_period: period })
+export const getBusinessReport = ({ period = 'month', from = null, to = null, details = true } = {}) =>
+  call('get_admin_business_report', { p_from: from || null, p_to: to || null, p_period: period, p_details: details })
 export const saveBusinessGoals = (goals) => call('admin_save_business_goals', {
   p_daily: Number(goals.daily_delivered_goal),
   p_weekly: Number(goals.weekly_delivered_goal),
