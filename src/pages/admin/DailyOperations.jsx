@@ -10,7 +10,7 @@ import { businessDate, orderCode, shiftDate } from '../../lib/operationDates'
 import { customerName, dayTotals, filterOrders, groups, matchesGroup, orderAmounts } from '../../lib/dailyOrders'
 import { formatGs } from '../../lib/utils'
 import { formatDatePy } from '../../lib/dateUtils'
-import { DailyOrderDetail, OrderBadge, OrderCustomerType, orderTime } from './DailyOrderDetail'
+import { DailyOrderDetail, OrderBadge, OrderCustomerType, OrderProductPhoto, orderTime } from './DailyOrderDetail'
 import './dailyOperations.css'
 
 function DayPicker({ day, change, disabled }) {
@@ -48,10 +48,13 @@ function OrderRow({ sale, selected, onSelect, disabled }) {
   return <button className="day-row op-order" data-status={sale.status} aria-current={selected}
     disabled={disabled} onClick={onSelect}>
     <span><b>{orderTime(sale)}</b><small>{orderCode(sale).replace('PED-', '#')}</small></span>
-    <span><b>{customerName(sale)}</b>
-      <OrderCustomerType sale={sale} />
-      <small className="day-product"><span>{first?.quantity > 1 && first.quantity + ' × '}{product}</span>
-        {sale.items?.length > 1 && <b>+ {sale.items.length - 1}</b>}</small>
+    <span className="day-identity">
+      <OrderProductPhoto product={first ? first.product : sale.product} />
+      <span><b>{customerName(sale)}</b>
+        <OrderCustomerType sale={sale} />
+        <small className="day-product"><span>{first?.quantity > 1 && first.quantity + ' × '}{product}</span>
+          {sale.items?.length > 1 && <b>+ {sale.items.length - 1}</b>}</small>
+      </span>
     </span>
     <span><OrderBadge sale={sale} /><small>{sale.fulfillment_type === 'pickup' ? 'En local' : sale.delivery_city || sale.delivery_schedule}</small></span>
     <span><b>{formatGs(total)}</b><small className={sale.status === 'cancelled' ? '' : due ? 'day-due' : 'day-paid'}>{label}</small></span>

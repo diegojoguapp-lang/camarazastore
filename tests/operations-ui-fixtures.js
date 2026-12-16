@@ -10,9 +10,12 @@ const balances={estimated:50000,available:50000,liquidating:25000,paid:150000,pe
 let rows=['confirmed','out_for_delivery','delivered_paid'].map((status,i)=>({id:'s'+i,sale_number:i+1,status,operation_date:day,customer_name_snapshot:'Cliente de prueba',customer_phone_snapshot:'0981123456',customer_name:'Cliente de prueba',delivery_city:'Asuncion',fulfillment_type:'delivery',sale_type:'reseller',product_name_snapshot:product.name,product_sale_price:150000,delivery_charged:20000,total_collected:170000,payment_method:'cash',financial_account_id:'a1',account:{name:'Efectivo'},cash_tendered_amount:200000,customer_contacted_at:null,main_image_url:product.main_image_url,reseller_commission:50000,items:[{id:'i'+i,sort_order:0,quantity:1,product_name_snapshot:product.name,product}]}));
 if(sessionStorage.getItem('qa-daily-pickup')) {
   Object.assign(rows[0],{fulfillment_type:'pickup',sale_type:'direct',status:'preparing',customer_name_snapshot:'Cliente con nombre largo para una prueba de retiro en el local'});
+  rows[0].items[0].unit_sale_price=100000;
+  rows[0].items.unshift({id:'i-extra',sort_order:1,quantity:1,product_name_snapshot:'Accesorio',unit_sale_price:50000,product:{main_image_url:'/favicon.png'}});
+  rows[1].items[0].product=null;
   rows[1].amount_received=20000;
   rows[1].reseller={full_name:'María Fernanda Giménez de la Cruz',reseller_code:'REV-032'};
-  Object.assign(rows[2],{sale_type:'direct',is_wholesale:true});
+  Object.assign(rows[2],{sale_type:'direct',is_wholesale:true,items:[],product});
 }
 window.__calls=[];
 const tables={sales:rows,profiles:[profile],business_settings:[{id:true,default_cash_account_id:'a1',default_transfer_account_id:'a2'}],financial_movements:[],cash_sessions:[]};

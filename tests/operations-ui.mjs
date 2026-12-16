@@ -68,7 +68,10 @@ try {
       path==='/panel'?"document.querySelectorAll('.ov-balances button').length===4":
       "document.querySelectorAll('.rx-order-row').length===3");
     assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true,`Overflow ${path} ${width}`);
-    if(path==='/admin/operacion') assert.equal(await evaluate("document.querySelectorAll('.op-filters button').length"),6);
+    if(path==='/admin/operacion') {
+      assert.equal(await evaluate("document.querySelectorAll('.op-filters button').length"),6)
+      await wait("Array.from(document.querySelectorAll('.op-order .day-photo')).filter(img=>img.naturalWidth>0 && img.offsetWidth===img.offsetHeight && img.offsetWidth>=40).length===3")
+    }
     const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
     await writeFile(join(output,`${path.replaceAll('/','_')}-${width}.png`),Buffer.from(shot.data,'base64'));
     console.log(`OK UI aislada ${path} ${width}px`);
@@ -105,8 +108,13 @@ try {
   await wait("document.querySelector('.op-order[data-status=preparing]')")
   assert.equal(await evaluate("document.querySelector('.op-order[data-status=preparing] .day-customer-type')?.textContent"),'Cliente final')
   assert.equal(await evaluate("document.querySelector('.op-order[data-status=out_for_delivery] .day-customer-type')?.textContent"),'Revendedor · María Fernanda Giménez de la Cruz')
-  await click('.op-order[data-status=preparing]')
+  const photo = status => evaluate(`document.querySelector('.op-order[data-status=${status}] .day-photo')?.getAttribute('src')`)
+  assert.equal(await photo('preparing'),'/demo-ecopower.png')
+  assert.equal(await photo('out_for_delivery'),'/placeholder.svg')
+  await click('.op-order[data-status=preparing] .day-photo')
   await wait("document.querySelector('.day-cancel')?.offsetWidth")
+  await wait("Array.from(document.querySelectorAll('.day-item .day-photo')).filter(img=>img.naturalWidth>0).length===2")
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.day-item .day-photo'),img=>img.getAttribute('src'))"),['/demo-ecopower.png','/favicon.png'])
   assert.equal(await evaluate("document.querySelector('.day-detail .day-customer-type')?.textContent"),'Cliente final')
   await click('.day-cancel')
   await wait("document.querySelector('.day-cancel-dialog[open]')")
@@ -130,6 +138,8 @@ try {
   assert.equal(await evaluate("document.querySelector('.day-stats .day-due').textContent"),'150.000 Gs.')
   assert.equal(await evaluate("!!document.querySelector('.day-cancel')"),false)
   assert.equal(await evaluate("document.querySelector('.op-order[data-status=delivered_paid] .day-customer-type')?.textContent"),'Mayorista')
+  assert.equal(await photo('delivered_paid'),'/demo-ecopower.png')
+  console.log('OK Fotos de tarjeta y detalle para varios productos, artículo sin foto y venta sin líneas')
   await send('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false})
   await click('.op-order[data-status=out_for_delivery]')
   await wait("document.querySelector('.day-cancel')")

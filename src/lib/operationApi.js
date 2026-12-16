@@ -39,7 +39,8 @@ export async function getDailyOperations(date) {
       cancellation_reason,cancellation_note,cancelled_at,
       product_sale_price,delivery_charged,total_collected,payment_method,financial_account_id,cash_tendered_amount,register_origin,register_transfer_amount,
       customer:customers(full_name,phone),account:financial_accounts(name),reseller:profiles(full_name,reseller_code),
-      items:sale_items(id,sort_order,quantity,product_name_snapshot,unit_sale_price,line_subtotal)`)
+      product:products(main_image_url),
+      items:sale_items(id,sort_order,quantity,product_name_snapshot,unit_sale_price,line_subtotal,product:products(main_image_url))`)
       .eq('operation_date', date).in('status', ['confirmed', 'preparing', 'out_for_delivery', 'delivered_paid', 'cancelled'])
       .order('created_at').order('id').range(offset, offset + 199)
     if (error) throw operationError(error)

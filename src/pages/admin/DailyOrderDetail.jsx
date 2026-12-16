@@ -7,9 +7,22 @@ import { CancellationSummary, CancelOrderDialog } from './DailyCancellation'
 import { formatDatePy } from '../../lib/dateUtils'
 import { customerWhatsApp, orderCode } from '../../lib/operationDates'
 import { fulfillmentTypeLabel, paymentMethodLabel } from '../../lib/salesConstants'
-import { formatGs } from '../../lib/utils'
+import { formatGs, getDisplayImageUrl, imageFallback } from '../../lib/utils'
 
 export const orderTime = sale => formatDatePy(sale.created_at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+export function OrderProductPhoto({ product }) {
+  const original = product?.main_image_url
+  const src = getDisplayImageUrl(original, { width: 144, height: 144, resize: 'contain' })
+  function handleError(event) {
+    const failed = event.currentTarget.getAttribute('src')
+    if (failed === '/placeholder.svg') return
+    if (failed === src && original !== src) event.currentTarget.src = original
+    else imageFallback(event)
+  }
+  return <img className="day-photo" src={src} alt="" width="48" height="48"
+    loading="lazy" decoding="async" onError={handleError} />
+}
 
 export function OrderCustomerType({ sale, detail = false }) {
   return <small className="day-customer-type" data-channel={sale.is_wholesale ? 'wholesale' : sale.sale_type}>
@@ -61,15 +74,18 @@ function OrderCharges({ sale, account }) {
   const transfer = Number(sale.register_transfer_amount || 0)
   const pickup = sale.fulfillment_type === 'pickup'
   const items = sale.items?.length ? sale.items : [{
-    id: sale.id, product_name_snapshot: sale.product_name_snapshot || 'Productos', line_subtotal: sale.product_sale_price
+    id: sale.id, product: sale.product, product_name_snapshot: sale.product_name_snapshot || 'Productos', line_subtotal: sale.product_sale_price
   }]
   return <>
     <section className="day-lines">
       <h3>Productos y cobro</h3>
       {items.map(item => {
         const subtotal = item.line_subtotal ?? (item.unit_sale_price == null ? null : item.unit_sale_price * item.quantity)
-        return <div className="day-pair" key={item.id}>
-          <div className="day-item">{item.quantity && <span>{item.quantity}×</span>}{item.product_name_snapshot}</div>
+        return <div className="day-pair day-product-line" key={item.id}>
+          <div className="day-item">
+            <OrderProductPhoto product={item.product} />
+            <div>{item.quantity && <span>{item.quantity}×</span>}{item.product_name_snapshot}</div>
+          </div>
           {subtotal != null && <b>{formatGs(subtotal)}</b>}
         </div>
       })}
