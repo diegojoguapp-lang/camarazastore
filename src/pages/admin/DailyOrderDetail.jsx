@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowUpRight, CheckCircle2, CircleX, MessageCircle, Store, Truck } from 'lucide-react'
 import { canCollectPickup } from '../../lib/businessOperations'
-import { customerName, customerPhone, groups, matchesGroup, orderAmounts, orderGroup } from '../../lib/dailyOrders'
+import { customerName, customerPhone, groups, matchesGroup, orderAmounts, orderCustomerLabel, orderGroup } from '../../lib/dailyOrders'
 import { CancellationSummary, CancelOrderDialog } from './DailyCancellation'
 import { formatDatePy } from '../../lib/dateUtils'
 import { customerWhatsApp, orderCode } from '../../lib/operationDates'
@@ -10,6 +10,12 @@ import { fulfillmentTypeLabel, paymentMethodLabel } from '../../lib/salesConstan
 import { formatGs } from '../../lib/utils'
 
 export const orderTime = sale => formatDatePy(sale.created_at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+export function OrderCustomerType({ sale, detail = false }) {
+  return <small className="day-customer-type" data-channel={sale.is_wholesale ? 'wholesale' : sale.sale_type}>
+    {orderCustomerLabel(sale, detail)}
+  </small>
+}
 
 export function OrderBadge({ sale }) {
   const group = orderGroup(sale)
@@ -112,13 +118,13 @@ export function DailyOrderDetail({ sale, back, act, disabled, saving }) {
         <MessageCircle /> WhatsApp
       </button>}
     </div>
+    <OrderCustomerType sale={sale} detail />
     {panel === 'chat' && <WhatsAppDraft sale={sale} url={contact} onClose={close} act={act} disabled={disabled} />}
     <div className="day-dest">
       {pickup ? <Store /> : <Truck />}
       <div><b>{pickup ? 'Retiro en local' : [fulfillmentTypeLabel(sale.fulfillment_type || 'delivery'), sale.delivery_city].filter(Boolean).join(' · ')}</b>
         {sale.delivery_schedule && <small>{sale.delivery_schedule}</small>}
         <small>Pedido de las {orderTime(sale)}{!done && !cancelled && (sale.customer_contacted_at ? ' · Contactado' : ' · Sin contactar')}</small>
-        {sale.reseller?.full_name && <small>Reventa · {sale.reseller.full_name}</small>}
       </div>
     </div>
     <OrderCharges sale={sale} account={account} />

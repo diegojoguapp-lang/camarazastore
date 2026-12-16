@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { Plus, Search, SlidersHorizontal } from 'lucide-react'
 import { AdminDataTable, AdminPageHeader, MoneyCell } from '../../components/AdminUX'
 import { getAdminSales } from '../../lib/adminSalesApi'
-import { canCollectPickup, saleCode } from '../../lib/businessOperations'
+import { canCollectPickup, customerType, saleCode } from '../../lib/businessOperations'
 import { formatDatePy } from '../../lib/dateUtils'
 import { businessDate, operationRange, shiftDate } from '../../lib/operationDates'
 import { matchesWords } from '../../lib/recordSearch'
@@ -12,11 +12,6 @@ import { SALE_STATUSES, fulfillmentTypeLabel, saleStatusLabel } from '../../lib/
 const positions = new Map()
 const periods = [['','Todas las fechas'],['today','Hoy'],['yesterday','Ayer'],['this_week','Esta semana'],['month','Este mes'],['custom','Elegir fechas']]
 const originNames = { counter: 'Mostrador', web: 'Web' }
-
-function customerType(sale) {
-  if (sale.is_wholesale) return 'Mayorista'
-  return sale.sale_type === 'direct' ? 'Cliente final' : 'Revendedor'
-}
 
 function paymentLabel(sale) {
   if (sale.status === 'returned') return 'Devuelto'

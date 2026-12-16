@@ -101,6 +101,10 @@
 .op-page .day-detail h3 { font-size:14px; font-weight:660; }
 .op-page .day-client strong { display:block; font-size:20px; letter-spacing:-.035em; line-height:1.25; font-weight:665; }
 .day-detail small { display:block; color:var(--cam-muted); margin-top:3px; font-size:12px; }
+.op-page .day-customer-type { font-weight:600; overflow-wrap:anywhere; text-wrap:balance; }
+.op-page .day-customer-type[data-channel=reseller] { color:var(--day-green); }
+.op-page .day-customer-type[data-channel=wholesale] { color:#34538a; }
+.day-detail .day-customer-type { margin-top:-7px; font-size:13px; }
 .op-page .day-wa { background:var(--day-mint); color:var(--day-green); flex:none; }
 .op-page .day-wa:hover { background:#d4efde; border-color:var(--day-green); }
 .op-page .day-dest { background:var(--cam-panel); border-radius:9px; padding:12px; align-items:flex-start; font-size:13px; }

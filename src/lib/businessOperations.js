@@ -1,3 +1,9 @@
+export function customerType(sale) {
+  if (sale.is_wholesale || sale.sale_type === 'wholesale') return 'Mayorista'
+  if (sale.sale_type === 'reseller') return 'Revendedor'
+  return sale.sale_type === 'direct' ? 'Cliente final' : 'Sin clasificar'
+}
+
 export function canCollectPickup(sale) {
   return sale.fulfillment_type === 'pickup' && ['confirmed', 'preparing'].includes(sale.status) &&
     !sale.financial_income_movement_id && Number(sale.amount_received ?? 0) === 0 &&

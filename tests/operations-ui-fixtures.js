@@ -11,6 +11,8 @@ let rows=['confirmed','out_for_delivery','delivered_paid'].map((status,i)=>({id:
 if(sessionStorage.getItem('qa-daily-pickup')) {
   Object.assign(rows[0],{fulfillment_type:'pickup',sale_type:'direct',status:'preparing',customer_name_snapshot:'Cliente con nombre largo para una prueba de retiro en el local'});
   rows[1].amount_received=20000;
+  rows[1].reseller={full_name:'María Fernanda Giménez de la Cruz',reseller_code:'REV-032'};
+  Object.assign(rows[2],{sale_type:'direct',is_wholesale:true});
 }
 window.__calls=[];
 const tables={sales:rows,profiles:[profile],business_settings:[{id:true,default_cash_account_id:'a1',default_transfer_account_id:'a2'}],financial_movements:[],cash_sessions:[]};

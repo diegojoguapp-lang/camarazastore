@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dailyCancellation, dayTotals, filterOrders, matchesGroup, orderAmounts, orderGroup } from '../src/lib/dailyOrders.js'
+import { dailyCancellation, dayTotals, filterOrders, matchesGroup, orderAmounts, orderCustomerLabel, orderGroup } from '../src/lib/dailyOrders.js'
 
 const sample = {
   sale_number: 194, status: 'confirmed', total_collected: '375000.00', delivery_charged: 35000,
@@ -48,6 +48,26 @@ test('cancelar requiere un motivo válido y conserva la explicación para retiro
     { cancellation_reason:'other', notes:'No pasó a retirar el pedido. Se esperó hasta el cierre' })
   for (const status of ['delivered_paid','returned','cancelled']) {
     assert.equal(dailyCancellation({ ...pickup, status },'price',''),null)
+  }
+})
+
+test('tipo de cliente y búsqueda por revendedor sin confundirlo con el destinatario', () => {
+  const direct = { ...sample, sale_type: 'direct' }
+  const wholesale = { ...direct, is_wholesale: true }
+  const resale = { ...sample, sale_type: 'reseller', status: 'cancelled',
+    reseller: { full_name: ' Raúl Giménez ', reseller_code: 'REV-021' } }
+  const rows = [direct, wholesale, resale]
+  assert.equal(orderCustomerLabel(direct), 'Cliente final')
+  assert.equal(orderCustomerLabel(wholesale), 'Mayorista')
+  assert.equal(orderCustomerLabel(resale), 'Revendedor · Raúl Giménez')
+  assert.equal(orderCustomerLabel(resale, true), 'Revendedor · Raúl Giménez (REV-021)')
+  assert.equal(orderCustomerLabel({ ...resale, reseller: { full_name: ' ', reseller_code: 'REV-021' } }), 'Revendedor · REV-021')
+  assert.equal(orderCustomerLabel({ ...resale, reseller: null }), 'Revendedor · Sin identificar')
+  assert.equal(orderCustomerLabel(sample), 'Sin clasificar')
+  assert.deepEqual(filterOrders(rows, 'cliente final', true), [direct])
+  assert.deepEqual(filterOrders(rows, 'mayorista', true), [wholesale])
+  for (const term of ['revendedor', 'raul REV-021', 'gimenez maria']) {
+    assert.deepEqual(filterOrders(rows, term, true), [resale])
   }
 })
 

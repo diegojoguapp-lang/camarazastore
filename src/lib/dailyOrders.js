@@ -1,6 +1,6 @@
 import { customerWhatsApp, orderCode } from './operationDates.js'
 import { matchesWords } from './recordSearch.js'
-import { cancellationReasons } from './businessOperations.js'
+import { cancellationReasons, customerType } from './businessOperations.js'
 
 export const groups = {
   all: 'Todos', pending: 'Pendientes', coordinate: 'Por coordinar', pickup: 'Para retirar',
@@ -60,6 +60,15 @@ export function dayTotals(rows) {
 export const customerName = sale => sale.customer_name_snapshot || sale.customer?.full_name || 'Cliente'
 export const customerPhone = sale => sale.customer_phone_snapshot || sale.customer?.phone || ''
 
+export function orderCustomerLabel(sale, includeCode = false) {
+  const type = customerType(sale)
+  if (type !== 'Revendedor') return type
+  const name = sale.reseller?.full_name?.trim()
+  const code = sale.reseller?.reseller_code?.trim()
+  const seller = name && code && includeCode ? name + ' (' + code + ')' : name || code || 'Sin identificar'
+  return type + ' · ' + seller
+}
+
 export function filterOrders(rows, filter, descending) {
   const term = filter.trim().replace(/^#/, '').replace(/(\d)[()-](?=\d)/g, '$1').replace(/^\+(?=\d)/, '')
   const result = term ? rows.filter(sale => {
@@ -68,7 +77,7 @@ export function filterOrders(rows, filter, descending) {
     const local = customerWhatsApp(phone)?.slice(-9)
     return matchesWords([
       orderCode(sale), customerName(sale), phone, digits, local && '0' + local, local && '595' + local,
-      sale.reseller?.full_name, sale.delivery_city, sale.product_name_snapshot,
+      orderCustomerLabel(sale, true), sale.delivery_city, sale.product_name_snapshot,
       ...(sale.items || []).map(item => item.product_name_snapshot)
     ].join(' '), term)
   }) : [...rows]

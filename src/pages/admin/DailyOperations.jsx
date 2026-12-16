@@ -10,7 +10,7 @@ import { businessDate, orderCode, shiftDate } from '../../lib/operationDates'
 import { customerName, dayTotals, filterOrders, groups, matchesGroup, orderAmounts } from '../../lib/dailyOrders'
 import { formatGs } from '../../lib/utils'
 import { formatDatePy } from '../../lib/dateUtils'
-import { DailyOrderDetail, OrderBadge, orderTime } from './DailyOrderDetail'
+import { DailyOrderDetail, OrderBadge, OrderCustomerType, orderTime } from './DailyOrderDetail'
 import './dailyOperations.css'
 
 function DayPicker({ day, change, disabled }) {
@@ -49,6 +49,7 @@ function OrderRow({ sale, selected, onSelect, disabled }) {
     disabled={disabled} onClick={onSelect}>
     <span><b>{orderTime(sale)}</b><small>{orderCode(sale).replace('PED-', '#')}</small></span>
     <span><b>{customerName(sale)}</b>
+      <OrderCustomerType sale={sale} />
       <small className="day-product"><span>{first?.quantity > 1 && first.quantity + ' × '}{product}</span>
         {sale.items?.length > 1 && <b>+ {sale.items.length - 1}</b>}</small>
     </span>
@@ -213,7 +214,7 @@ export function DailyOperations() {
       <section className="day-queue" aria-label="Pedidos del día">
         <div className="day-tools">
           <label className="cz-op-filter"><Search />
-            <input type="search" aria-label="Buscar pedido, cliente, celular o producto" placeholder="Buscar pedidos"
+            <input type="search" aria-label="Buscar pedido, cliente, tipo de cliente, revendedor, celular o producto" placeholder="Buscar pedidos"
               value={filter} disabled={busy} onChange={e => changeView({ filter: e.target.value, inspect: false, selected: null })}
               onKeyDown={e => { if (e.key === 'Enter' && visible.length) select(visible[0]) }} />
           </label>
