@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight,
   Copy, Inbox, Mail, MessageCircle, RefreshCw, Search, UserCheck, X
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { UpdateApplicationNotice } from './ApplicationNotice'
 import { applicantPhone, sendResellerApplication } from '../lib/resellerApplications'
 import { allPages, matchesWords } from '../lib/recordSearch'
 import { formatDatePy } from '../lib/dateUtils'
@@ -167,6 +168,7 @@ function ApprovalSuccess({person, next, remaining}) {
 }
 
 export function ResellerApplications() {
+  const updateNotice=useContext(UpdateApplicationNotice)
   const [approved, setApproved]=useState(false)
   const [page, setPage]=useState(0)
   const [revision, setRevision]=useState(0)
@@ -190,12 +192,16 @@ export function ResellerApplications() {
           approved?other.is('approved_at',null):other.not('approved_at','is',null)
         ])
         if (count.error) throw count.error
-        if (live) setDirectory({rows,counts:approved?[count.count,rows.length]:[rows.length,count.count]})
+        if (live) {
+          const counts=approved?[count.count,rows.length]:[rows.length,count.count]
+          setDirectory({rows,counts})
+          updateNotice(counts[0])
+        }
       } catch { if(live) setFailed(true) }
     }
     load()
     return ()=>{live=false}
-  },[approved,revision])
+  },[approved,revision,updateNotice])
 
   const searchText=applicantPhone(query) || query.trim().replace(/^\+/,'')
   const rows=(directory?.rows || []).filter(r=>matchesWords([r.full_name,r.city,r.email,r.whatsapp].join(' '),searchText))
@@ -235,6 +241,8 @@ export function ResellerApplications() {
   }
   function done(person){
     const index=directory.rows.findIndex(r=>r.id===person.id)
+    updateNotice(directory.counts[0]-1)
+    updateNotice()
     setSuccess({person,index})
     setDirectory(d=>({rows:d.rows.filter(r=>r.id!==person.id),counts:[d.counts[0]-1,d.counts[1]+1]}))
     if(visible.length===1 && page>0)setPage(page-1)

@@ -7,6 +7,7 @@ import {
   Share2, ShoppingBag, Store, Tags, Truck, UserRound, Users, Video, X
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { ApplicationDot, ApplicationNoticeProvider } from './ApplicationNotice'
 import { AdminSearch } from '../pages/admin/AdminSearch'
 import '../pages/admin/adminWorkspace.css'
 import '../pages/admin/desktop.css'
@@ -74,6 +75,7 @@ function AdminNavigation({ onNavigate, onLogout, current, profile }) {
           <Link key={path} to={path} className={current?.path === path ? 'active' : undefined}
             aria-current={current?.path === path ? 'page' : undefined} onClick={onNavigate}>
             <Icon size={16} aria-hidden="true" /><span>{label}</span>
+            {path === '/admin/revendedores' && <ApplicationDot/>}
           </Link>
         )}
       </section>)}
@@ -134,7 +136,7 @@ export function AdminLayout({ children, profile }) {
     }
   }
 
-  return <div className={'admin-shell ax-shell cz-admin' + (draftDesk ? ' cz-draft-desk' : '')}>
+  return <ApplicationNoticeProvider><div className={'admin-shell ax-shell cz-admin' + (draftDesk ? ' cz-draft-desk' : '')}>
     <a className="cz-admin-skip" href="#cz-admin-content">Ir al contenido</a>
     <aside className="cz-admin-rail">
       <Link className="cz-admin-brand" to="/admin" aria-label="Camaraza Store · Resumen">
@@ -161,5 +163,5 @@ export function AdminLayout({ children, profile }) {
       </div>
     </dialog>}
     {overlay === 'search' && <AdminSearch destinations={destinations} onClose={close} />}
-  </div>
+  </div></ApplicationNoticeProvider>
 }

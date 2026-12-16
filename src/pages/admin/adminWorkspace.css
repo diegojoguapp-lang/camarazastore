@@ -22,6 +22,9 @@
 .cz-admin-nav h2 { color:#b4b4aa; margin:0 0 6px 10px; font:650 .62rem/1.35 system-ui,sans-serif; text-transform:uppercase; letter-spacing:.13em; }
 .cz-admin-nav a,.cz-admin-rail-foot>a,.cz-admin-rail-foot>button { display:flex; gap:10px; align-items:center; text-align:left; min-height:34px; padding:7px 10px; border:0; border-radius:4px; background:none; color:#e2e2d9; font-size:.8rem; font-weight:500; cursor:pointer; }
 .cz-admin-nav a svg,.cz-admin-rail-foot svg { flex:none; stroke-width:1.65; }
+.cz-admin .cz-application-dot { display:inline-block; flex:none; width:8px; height:8px; border-radius:50%; background:#ce3328; vertical-align:middle; }
+.cz-admin .rv-heading .cz-application-dot { margin-left:7px; }
+@media (forced-colors:active) { .cz-admin .cz-application-dot { background:CanvasText; forced-color-adjust:none; } }
 .cz-admin-nav a:hover,.cz-admin-rail-foot>a:hover,.cz-admin-rail-foot>button:hover { background:#383a35; color:#fff; }
 .cz-admin-nav a.active { background:#f6f3ed; color:#202321; font-weight:700; }
 .cz-admin-nav a.active svg { color:#ab3025; }

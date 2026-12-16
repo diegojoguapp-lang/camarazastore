@@ -459,7 +459,11 @@ try {
     await until("document.querySelector('.reseller-signup h1')?.textContent==='Solicitud enviada'")
     assert.ok(await evaluate("document.querySelector('.reseller-signup a[href*=\u0022wa.me\u0022]')?.href.includes('text=')"))
     await evaluate("sessionStorage.setItem('qa-profile','admin')")
-    await open('/admin/revendedores?solicitudes=1')
+    const notice = '.cz-admin-nav a[href="/admin/revendedores"] .cz-application-dot'
+    await open('/admin/revendedores')
+    await until("document.querySelector('.rv-heading a[href*=solicitudes] .cz-application-dot')")
+    assert.equal(await evaluate(`document.querySelector('${notice}')?.getAttribute('aria-label')`),'Solicitudes pendientes')
+    await click('.rv-heading a[href*=solicitudes]')
     await until("document.querySelector('.ra-candidate')")
     await click('.ra-candidate')
     await until("document.querySelector('.ra-answers')?.innerText.includes('Para vender desde casa')")
@@ -469,10 +473,12 @@ try {
     await click('.ra-confirm button:first-child')
     assert.equal(await evaluate("document.querySelectorAll('.ra-confirm').length"),0)
     assert.equal(await evaluate("window.__qaApprovals||0"),0)
+    assert.ok(await evaluate(`!!document.querySelector('${notice}')`))
     await click('.ra-panel footer button')
     await click('.ra-confirm button.ra-primary')
     await until("document.querySelector('.ra-success a')?.href.startsWith('https://wa.me/595981123456?')")
     assert.equal(await evaluate("window.__qaApprovals"),1)
+    await until(`!document.querySelector('${notice}')`)
     await click('.ra-next')
     await until("document.querySelector('.reseller-applications').innerText.includes('No hay solicitudes pendientes')")
     await click('.ra-tabs button:nth-child(2)')
@@ -492,6 +498,13 @@ try {
       await send('Emulation.setDeviceMetricsOverride',{width,height:940,deviceScaleFactor:1,mobile:width<700})
       await open('/admin/revendedores?solicitudes=1')
       await until("document.querySelector('.ra-candidate strong')?.textContent==='Andrea Benítez'")
+      if (width <= 960) {
+        await click('.cz-menu-button')
+        await until(`document.querySelector('.cz-admin-mobile-nav[open] ${notice}')?.getBoundingClientRect().width>0`)
+        await click('.cz-mobile-nav-heading button')
+      } else {
+        assert.ok(await evaluate(`document.querySelector('.cz-admin-rail ${notice}')?.getBoundingClientRect().width>0`))
+      }
       assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.ra-tabs span'),el=>el.innerText)"),['8','1'])
       await click('.ra-candidate')
       await until("document.querySelector('.ra-identity h2')?.innerText==='Andrea Benítez'")
@@ -526,9 +539,10 @@ try {
     await click('.ra-panel footer button')
     await click('.ra-confirm button.ra-primary')
     await until("document.querySelector('.ra-success a')?.href.startsWith('https://wa.me/595981000017?')")
+    assert.ok(await evaluate(`!!document.querySelector('${notice}')`),'Quedan solicitudes pendientes')
     await click('.ra-next')
     await until("document.querySelector('.ra-identity h2')?.innerText==='Andrea Benítez'")
-    console.log('Móvil 2×2, ingreso, videos, registro, solicitud, aprobación y aviso de WhatsApp verificados con datos de prueba.')
+    console.log('Móvil 2×2, ingreso, videos, registro, aviso de pendientes, aprobación y aviso de WhatsApp verificados con datos de prueba.')
   }
 
   async function verifyRegister() {

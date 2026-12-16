@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { ResellerApplications } from '../../components/ResellerApplications'
+import { ApplicationDot } from '../../components/ApplicationNotice'
 import { getResellerStatistics } from '../../lib/adminBusinessApi'
 import { headers, periods, resellerPeriodLabel, resellerSummary, visibleSellers } from '../../lib/resellerStatistics'
 import { formatGs } from '../../lib/utils'
@@ -21,7 +22,7 @@ export function ResellersAdmin() {
     <header className="rv-line rv-heading">
       <h1>Revendedores</h1>
       <nav aria-label="Revendedores">
-        <Link to="?solicitudes=1">Solicitudes</Link>
+        <Link to="?solicitudes=1">Solicitudes<ApplicationDot/></Link>
         <Link to="/admin/seguridad">Administrar accesos</Link>
         <label className="rv-period">
           <CalendarDays size={17}/><span>{periods[period]}</span><ChevronDown size={15}/>
