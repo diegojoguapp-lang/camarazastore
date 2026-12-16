@@ -92,15 +92,25 @@ export const supabase = { ...operations, from(name) {
     return {data:null}
   }
   if(name==='get_retail_catalog_v3') return {data:[{id:'p1',name:'Producto de prueba',retail_price:50000}]}
-  if(name==='web_create_pickup') {
-    sessionStorage.setItem('qa-pickup',JSON.stringify(args))
-    return {data:905}
+  if(name==='web_order_options') {
+    if(args.p_action==='settings') return {data:{accounts:[{id:'a1',name:'Efectivo',account_type:'cash'},{id:'b1',name:'Banco QA',account_type:'bank'}]}}
+    if(args.p_action==='orders') return {data:sessionStorage.getItem('qa-resale') ? [{sale_number:906,customer:'Retiro QA',phone:'0981000000',
+      status:'confirmed',created_at:new Date().toISOString(),total:120000,reseller:'Andrea QA',fulfillment_type:'pickup'}] : []}
+    const direct=args.p_data.channel==='direct'
+    return {data:[{id:args.p_data.ids?.[0] || 'toy',name:direct?'Producto de prueba':'Auto a control remoto de prueba',
+      admin_details:{sku:'QA-01',publish_to_retail:true,retail_price:50000},suggested_price:55000,wholesale_price:45000,
+      trade_price:40000,available_stock_quantity:3,main_image_url:'/demo-ecopower.png'}]}
   }
-  if(name==='web_pickup_orders') return {data:[]}
-  if(name==='web_resale_search') return {data:args.p_kind==='seller'
-    ? [{id:'rev-qa',name:'Andrea QA',code:'REV-0099'}]
-    : [{id:'toy',name:'Auto a control remoto de prueba',sku:'QA-01',price:55000,base:45000,available:3,main_image_url:'/demo-ecopower.png'}]}
-  if(name==='web_create_resale') {
+  if(name==='web_resale_search') return {data:[{id:'rev-qa',name:'Andrea QA',code:'REV-0099'}]}
+  if(name==='web_save_order') {
+    if(args.p_payload.fulfillment_type!=='pickup'){
+      sessionStorage.setItem('qa-delivery',JSON.stringify(args.p_payload))
+      return {data:907}
+    }
+    if(args.p_payload.sale_type==='direct'){
+      sessionStorage.setItem('qa-pickup',JSON.stringify(args))
+      return {data:905}
+    }
     const prior=JSON.parse(sessionStorage.getItem('qa-resale'))
     if (!prior) {
       sessionStorage.setItem('qa-resale',JSON.stringify(args))
@@ -109,20 +119,18 @@ export const supabase = { ...operations, from(name) {
     if(JSON.stringify(args)!==JSON.stringify(prior)) throw Error('Pedido duplicado')
     return {data:906}
   }
-  if(name==='web_cashier_pickups') return {data:[{sale_number:906,customer:'Retiro QA',phone:'0981000000',
-    status:'confirmed',created_at:new Date().toISOString(),total:120000,reseller:'Andrea QA'}]}
   if(name==='pos_lookup_order' && Number(args.p_order)===906) {
     return {data:{number:906,customer:'Retiro QA',amount:120000,ordered:new Date().toISOString(),delivery:0,
       lines:[{name:'Auto a control remoto de prueba',qty:2,price:60000,subtotal:120000}]}}
   }
   if(name==='pos_find_pickups') {
     const order=JSON.parse(sessionStorage.getItem('qa-pickup'))
-    return {data:order && args.p_mode==='phone' && args.p_term===order.p_phone
-      ? [{number:905,amount:50000,product:'Producto de prueba',customer:order.p_name,ordered:new Date().toISOString()}] : []}
+    return {data:order && args.p_mode==='phone' && args.p_term===order.p_payload.customer_phone
+      ? [{number:905,amount:50000,product:'Producto de prueba',customer:order.p_payload.customer_name,ordered:new Date().toISOString()}] : []}
   }
   if(name==='pos_lookup_order' && Number(args.p_order)===905) {
     const order=JSON.parse(sessionStorage.getItem('qa-pickup'))
-    return {data:{number:905,customer:order.p_name,amount:50000,ordered:new Date().toISOString(),delivery:0,
+    return {data:{number:905,customer:order.p_payload.customer_name,amount:50000,ordered:new Date().toISOString(),delivery:0,
       lines:[{name:'Producto de prueba',qty:1,price:50000,subtotal:50000,main_image_url:'/demo-ecopower.png',sku:'123',model:'XYZ'}]}}
   }
   if(name === 'cashier_register') {
@@ -523,12 +531,23 @@ try {
   await open('/admin/finanzas')
   await until("location.pathname==='/ventas-web' && document.querySelector('.web-heading button')")
   await click('.web-heading button')
-  await type('.web-fields input','Cliente Retiro QA')
-  await type('.web-fields input[type=tel]','0981000000')
-  await type('.web-desk fieldset input[type=search]','Producto')
-  await until("document.querySelector('.web-product')")
-  await click('.web-product')
-  await click('.web-desk footer .primary-button')
+  const customer = '.web-order .ax-sale-form > section:nth-of-type(2)'
+  const product = '.web-order .ax-add-product-row input'
+  const confirmOrder = async () => {
+    await click('.web-order .ax-form-footer .primary-button')
+    await until("document.querySelector('.web-order dialog[open] .primary-button')")
+    assert.ok(await evaluate("!document.querySelector('.web-order dialog').innerText.includes('Ganancia operativa')"))
+    await click('.web-order dialog .primary-button')
+  }
+  await until("document.querySelector('.web-order .ax-fulfillment-tabs')")
+  await click('.ax-fulfillment-tabs button:last-child')
+  await type(customer+' input','Cliente Retiro QA')
+  await type(customer+' input[type=tel]','0981000000')
+  await type(product,'Producto')
+  await until("document.querySelector('.ax-autocomplete-menu button')")
+  await click('.ax-autocomplete-menu button')
+  await click('.ax-add-product-row button.primary-button')
+  await confirmOrder()
   await until("document.body.innerText.includes('PED-000905') && document.querySelector('.web-desk section a')")
   await evaluate("sessionStorage.setItem('qa-role','cashier')")
   await open('/admin/caja')
@@ -598,37 +617,90 @@ try {
     if (role === 'cashier') {
       await until("!document.querySelector('.pos-terminal header button[title]').disabled")
       await click('.pos-terminal header button[title]')
-      await until("location.pathname==='/ventas-web' && document.querySelector('.web-resale .resale-lookup input')")
+      const openOrder = "location.pathname==='/ventas-web' && document.querySelector('.web-order .ax-autocomplete input')"
+      await until(openOrder)
       assert.equal(await evaluate("Boolean(document.querySelector('.cz-admin-sidebar,.web-desk a[href=\"/admin\"]'))"),false)
-      await type('.resale-lookup input','REV-0099')
-      await until("document.querySelector('.resale-results button')?.innerText.includes('Andrea QA')")
-      await click('.resale-results button')
-      await type('.web-fields input','Retiro QA')
-      await type('.web-fields input[type=tel]','0981000000')
-      await type('.resale-lookup input','Auto')
-      await until("document.querySelector('.resale-results button')?.innerText.includes('45.000')")
-      await click('.resale-results button')
-      await type('.resale-lookup input','01234567')
+      assert.ok(await evaluate("document.querySelector('.ax-fulfillment-tabs .active').textContent==='Delivery'"))
+      await click('.web-order .ax-panel summary')
+      await evaluate(`(() => {const box=document.querySelector('.web-order .ax-panel textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(box,${JSON.stringify(message)});box.dispatchEvent(new Event('input',{bubbles:true}))})()`)
+      await click('.ax-panel button[type=submit]')
+      await until("document.querySelector('.ax-sale-item-line')?.innerText.includes('Producto de prueba')")
+      await click('.ax-fulfillment-tabs button:nth-child(2)')
+      await type(customer+' .form-grid label:nth-child(4) input','12345')
+      await type(customer+' .form-grid label:nth-child(5) input','Envíos QA')
+      await type(customer+' input[inputmode=numeric]','15000')
+      await evaluate("(() => { const el=document.querySelector('.web-order .ax-sale-form > section:last-of-type select'); el.value='transfer'; el.dispatchEvent(new Event('change',{bubbles:true})) })()")
+      await confirmOrder()
+      await until("document.querySelector('.web-confirmation')?.innerText.includes('Encomienda')")
+      assert.ok(await evaluate("!document.querySelector('.web-confirmation a.primary-button')"))
+      const shipping=await evaluate("JSON.parse(sessionStorage.getItem('qa-delivery'))")
+      assert.equal(shipping.customer_document,'12345')
+      assert.equal(shipping.shipping_carrier_name,'Envíos QA')
+      assert.equal(shipping.web_request_id,inquiryId)
+      assert.equal(shipping.financial_account_id,'b1')
+      assert.equal(shipping.delivery_charged,15000)
+      await click('.web-heading button')
+      await until(openOrder)
+      const chooseSeller=async()=>{
+        await type('.web-order .ax-autocomplete input','REV-0099')
+        await until("document.querySelector('.ax-autocomplete-menu button')?.innerText.includes('Andrea QA')")
+        await click('.ax-autocomplete-menu button')
+      }
+      const addToy=async()=>{
+        await type(product,'Auto')
+        await until("document.querySelector('.ax-autocomplete-menu button')?.innerText.includes('45.000')")
+        await click('.ax-autocomplete-menu button')
+        await click('.ax-add-product-row button.primary-button')
+      }
+      await chooseSeller()
+      await type(customer+' input','Delivery QA')
+      await type(customer+' input[type=tel]','0981000000')
+      await type(customer+' .form-grid label:nth-child(3) input','Luque')
+      await type(customer+' input[inputmode=numeric]','10000')
+      await addToy()
+      await click('.web-order .ax-sale-form > section:nth-of-type(5) .ax-quick-filters button:last-child')
+      await click('.web-order .desk-disclosure summary')
+      await evaluate("(() => {const el=document.querySelector('.web-order .desk-disclosure textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(el,'Portón azul');el.dispatchEvent(new Event('input',{bubbles:true}))})()")
+      await click('.web-order .checkbox-label input')
+      await type('.web-order .ax-sale-form > section:last-of-type input[inputmode=numeric]','100000')
+      await confirmOrder()
+      await until("document.querySelector('.web-confirmation')?.innerText.includes('Delivery QA')")
+      const delivery=await evaluate("JSON.parse(sessionStorage.getItem('qa-delivery'))")
+      assert.equal(delivery.admin_notes,'Portón azul')
+      assert.equal(delivery.delivery_city,'Luque')
+      assert.equal(delivery.cash_tendered_amount,100000)
+      assert.equal(delivery.delivery_charged,10000)
+      await click('.web-heading button')
+      await until(openOrder)
+      await chooseSeller()
+      await click('.ax-fulfillment-tabs button:last-child')
+      await type(customer+' input','Retiro QA')
+      await type(customer+' input[type=tel]','0981000000')
+      await addToy()
+      await evaluate("document.querySelector('.web-order .ax-add-product-row input').focus()")
+      await type(product,'01234567')
       await press('Enter')
-      await until("document.querySelector('.resale-values input[type=number]').value==='2'")
-      await type('.resale-values input[inputmode=numeric]','40000')
-      await until("document.querySelector('.resale-line [role=alert]') && document.querySelector('.web-resale footer .primary-button').disabled")
-      await type('.resale-values input[inputmode=numeric]','60000')
-      await until("document.querySelector('.web-resale footer')?.innerText.includes('120.000') && document.querySelector('.web-resale footer small')?.innerText.includes('30.000')")
+      await until("document.querySelector('.ax-sale-item-line input[type=number]')?.value==='2'")
+      await type('.ax-sale-item-line input[inputmode=numeric]','40000')
+      await click('.ax-form-footer .primary-button')
+      await until("document.querySelector('.web-order [role=alert]')?.innerText.includes('menor a la base')")
+      await type('.ax-sale-item-line input[inputmode=numeric]','60000')
+      await until("document.querySelector('.ax-mini-total')?.innerText.includes('120.000') && document.querySelector('.ax-sale-item-line')?.innerText.includes('30.000')")
+      await evaluate('window.scrollTo(0,0)')
       for (const width of [320,390,1366]) {
         await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<700})
         assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),'Venta de revendedor a '+width)
         const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})
         await writeFile(join(profile,'reventa-'+width+'.png'),Buffer.from(shot.data,'base64'))
       }
-      await click('.web-resale footer .primary-button')
-      await until("document.querySelector('.web-resale footer .primary-button').innerText.includes('Recuperar')")
+      await confirmOrder()
+      await until("document.querySelector('.web-desk > section .primary-button')?.innerText.includes('Recuperar')")
       const order=await evaluate("JSON.parse(sessionStorage.getItem('qa-resale'))")
-      assert.equal(order.p_reseller,'rev-qa')
-      assert.deepEqual(order.p_items,[{id:'toy',price:60000,qty:2,base:45000}])
+      assert.equal(order.p_payload.reseller_id,'rev-qa')
+      assert.deepEqual(order.p_payload.items,[{product_id:'toy',unit_sale_price:60000,quantity:2,base:45000}])
       await open('/ventas-web')
-      await until("document.querySelector('.resale-seller')?.innerText.includes('Andrea QA') && document.querySelector('.web-resale fieldset').disabled")
-      await click('.web-resale footer .primary-button')
+      await until("document.querySelector('.web-desk > section')?.innerText.includes('Andrea QA') && !document.querySelector('.ax-sale-form')")
+      await click('.web-desk > section .primary-button')
       await until("document.querySelector('.web-confirmation')?.innerText.includes('PED-000906') && document.querySelector('.web-table summary')")
       assert.equal(await evaluate("document.querySelector('.web-confirmation a.primary-button').getAttribute('href')"),'/admin/caja?pedido=906')
       await click('.web-confirmation a.primary-button')

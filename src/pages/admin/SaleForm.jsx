@@ -15,6 +15,7 @@ import { getResellers } from '../../lib/resellerApi'
 import { saleStatusLabel } from '../../lib/salesConstants'
 import { formatGs } from '../../lib/utils'
 import { CancellationFields } from '../../components/CancellationFields'
+import { webOrderOptions } from '../../lib/webOrders'
 import './saleOperations.css'
 
 const emptyCustomer = { id: '', full_name: '', phone: '', city: '', customer_document: '', shipping_carrier_name: '' }
@@ -50,6 +51,7 @@ function productCode(product) {
   return product.admin_details?.sku || product.id?.slice(0, 8) || '-'
 }
 function productAvailable(product) {
+  if (product.admin_details?.track_inventory === false) return 'Sin control de stock'
   return Number(product.available_stock_quantity ?? (Number(product.stock_quantity || 0) - Number(product.reserved_stock_quantity || 0)))
 }
 function itemFromProduct(product, saleType) {
@@ -69,6 +71,14 @@ function itemFromProduct(product, saleType) {
     retail_missing: saleType === 'direct' && (retailPrice === null || retailPrice === undefined || retailPrice === '')
   }
 }
+function appendProduct(sale, product) {
+  const existing = sale.items.some(item => item.product_id === product.id)
+  const items = existing
+    ? sale.items.map(item => item.product_id === product.id ? { ...item, quantity: numberValue(item.quantity) + 1 } : item)
+    : [...sale.items, itemFromProduct(product, sale.sale_type)]
+  return { ...sale, items }
+}
+
 function itemTotals(item, saleType) {
   const quantity = numberValue(item.quantity)
   const subtotal = numberValue(item.unit_sale_price) * quantity
@@ -77,7 +87,7 @@ function itemTotals(item, saleType) {
   return { subtotal, cost, unitCommission, commission: unitCommission * quantity }
 }
 
-function Autocomplete({ label, placeholder, query, setQuery, results, renderResult, onSelect, selected, selectedLabel, disabled, onClear, emptyText }) {
+function Autocomplete({ label, placeholder, query, setQuery, results, renderResult, onSelect, selected, selectedLabel, disabled, onClear, emptyText, onScan }) {
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef(null)
@@ -104,6 +114,13 @@ function Autocomplete({ label, placeholder, query, setQuery, results, renderResu
               setOpen(false)
               return
             }
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              if (onScan && query.trim().length >= 2 && results.length <= 1) {
+                onScan(query.trim(), results[0])
+                return
+              }
+            }
             if (!open || !results.length) return
             if (event.key === 'ArrowDown') {
               event.preventDefault()
@@ -115,7 +132,7 @@ function Autocomplete({ label, placeholder, query, setQuery, results, renderResu
             }
             if (event.key === 'Enter') {
               event.preventDefault()
-              choose(results[activeIndex])
+              choose(results[activeIndex] || results[0])
             }
           }}
           placeholder={placeholder}
@@ -153,7 +170,11 @@ function Autocomplete({ label, placeholder, query, setQuery, results, renderResu
   )
 }
 
-export function SaleForm() {
+export function SaleForm({ desk = null }) {
+  const staff = Boolean(desk)
+  const scan = useRef('')
+  const [pickedSeller, setPickedSeller] = useState(null)
+  const [sellerMatches, setSellerMatches] = useState([])
   const { id } = useParams()
   const navigate = useNavigate()
   const editing = Boolean(id)
@@ -163,7 +184,7 @@ export function SaleForm() {
   const [searching, setSearching] = useState(false)
   const [resellers, setResellers] = useState([])
   const [customerForm, setCustomerForm] = useState(emptyCustomer)
-  const [saleForm, setSaleForm] = useState(() => ({ ...emptySale, operation_date: businessDate(), financial_account_id: '', cash_tendered_amount: null }))
+  const [saleForm, setSaleForm] = useState(() => ({ ...emptySale, sale_type: desk?.initialType || emptySale.sale_type, operation_date: businessDate(), financial_account_id: '', cash_tendered_amount: null }))
   const [resellerQuery, setResellerQuery] = useState('')
   const [productQuery, setProductQuery] = useState('')
   const [selectedProductId, setSelectedProductId] = useState('')
@@ -171,6 +192,7 @@ export function SaleForm() {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [saveError, setSaveError] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [commercialLocked, setCommercialLocked] = useState(false)
@@ -184,11 +206,18 @@ export function SaleForm() {
     setError('')
     try {
       const {reference, lines} = readWebInquiry(webText)
-      const existing = await supabase.from('sales').select('id').eq('web_request_id',reference).maybeSingle()
-      if (existing.error) throw existing.error
-      if (existing.data) { navigate('/admin/ventas/' + existing.data.id); return }
-      const {data,error:readError} = await supabase.from('products').select('id,name,model,wholesale_price,cost_price,admin_details:product_admin_details(sku,retail_price,publish_to_retail)').in('id',lines.map(([id])=>id)).eq('internal_status','active')
-      if (readError) throw readError
+      let data
+      const ids = lines.map(([id]) => id)
+      if (staff) {
+        data = await webOrderOptions('products', { channel: 'direct', ids, reference })
+      } else {
+        const existing = await supabase.from('sales').select('id').eq('web_request_id',reference).maybeSingle()
+        if (existing.error) throw existing.error
+        if (existing.data) { navigate('/admin/ventas/' + existing.data.id); return }
+        const result = await supabase.from('products').select('id,name,model,wholesale_price,cost_price,admin_details:product_admin_details(sku,retail_price,publish_to_retail)').in('id',ids).eq('internal_status','active')
+        if (result.error) throw result.error
+        data = result.data
+      }
       const items = lines.map(([id,quantity]) => {
         const product = data.find(row=>row.id===id)
         const details = Array.isArray(product?.admin_details) ? product.admin_details[0] : product?.admin_details
@@ -201,12 +230,16 @@ export function SaleForm() {
         fulfillment_type:method || 'delivery',delivery_charged:0,delivery_city:extract('Ciudad/Zona: '),
         delivery_reference:'',admin_notes:extract('Nota: ')}))
       setCustomerForm({...emptyCustomer,full_name:extract('Nombre: '),phone:extract('WhatsApp: '),city:extract('Ciudad/Zona: ')})
+      setSelectedProductId('')
+      setProductQuery('')
+      setResellerQuery('')
+      setPickedSeller(null)
       setWebReference(reference)
       setWebText('')
       setMessage('Consulta importada. Revisá los precios actuales y la entrega antes de guardar.')
     } catch(reason) { setError(reason.message) } finally { setImporting(false) }
   }
-  const selectedReseller = resellers.find((item) => item.id === saleForm.reseller_id)
+  const selectedReseller = staff ? pickedSeller : resellers.find((item) => item.id === saleForm.reseller_id)
   const selectedProduct = products.find((item) => item.id === selectedProductId)
   const resellerResults = useMemo(() => {
     const query = resellerQuery.trim()
@@ -230,8 +263,33 @@ export function SaleForm() {
   const totalUnits = saleForm.items.reduce((sum, item) => sum + numberValue(item.quantity), 0)
 
   useEffect(() => {
+    const term = resellerQuery.trim()
+    if (!staff || term.length < 2) return
+    let active = true
+    const timer = setTimeout(async () => {
+      try {
+        const rows = await operationRpc('web_resale_search', { p_kind: 'seller', p_search: term })
+        if (active) setSellerMatches(rows.map(row => ({ id: row.id, full_name: row.name, reseller_code: row.code })))
+      } catch (err) { if (active) setError(err.message) }
+    }, 200)
+    return () => { active = false; clearTimeout(timer) }
+  }, [staff, resellerQuery])
+
+  useEffect(() => {
     async function load() {
       try {
+        if (staff) {
+          const { accounts: rows, ...settings } = await webOrderOptions('settings')
+          const defaultId = (kind, preferred) => {
+            const options = rows.filter(row => row.account_type === kind)
+            return options.find(row => row.id === preferred)?.id || (options.length === 1 ? options[0].id : '')
+          }
+          const cashId = defaultId('cash', settings.default_cash_account_id)
+          setAccounts(rows)
+          setDefaults({ default_cash_account_id: cashId, default_transfer_account_id: defaultId('bank', settings.default_transfer_account_id) })
+          setSaleForm(prev => ({ ...prev, financial_account_id: cashId }))
+          return
+        }
         const [resellerRows, accountRows, settings] = await Promise.all([getResellers(), getFinancialAccounts(), getCollectionSettings()])
         setAccounts(accountRows.filter((account) => account.is_active))
         setDefaults(settings)
@@ -287,7 +345,7 @@ export function SaleForm() {
       }
     }
     load()
-  }, [editing, id])
+  }, [editing, id, staff])
 
   useEffect(() => {
     let active = true
@@ -295,13 +353,24 @@ export function SaleForm() {
     setSearching(true)
     const timer = setTimeout(async () => {
       try {
-        const rows = await operationRpc('admin_search_sale_products_v2', { p_search: productQuery.trim() })
-        if (active) setProducts(rows)
+        const term = productQuery.trim()
+        const rows = staff
+          ? await webOrderOptions('products', { term, channel: saleForm.sale_type })
+          : await operationRpc('admin_search_sale_products_v2', { p_search: term })
+        if (!active) return
+        setProducts(rows)
+        if (scan.current === term && rows.length === 1) {
+          scan.current = ''
+          setSaleForm(prev => appendProduct(prev, rows[0]))
+          setProductQuery('')
+          setSelectedProductId('')
+          setError('')
+        }
       } catch (err) { if (active) { setProducts([]); setError(err.message) } }
       finally { if (active) setSearching(false) }
     }, 300)
     return () => { active = false; clearTimeout(timer) }
-  }, [productQuery])
+  }, [productQuery, saleForm.sale_type, staff])
 
   const setSale = (field, value) => setSaleForm((prev) => ({ ...prev, [field]: value }))
   const setCustomer = (field, value) => {
@@ -314,12 +383,23 @@ export function SaleForm() {
   }
   const changeSaleType = (saleType) => {
     if (commercialLocked) return
+    if (staff && saleType === saleForm.sale_type) return
+    if (staff) {
+      if (saleForm.items.length) { setError('Quitá los productos antes de cambiar el tipo de cliente para aplicar la tarifa correcta.'); return }
+      setError('')
+      setPickedSeller(null)
+      setSelectedProductId('')
+      setResellerQuery('')
+      setProductQuery('')
+    }
     if ((saleType === "wholesale" || saleForm.sale_type === "wholesale") && saleForm.items.length && saleForm.sale_type !== saleType) { setError("Para cambiar el canal mayorista, quitá primero los productos del pedido."); return }
     setSaleForm((prev) => ({
       ...prev,
       sale_type: saleType,
       reseller_id: saleType === 'reseller' ? prev.reseller_id : '',
       fulfillment_type: saleType === 'wholesale' ? 'pickup' : prev.fulfillment_type,
+      delivery_charged: saleType === 'wholesale' ? 0 : prev.delivery_charged,
+      status: saleType === 'wholesale' && prev.status === 'out_for_delivery' ? 'confirmed' : prev.status,
       items: prev.items.map((item) => {
         const product = products.find((productItem) => productItem.id === item.product_id)
         if (!product) return item
@@ -330,6 +410,7 @@ export function SaleForm() {
     if (saleType === 'direct') setResellerQuery('')
   }
   const findCustomer = async () => {
+    if (staff) return // Match by phone at save time without exposing the customer directory.
     const phone = customerForm.phone.trim()
     if (!phone) {
       setCustomerStatus('')
@@ -357,13 +438,7 @@ export function SaleForm() {
       setError('Selecciona un producto primero.')
       return
     }
-    setSaleForm((prev) => {
-      const existingIndex = prev.items.findIndex((item) => item.product_id === selectedProduct.id)
-      if (existingIndex >= 0) {
-        return { ...prev, items: prev.items.map((item, index) => index === existingIndex ? { ...item, quantity: numberValue(item.quantity) + 1 } : item) }
-      }
-      return { ...prev, items: [...prev.items, itemFromProduct(selectedProduct, prev.sale_type)] }
-    })
+    setSaleForm(prev => appendProduct(prev, selectedProduct))
     setSelectedProductId('')
     setProductQuery('')
   }
@@ -380,6 +455,8 @@ export function SaleForm() {
     if (commercialLocked) return 'Esta venta ya esta finalizada o tiene comision pagada. No se pueden editar datos comerciales.'
     if (saleForm.sale_type === 'reseller' && !saleForm.reseller_id) return 'Selecciona un revendedor.'
     if (!customerForm.full_name.trim()) return 'Nombre del cliente es obligatorio.'
+    if (staff && !customerForm.phone.trim()) return 'Ingresá el celular del cliente.'
+    if (staff && saleForm.status === 'cancelled' && !saleForm.cancellation_reason) return 'Elegí el motivo de cancelación.'
     if (saleForm.fulfillment_type === 'delivery' && !customerForm.phone.trim()) return 'WhatsApp del cliente es obligatorio para delivery.'
     if (saleForm.fulfillment_type === 'delivery' && !customerForm.city.trim()) return 'Ciudad es obligatoria para delivery.'
     if (saleForm.fulfillment_type === 'shipping') {
@@ -389,6 +466,7 @@ export function SaleForm() {
       if (!customerForm.shipping_carrier_name.trim()) return 'Transportadora es obligatoria para encomienda.'
     }
     if (!saleForm.items.length) return 'Agrega al menos un producto.'
+    if (staff && saleForm.sale_type === 'wholesale' && totals.subtotal < 1000000) return 'La compra mínima mayorista es de 1.000.000 Gs.'
     if (!saleForm.operation_date) return 'Selecciona la fecha de operacion.'
     if (!saleForm.financial_account_id) return 'Selecciona una cuenta de cobro.'
     if (saleForm.payment_method === 'cash') {
@@ -400,7 +478,7 @@ export function SaleForm() {
       const quantity = Number(item.quantity)
       if (!Number.isInteger(quantity) || quantity <= 0) return 'La cantidad debe ser un numero entero mayor a cero.'
       if (numberValue(item.unit_sale_price) < 0) return 'El precio no puede ser negativo.'
-      if (saleForm.sale_type === 'reseller' && numberValue(item.unit_sale_price) < numberValue(item.wholesale_price_snapshot)) return `El precio de venta no puede ser menor a la base de reventa de ${formatGs(item.wholesale_price_snapshot)}.`
+      if (saleForm.sale_type === 'reseller' && numberValue(item.unit_sale_price) < numberValue(item.wholesale_price_snapshot)) return `El precio de venta no puede ser menor a la base de reventa de ${formatGs(item.wholesale_price_snapshot)}`
       if (saleForm.sale_type === 'wholesale' && !Number(item.unit_sale_price)) return 'Cargá el precio mayorista del producto.'
       if (item.retail_missing) return 'Hay productos sin precio minorista interno. Carga un precio o revisa el producto.'
     }
@@ -410,16 +488,17 @@ export function SaleForm() {
     event.preventDefault()
     const validation = validate()
     if (validation) {
-      setError(validation)
+      setSaveError(validation)
       return
     }
+    setSaveError('')
     setError('')
     setConfirmOpen(true)
   }
   const confirmSave = async () => {
     const validation = validate()
     if (validation) {
-      setError(validation)
+      setSaveError(validation)
       setConfirmOpen(false)
       return
     }
@@ -428,7 +507,7 @@ export function SaleForm() {
       setError('')
       setMessage('')
       let customerId = saleForm.customer_id || null
-      if (!customerId && customerForm.phone.trim()) {
+      if (!staff && !customerId && customerForm.phone.trim()) {
         const customer = await createCustomer({
           full_name: customerForm.full_name,
           phone: customerForm.phone,
@@ -457,11 +536,17 @@ export function SaleForm() {
         fulfillment_type: fulfillmentType,
         items: saleForm.items.map((item) => ({ product_id: item.product_id, quantity: Number(item.quantity), unit_sale_price: Number(item.unit_sale_price || 0) }))
       }
+      if (staff) {
+        payload.web_request_id = webReference || null
+        payload.items = payload.items.map((item, index) => ({ ...item, base: saleForm.items[index].wholesale_price_snapshot }))
+        await desk.save(payload, selectedReseller, totalCollected)
+        return
+      }
       const result = webReference ? { id:await operationRpc('admin_save_web_request', {p_reference:webReference,p_payload:payload}) } : await saveOperationSale(editing ? id : null, payload)
       setMessage(editing ? 'Venta actualizada.' : 'Venta creada correctamente.')
       navigate(`/admin/ventas/${result.id || id}`)
     } catch (err) {
-      setError(err.message || 'No se pudo guardar la venta.')
+      setSaveError(err.message || 'No se pudo guardar la venta.')
       setConfirmOpen(false)
     } finally {
       setSaving(false)
@@ -474,14 +559,14 @@ export function SaleForm() {
     <div className="admin-page ax-page ax-sale-desktop-page">
       <AdminPageHeader
         title={editing ? 'Editar pedido' : 'Crear pedido'}
-        actions={<Link className="secondary-button" to="/admin/ventas"><ArrowLeft size={16} /> Volver</Link>}
+        actions={staff ? <button type="button" className="secondary-button" disabled={saving} onClick={desk.cancel}><ArrowLeft size={16} /> Ver pedidos</button> : <Link className="secondary-button" to="/admin/ventas"><ArrowLeft size={16} /> Volver</Link>}
       />
-      {error && <div className="error-box">{error}</div>}
+      {error && <div role="alert" className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
       {commercialLocked && <div className="warning-box">Venta finalizada o con comision pagada. Los datos comerciales quedan solo lectura.</div>}
 
       {!editing && !saleForm.items.length && !webReference && <details className="ax-panel"><summary>Pegar pedido de WhatsApp</summary><form onSubmit={importWeb}><label>Mensaje recibido por WhatsApp<textarea value={webText} onChange={e=>setWebText(e.target.value)} required /></label><button disabled={importing} type="submit">{importing ? 'Buscando artículos…' : 'Cargar productos del mensaje'}</button></form></details>}
-      <form className="ax-sale-form ax-sale-form-full" onSubmit={requestConfirmation}>
+      <form className="ax-sale-form ax-sale-form-full" onSubmit={requestConfirmation} onChange={() => setSaveError('')} onClick={event => { if (saveError && event.target.closest('button[type="button"]')) setSaveError('') }}>
         <section className="form-section ax-erp-section">
           <div className="ax-section-heading">
             <h2>Tipo de cliente</h2>
@@ -491,16 +576,18 @@ export function SaleForm() {
               <button type="button" className={saleForm.sale_type === 'reseller' ? 'active' : ''} disabled={commercialLocked || Boolean(webReference)} onClick={() => changeSaleType('reseller')}>Revendedor</button>
             </div>
           </div>
+          {staff && saleForm.sale_type === 'wholesale' && <p className="ax-help-text">Solo para retiro en el local. Compra mínima de 1.000.000 Gs.</p>}
           {saleForm.sale_type === 'reseller' && (
             <Autocomplete
               label="Buscar revendedor"
-              placeholder="Buscar revendedor por nombre, codigo o WhatsApp"
+              placeholder="Nombre, código o WhatsApp"
               query={resellerQuery}
-              setQuery={setResellerQuery}
-              results={resellerResults}
+              setQuery={value => { setSellerMatches([]); setResellerQuery(value) }}
+              results={staff ? sellerMatches : resellerResults}
               disabled={commercialLocked}
-              onSelect={(reseller) => setSale('reseller_id', reseller.id)}
+              onSelect={(reseller) => { setPickedSeller(reseller); setSale('reseller_id', reseller.id) }}
               onClear={() => {
+                setPickedSeller(null)
                 setSale('reseller_id', '')
                 setResellerQuery('')
               }}
@@ -510,7 +597,7 @@ export function SaleForm() {
               renderResult={(item) => (
                 <>
                   <strong>{item.reseller_code || 'REV'} - {item.full_name || 'Sin nombre'}</strong>
-                  <span>{item.phone || item.whatsapp || item.city || 'Sin contacto'}</span>
+                  {!staff && <span>{item.phone || item.whatsapp || item.city || 'Sin contacto'}</span>}
                 </>
               )}
             />
@@ -522,16 +609,19 @@ export function SaleForm() {
             <h2>Cliente y entrega</h2>
             <div className="ax-fulfillment-tabs">
               {[['delivery', 'Delivery'], ['shipping', 'Encomienda'], ['pickup', 'Pasa a buscar']].map(([value, label]) => (
-                <button key={value} type="button" disabled={commercialLocked || (saleForm.sale_type === 'wholesale' && value !== 'pickup')} className={saleForm.fulfillment_type === value ? 'active' : ''} onClick={() => setSale('fulfillment_type', value)}>{label}</button>
+                <button key={value} type="button" disabled={commercialLocked || (saleForm.sale_type === 'wholesale' && value !== 'pickup')} className={saleForm.fulfillment_type === value ? 'active' : ''} onClick={() => setSaleForm(prev => ({
+                  ...prev, fulfillment_type: value, delivery_charged: value === 'pickup' ? 0 : prev.delivery_charged,
+                  status: value === 'pickup' && prev.status === 'out_for_delivery' ? 'confirmed' : prev.status
+                }))}>{label}</button>
               ))}
             </div>
           </div>
           <div className="form-grid ax-dense-grid">
             <label>Nombre del cliente *<input value={customerForm.full_name || ''} onChange={(event) => setCustomer('full_name', event.target.value)} disabled={commercialLocked} required /></label>
-            {saleForm.fulfillment_type === 'pickup' && <label>Celular para retirar<input type="tel" autoComplete="tel" placeholder="09XX XXX XXX" value={customerForm.phone || ''} onBlur={findCustomer} onChange={event => setCustomer('phone', event.target.value)} disabled={commercialLocked} /><small>Caja puede buscar este pedido por celular o por número de pedido.</small></label>}
+            {saleForm.fulfillment_type === 'pickup' && <label>Celular para retirar{staff && " *"}<input required={staff} type="tel" autoComplete="tel" placeholder="09XX XXX XXX" value={customerForm.phone || ''} onBlur={findCustomer} onChange={event => setCustomer('phone', event.target.value)} disabled={commercialLocked} /><small>Caja puede buscar este pedido por celular o por número de pedido.</small></label>}
             {saleForm.fulfillment_type !== 'pickup' && (
               <>
-                <label>WhatsApp *<input value={customerForm.phone || ''} onBlur={findCustomer} onChange={(event) => setCustomer('phone', event.target.value)} disabled={commercialLocked} required /></label>
+                <label>WhatsApp *<input type="tel" value={customerForm.phone || ''} onBlur={findCustomer} onChange={(event) => setCustomer('phone', event.target.value)} disabled={commercialLocked} required /></label>
                 <label>Ciudad *<input value={customerForm.city || ''} onChange={(event) => setCustomer('city', event.target.value)} disabled={commercialLocked} required /></label>
               </>
             )}
@@ -542,9 +632,9 @@ export function SaleForm() {
             )}
             {saleForm.fulfillment_type === 'shipping' && (
               <>
-                <label>Cedula *<input value={customerForm.customer_document || ''} onChange={(event) => setCustomer('customer_document', event.target.value)} disabled={commercialLocked} required /></label>
+                <label>Cédula *<input value={customerForm.customer_document || ''} onChange={(event) => setCustomer('customer_document', event.target.value)} disabled={commercialLocked} required /></label>
                 <label>Transportadora *<input value={customerForm.shipping_carrier_name || ''} onChange={(event) => setCustomer('shipping_carrier_name', event.target.value)} disabled={commercialLocked} required /></label>
-                <MoneyInput label="Precio del envio" value={saleForm.delivery_charged} onChange={(value) => setSale('delivery_charged', value)} />
+                <MoneyInput label="Precio del envío" value={saleForm.delivery_charged} onChange={(value) => setSale('delivery_charged', value)} />
               </>
             )}
           </div>
@@ -557,9 +647,20 @@ export function SaleForm() {
             <div className="ax-add-product-row">
               <Autocomplete
                 label="Producto"
-                placeholder="Buscar por codigo, nombre, marca o modelo"
+                placeholder="Código, nombre, marca o modelo"
                 query={productQuery}
-                setQuery={setProductQuery}
+                setQuery={value => {
+                  scan.current = ''
+                  if (value) { setSelectedProductId(''); setProducts([]) }
+                  setProductQuery(value)
+                }}
+                onScan={staff ? (term, product) => {
+                  if (!product) { scan.current = term; return }
+                  setSaleForm(prev => appendProduct(prev, product))
+                  setProductQuery('')
+                  setSelectedProductId('')
+                  setError('')
+                } : undefined}
                 results={productResults}
                 onSelect={(product) => setSelectedProductId(product.id)}
                 onClear={() => {
@@ -586,21 +687,21 @@ export function SaleForm() {
         <section className="form-section ax-erp-section">
           <div className="ax-section-heading">
             <h2>Productos de la venta</h2>
-            <div className="ax-mini-total"><span>{saleForm.items.length} productos / {totalUnits} unidades</span><strong>{formatGs(totalCollected)}</strong></div>
+            <div className="ax-mini-total"><span>{saleForm.items.length} {saleForm.items.length === 1 ? 'producto' : 'productos'} / {totalUnits} {totalUnits === 1 ? 'unidad' : 'unidades'}</span><strong>{formatGs(totalCollected)}</strong></div>
           </div>
           <div className="ax-sale-items-table ax-sale-items-table-pro">
-            <div className="ax-sale-items-head"><span>Producto</span><span>Codigo</span><span>Cant.</span><span>Precio unit.</span><span>Precio base</span><span>Comision</span><span>Subtotal</span><span /></div>
+            <div className="ax-sale-items-head"><span>Producto</span><span>Código</span><span>Cant.</span><span>Precio unit.</span><span>Precio base</span><span>Comisión</span><span>Subtotal</span><span /></div>
             {saleForm.items.map((item, index) => {
               const line = itemTotals(item, saleForm.sale_type)
               return (
                 <div className="ax-sale-item-line" key={`${item.product_id}-${index}`}>
-                  <div><strong>{item.product_name_snapshot}</strong><small>{item.product_model_snapshot || '-'}</small></div>
+                  <div><strong>{item.product_name_snapshot}</strong><small>{item.product_model_snapshot}</small></div>
                   <span>{item.product_code_snapshot || '-'}</span>
-                  <label><input type="number" min="1" step="1" value={item.quantity} onChange={(event) => updateItem(index, 'quantity', event.target.value)} disabled={commercialLocked} /></label>
-                  <MoneyInput value={item.unit_sale_price} onChange={(value) => updateItem(index, 'unit_sale_price', value)} disabled={commercialLocked || saleForm.sale_type === 'wholesale'} />
-                  <strong>{formatGs(item.wholesale_price_snapshot)}</strong>
-                  <strong>{formatGs(line.commission)}</strong>
-                  <strong>{formatGs(line.subtotal)}</strong>
+                  <label>{staff && <span className="web-item-label">Cantidad</span>}<input type="number" min="1" step="1" value={item.quantity} onChange={(event) => updateItem(index, 'quantity', event.target.value)} disabled={commercialLocked} /></label>
+                  <MoneyInput label={staff ? <span className="web-item-label">Precio unitario</span> : null} value={item.unit_sale_price} onChange={(value) => updateItem(index, 'unit_sale_price', value)} disabled={commercialLocked || saleForm.sale_type === 'wholesale' || (staff && saleForm.sale_type === 'direct')} />
+                  <strong>{staff && <span className="web-item-label">Precio base</span>}{formatGs(item.wholesale_price_snapshot)}</strong>
+                  <strong>{staff && <span className="web-item-label">Comisión</span>}{formatGs(line.commission)}</strong>
+                  <strong>{staff && <span className="web-item-label">Subtotal</span>}{formatGs(line.subtotal)}</strong>
                   {!commercialLocked && <button className="icon-button" type="button" onClick={() => removeItem(index)} aria-label="Eliminar producto"><Trash2 size={16} /></button>}
                 </div>
               )
@@ -612,9 +713,9 @@ export function SaleForm() {
         <section className="form-section ax-erp-section">
           <h2>Estado y notas</h2>
           <div className="form-grid ax-dense-grid">
-            <label>Estado inicial<select value={saleForm.status} onChange={(event) => setSale('status', event.target.value)}>{visibleStatuses.map((status) => <option key={status} value={status}>{saleStatusLabel(status)}</option>)}</select></label>
+            <label>Estado inicial<select value={saleForm.status} onChange={(event) => setSale('status', event.target.value)}>{visibleStatuses.filter(status => !staff || saleForm.fulfillment_type !== 'pickup' || status !== 'out_for_delivery').map((status) => <option key={status} value={status}>{saleStatusLabel(status)}</option>)}</select></label>
             {saleForm.status === 'cancelled' && <><CancellationFields reason={saleForm.cancellation_reason} onChange={(value) => setSale('cancellation_reason', value)} /><label>Nota de cancelacion<textarea value={saleForm.cancellation_note} onChange={(event) => setSale('cancellation_note', event.target.value)} /></label></>}
-            <label>Fecha de operacion<input type="date" value={saleForm.operation_date || ''} disabled={commercialLocked} onChange={(event) => setSale('operation_date', event.target.value)} required /></label>
+            <label>Fecha de operación<input type="date" value={saleForm.operation_date || ''} disabled={commercialLocked} onChange={(event) => setSale('operation_date', event.target.value)} required /></label>
             <div className="ax-quick-filters">{[[businessDate(), 'Hoy'], [shiftDate(businessDate(), 1), 'Mañana']].map(([date, label]) => <button key={date} type="button" disabled={commercialLocked} className={saleForm.operation_date === date ? 'active' : ''} onClick={() => setSale('operation_date', date)}>{label}</button>)}</div>
           </div>
           <details className="desk-disclosure"><summary>Notas del pedido</summary><label>Notas internas<textarea value={saleForm.admin_notes || ''} onChange={(event) => setSale('admin_notes', event.target.value)} /></label><label>Notas para el revendedor<textarea value={saleForm.reseller_visible_notes || ''} onChange={(event) => setSale('reseller_visible_notes', event.target.value)} /></label></details>
@@ -622,6 +723,7 @@ export function SaleForm() {
 
         <section className="form-section ax-erp-section">
           <h2>Cobro</h2>
+          {staff && <p className="ax-help-text">Guardar el pedido no registra un cobro.</p>}
           <div className="form-grid ax-dense-grid">
             <label>Forma de pago<select value={saleForm.payment_method} disabled={commercialLocked} onChange={(event) => {
               const method = event.target.value
@@ -635,8 +737,9 @@ export function SaleForm() {
           </div>
         </section>
 
+        {saveError && <div className="error-box" role="alert">{saveError}</div>}
         <div className="ax-form-footer">
-          <Link className="secondary-button" to="/admin/ventas">Cancelar</Link>
+          {staff ? <button type="button" className="secondary-button" onClick={desk.cancel} disabled={saving}>Cancelar</button> : <Link className="secondary-button" to="/admin/ventas">Cancelar</Link>}
           <button className="primary-button" type="submit" disabled={saving || commercialLocked}><Save size={18} /> Guardar pedido</button>
         </div>
       </form>
@@ -658,6 +761,10 @@ export function SaleForm() {
           {saleForm.sale_type === 'reseller' && <div><span>Revendedor</span><strong>{selectedReseller ? `${selectedReseller.reseller_code || 'REV'} - ${selectedReseller.full_name}` : '-'}</strong></div>}
           <div><span>Cliente</span><strong>{customerForm.full_name || '-'}</strong></div>
           <div><span>Tipo de entrega</span><strong>{saleForm.fulfillment_type === 'shipping' ? 'Encomienda' : saleForm.fulfillment_type === 'pickup' ? 'Pasa a buscar' : 'Delivery'}</strong></div>
+          {staff && <><div><span>Celular</span><strong>{customerForm.phone}</strong></div>
+          {saleForm.fulfillment_type !== 'pickup' && <div><span>Ciudad</span><strong>{customerForm.city}</strong></div>}
+          {saleForm.fulfillment_type === 'shipping' && <div><span>Transportadora</span><strong>{customerForm.shipping_carrier_name}</strong></div>}
+          <div><span>Fecha de operación</span><strong>{saleForm.operation_date.split('-').reverse().join('/')}</strong></div></>}
           <div><span>Estado inicial</span><strong>{saleStatusLabel(saleForm.status)}</strong></div>
         </div>
         <div className="ax-confirm-table">
@@ -677,10 +784,10 @@ export function SaleForm() {
         </div>
         <div className="ax-confirm-totals">
           <div><span>Subtotal productos</span><strong>{formatGs(totals.subtotal)}</strong></div>
-          <div><span>Envio</span><strong>{formatGs(saleForm.delivery_charged)}</strong></div>
+          <div><span>Envío</span><strong>{formatGs(saleForm.delivery_charged)}</strong></div>
           <div><span>Total a cobrar</span><strong>{formatGs(totalCollected)}</strong></div>
-          {saleForm.sale_type === 'reseller' && <div><span>Comision total</span><strong>{formatGs(totals.commission)}</strong></div>}
-          <div><span>Ganancia operativa</span><strong className={netProfit < 0 ? 'ax-negative' : ''}>{formatGs(netProfit)}</strong></div>
+          {saleForm.sale_type === 'reseller' && <div><span>Comisión total</span><strong>{formatGs(totals.commission)}</strong></div>}
+          {staff ? <div><span>Forma de pago</span><strong>{saleForm.payment_method === 'cash' ? 'Efectivo' : 'Transferencia'} · {accounts.find(a => a.id === saleForm.financial_account_id)?.name}</strong></div> : <div><span>Ganancia operativa</span><strong className={netProfit < 0 ? 'ax-negative' : ''}>{formatGs(netProfit)}</strong></div>}
         </div>
 
       </AdminModal>
