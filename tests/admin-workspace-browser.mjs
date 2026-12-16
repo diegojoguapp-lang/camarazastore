@@ -30,7 +30,34 @@ const defaults=[['rent','Alquiler',900000,10],['loan','Cuota comercial',1450000,
   ([item_key,name,amount,due_by])=>({item_key,name,amount,due_by,revision:'qa-version',from_month:monthPrefix+'-01'}))
 const entries=[{id:'p1',kind:'expense',item_key:'light',description:'Pago de electricidad',day:monthPrefix+'-05',amount:350000},
   {id:'p2',kind:'expense',item_key:'rent',description:'Pago parcial de alquiler',day:monthPrefix+'-08',amount:400000}]
+const todayPY=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Asuncion'}).format(new Date())
+const supplierQA={id:'sate',name:'Sate',is_active:true}
+const stockQA=[
+  ['a','Hidrolavadora portátil recargable SATE de 48 V con accesorios y maletín','A-ML8103',4,115000],
+  ['b','Mini motosierra verde','A-TK881',0,75000],
+  ['c','Mini masajeador portátil','EP-8133',12,80000]
+].map(([id,name,model,available_stock_quantity,cost_price])=>({
+  id,name,model,available_stock_quantity,cost_price,internal_status:'active',main_image_url:'/demo-ecopower.png',
+  details:{sku:model,supplier:id==='c'?null:supplierQA}
+}))
+const qaLine=(i,n)=>({product_id:stockQA[i].id,product_name_snapshot:stockQA[i].name,quantity:n,line_cost_total:stockQA[i].cost_price*n})
+const tradeTables={
+  sales:[{id:'r1',sale_number:452,delivered_at:todayPY+'T14:52:00Z',status:'delivered_paid',sale_type:'reseller',
+    product_sale_price:515000,product_cost:305000,reseller_commission:40000,camaraza_net_profit:170000,items:[qaLine(0,2),qaLine(1,1)]},
+    {id:'r2',sale_number:451,delivered_at:todayPY+'T14:32:00Z',status:'delivered_paid',sale_type:'direct',
+    product_sale_price:145000,product_cost:80000,reseller_commission:0,camaraza_net_profit:65000,items:[qaLine(2,1)]}],
+  inventory_movements:[{product_id:'a',quantity_delta:1,movement_type:'manual_entry',created_at:todayPY+'T16:00:00Z'}],
+  purchases:[{status:'draft',items:[{product_id:'a',quantity:1}]}],
+  products:stockQA,product_admin_details:stockQA.map(p=>({...p.details,product_id:p.id})),suppliers:[supplierQA]
+}
 export const supabase = { ...operations, from(name) {
+  if(['/admin/ganancias','/admin/reposicion'].includes(location.pathname) && tradeTables[name]){
+    let rows=tradeTables[name]
+    const builder={select:()=>builder,eq:()=>builder,order:()=>builder,in:()=>builder,gte:()=>builder,
+      lt:(field,v)=>{rows=rows.filter(r=>r[field].slice(0,10)<v.slice(0,10));return builder},
+      range:async()=>({data:rows}),then:resolve=>resolve({data:rows})}
+    return builder
+  }
   if(name==='expense_categories') {
     const builder={select:()=>builder,order:()=>builder,eq:()=>Promise.resolve({data:[{id:'cat',name:'Alquiler'}]})}
     return builder
@@ -43,6 +70,11 @@ export const supabase = { ...operations, from(name) {
     return builder
   }}
 }, async rpc(name,args) {
+  if(name==='get_admin_business_report' && location.pathname==='/admin/ganancias') {
+    const current=args.p_to===todayPY
+    return {data:{date_from:args.p_from,date_to:args.p_to,delivered_count:current?2:0,
+      operating_profit:current?235000:0,expenses:current?35000:0,net_profit:current?200000:0}}
+  }
   if(name==='admin_reseller_statistics') {
     const monthly=args.p_period==='month'
     const weekly=args.p_period==='week'
@@ -261,6 +293,35 @@ try {
   }
   for (const width of [320,390,768,1366]) {
     await send('Emulation.setDeviceMetricsOverride',{width,height:860,deviceScaleFactor:1,mobile:width<700})
+    await open('/admin/ganancias')
+    await until("document.querySelector('.dt-result strong')?.textContent.includes('200.000')")
+    assert.equal(await evaluate("document.querySelectorAll('.dt-profit tbody tr').length"),2)
+    assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),'Ganancias '+width)
+    await writeFile(join(profile,'ganancias-'+width+'.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'))
+    await type('.dt-search input','452')
+    await until("document.querySelectorAll('.dt-profit tbody tr').length===1")
+    await click('.dt-period button:nth-child(2)')
+    await until("document.querySelector('.dt-empty')?.textContent.includes('No hubo ventas')")
+    await click('.dt-period button:last-child')
+    await until("document.querySelector('.dt-dates input')")
+    await click('.dt-dates .primary-button')
+    await until("location.search.includes('periodo=custom')")
+    await open('/admin/reposicion')
+    await until("document.querySelectorAll('.dt-group').length===2")
+    assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"),'Reposición '+width)
+    await writeFile(join(profile,'reposicion-'+width+'.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'))
+    await evaluate("(() => { const supplier=document.querySelector('.dt-filters select');supplier.value='sate';supplier.dispatchEvent(new Event('change',{bubbles:true})) })()")
+    await until("document.querySelectorAll('.dt-group').length===1 && document.querySelector('.dt-group h2').innerText.includes('Sate')")
+    assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.dt-summary dd'),n=>n.innerText)"),['3','1','1','75.000 Gs.'])
+    await click('.dt-check input')
+    await until("document.querySelectorAll('.dt-stock tbody tr').length===1")
+    await click('.dt-stamp button')
+    await until("document.querySelector('.dt-stamp button:enabled') && document.querySelector('.dt-check input')?.checked && document.querySelector('.dt-filters select')?.value==='sate'")
+    await click('.dt-group .primary-button')
+    await until("document.querySelector('.mc-purchase-form select')?.value==='sate'")
+    assert.equal(await evaluate("document.querySelector('.mc-purchase-form .ax-sale-item-row input').value"),'1')
+    assert.ok(await evaluate("document.querySelector('.mc-purchase-form').innerText.includes('Mini motosierra') && !document.querySelector('.mc-purchase-form').innerText.includes('Hidrolavadora')"))
+    await press('Escape')
     await open('/admin/revendedores')
     await until("document.querySelector('.rv-value')?.textContent.includes('4.060.000')")
     assert.equal(await evaluate("document.querySelector('.rv-period select').value"),'week')

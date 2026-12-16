@@ -47,6 +47,8 @@ const PurchasesAdmin = lazyNamed(() => import('./pages/admin/PurchasesAdmin'), '
 const PurchaseForm = lazyNamed(() => import('./pages/admin/PurchaseForm'), 'PurchaseForm')
 const PurchaseDetail = lazyNamed(() => import('./pages/admin/PurchaseDetail'), 'PurchaseDetail')
 const ReportsAdmin = lazyNamed(() => import('./pages/admin/ReportsAdmin'), 'ReportsAdmin')
+const ProfitsAdmin = lazyNamed(() => import('./pages/admin/DailyTrade'), 'ProfitsAdmin')
+const RestockAdmin = lazyNamed(() => import('./pages/admin/DailyTrade'), 'RestockAdmin')
 const HelpVideosAdmin = lazyNamed(() => import('./pages/admin/HelpVideosAdmin'), 'HelpVideosAdmin')
 const SocialLinksAdmin = lazyNamed(() => import('./pages/admin/SocialLinksAdmin'), 'SocialLinksAdmin')
 const ResellersAdmin = lazyNamed(() => import('./pages/admin/ResellersAdmin'), 'ResellersAdmin')
@@ -165,6 +167,8 @@ export default function App() {
           <Route path="/admin/compras/nueva" element={<Admin><PurchaseForm /></Admin>} />
           <Route path="/admin/compras/:id" element={<Admin><PurchaseDetail /></Admin>} />
           <Route path="/admin/reportes" element={<Admin><ReportsAdmin /></Admin>} />
+          <Route path="/admin/ganancias" element={<Admin><ProfitsAdmin /></Admin>} />
+          <Route path="/admin/reposicion" element={<Admin><RestockAdmin /></Admin>} />
           <Route path="/admin/ventas" element={<Admin><SalesAdmin /></Admin>} />
           <Route path="/admin/operacion" element={<Admin><DailyOperations /></Admin>} />
           <Route path="/admin/ventas/nueva" element={<Admin><SaleForm /></Admin>} />

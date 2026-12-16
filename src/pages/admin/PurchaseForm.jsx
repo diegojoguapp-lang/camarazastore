@@ -8,12 +8,12 @@ import { findProducts } from '../../lib/catalogSearch'
 import { formatGs, imageFallback } from '../../lib/utils'
 
 
-export function PurchaseForm({onSaved}={}) {
+export function PurchaseForm({onSaved,initialPurchase}={}) {
   const [query,search] = useState('')
   const navigate = useNavigate()
   const [products, setProducts] = useState([])
   const [suppliers, setSuppliers] = useState([])
-  const [form, setForm] = useState(()=>({ supplier_id:'', purchase_date:new Date().toLocaleDateString('sv-SE',{timeZone:'America/Asuncion'}),notes:'',items:[] }))
+  const [form, setForm] = useState(()=>({ supplier_id:'', purchase_date:new Date().toLocaleDateString('sv-SE',{timeZone:'America/Asuncion'}),notes:'',items:[], ...initialPurchase }))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -58,7 +58,7 @@ export function PurchaseForm({onSaved}={}) {
 
   return (
     <div className="admin-page ax-page">
-      {!onSaved&&<AdminPageHeader eyebrow="Compras" title="Nueva compra" description="Revisá el borrador antes de ingresar el stock." actions={<Link className="secondary-button" to="/admin/compras"><ArrowLeft size={16} /> Volver</Link>} />}
+      {!onSaved&&!initialPurchase&&<AdminPageHeader eyebrow="Compras" title="Nueva compra" description="Revisá el borrador antes de ingresar el stock." actions={<Link className="secondary-button" to="/admin/compras"><ArrowLeft size={16} /> Volver</Link>} />}
       {error && <div className="error-box">{error}</div>}
       <form className="ax-sale-form mc-purchase-form" onSubmit={submit}>
         <div className="ax-form-main">

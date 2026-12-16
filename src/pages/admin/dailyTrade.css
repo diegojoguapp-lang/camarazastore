@@ -1,0 +1,99 @@
+.cz-admin .dt-page { font-family:var(--cam-font); font-variant-numeric:tabular-nums; }
+.dt-page :is(.dt-title,.dt-tools,.dt-group>header,.dt-actions,.dt-stamp,.dt-period,.dt-dates) {
+  display:flex; align-items:center; flex-wrap:wrap; gap:12px;
+}
+.dt-page :is(.dt-title,.dt-tools,.dt-group>header) { justify-content:space-between; }
+.cz-admin .dt-title h1 { margin:0; letter-spacing:-.05em; font:700 clamp(30px,3vw,38px)/1.14 var(--cam-font); }
+.dt-stamp span { display:inline-flex; align-items:center; gap:8px; color:var(--muted); }
+.dt-page .dt-period { gap:4px 20px; margin:14px 0 22px; border-bottom:1px solid var(--rule); }
+.dt-period button,.dt-clear {
+  font:600 14px var(--cam-font); color:var(--muted); border:0; background:transparent;
+  padding:12px 0; cursor:pointer; border-bottom:2px solid transparent;
+}
+.dt-period button[aria-pressed=true] { color:var(--pine); border-color:currentColor; }
+.dt-period button:hover,.dt-clear:hover { color:var(--pine); }
+.dt-page .dt-dates,.dt-page .dt-filters { align-items:end; justify-content:start; margin-bottom:20px; }
+.dt-page .dt-dates label,.dt-filters label:first-child { display:grid; gap:6px; color:var(--muted); font-size:13px; }
+.dt-page :is(.dt-search,.dt-filters select,.dt-dates input) {
+  min-height:42px; min-width:0; max-width:100%; font:500 14px var(--cam-font);
+  background:white; border:1px solid var(--edge); border-radius:9px; padding:9px 12px; color:var(--ink);
+}
+.dt-search { width:min(100%,22rem); display:flex; align-items:center; gap:8px; }
+.dt-search:focus-within { outline:2px solid var(--pine); }
+.cz-admin .dt-page .dt-search input { padding:0; outline:0; border:0; min-width:0; width:100%; min-height:0; font:inherit; }
+.dt-check { display:flex; align-items:center; gap:8px; min-height:42px; cursor:pointer; }
+.dt-check input { width:18px; height:18px; accent-color:var(--pine); margin:0; }
+.dt-earnings {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; gap:30px;
+  border:1px solid var(--rule); border-radius:14px; padding:clamp(18px,2.6vw,36px); background:var(--mist);
+}
+.cz-admin .dt-earnings h2,.dt-result p,.dt-group p,.dt-page dl,.dt-page dd,.cz-admin .dt-tools h2,.cz-admin .dt-group h2 { margin:0; }
+.cz-admin .dt-earnings h2 { font:600 16px var(--cam-font); letter-spacing:-.01em; }
+.dt-result strong { display:block; font-size:clamp(30px,3.2vw,50px); letter-spacing:-.055em; margin:6px 0; line-height:1.15; overflow-wrap:anywhere; }
+.dt-page :is(.dt-result p,.dt-group p,.dt-method,.dt-note,.dt-empty) { color:var(--muted); line-height:1.55; font-size:14px; }
+.dt-earnings dl { display:grid; gap:7px; border-left:1px solid var(--edge); padding-left:clamp(20px,3vw,44px); }
+.dt-earnings dl div { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+.dt-earnings dd { text-align:right; font-weight:600; overflow-wrap:anywhere; }
+.dt-earnings .dt-subtotal { border-top:1px solid var(--edge); padding-top:9px; font-weight:650; }
+.dt-page .dt-positive { color:#0b6945; }
+.dt-page .dt-negative,.dt-page [role=alert] { color:#a43122; }
+.dt-page .dt-note { margin:10px 0 28px; font-size:13px; }
+.dt-warning { border-left:3px solid #b58431; padding:9px 12px; background:#fff8ea; }
+.dt-page .dt-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); background:var(--mist); border:1px solid var(--rule); border-radius:12px; padding:20px 0; }
+.dt-summary div { padding:0 clamp(12px,1.6vw,26px); }
+.dt-summary div+div { border-left:1px solid var(--edge); }
+.dt-summary dt { color:var(--muted); font-size:13px; }
+.dt-summary dd { padding-top:4px; font-weight:650; font-size:clamp(19px,1.65vw,26px); letter-spacing:-.035em; overflow-wrap:anywhere; }
+.dt-summary div:nth-child(3) dd,.dt-group p b { color:var(--pine); }
+.dt-method { margin:12px 0 26px; }
+.dt-method summary { cursor:pointer; width:fit-content; font-weight:600; }
+.dt-method p { margin:6px 0; max-width:90ch; }
+.dt-group { margin-block:26px 36px; min-width:0; }
+.dt-group>header p { margin-top:5px; }
+.dt-group textarea { display:block; width:100%; min-height:90px; }
+.dt-page .dt-table { width:100%; border-collapse:collapse; font-size:14px; margin-top:14px; color:var(--ink); background:white; }
+.dt-table :is(th,td) { padding:14px 12px; text-align:right; border-bottom:1px solid var(--rule); vertical-align:middle; }
+.dt-table th { font-weight:600; color:var(--muted); font-size:13px; background:var(--mist); }
+.dt-table :is(td,th):first-child { width:38%; text-align:left; overflow-wrap:anywhere; }
+.dt-table td:not(:first-child) { white-space:nowrap; }
+.dt-table :is(small,time) { font-size:13px; color:var(--muted); }
+.dt-table time { margin-left:10px; }
+.dt-table small { display:block; margin-top:3px; line-height:1.45; }
+.dt-table a { font-weight:600; color:var(--ink); text-decoration:none; }
+.dt-table a:hover { text-decoration:underline; }
+.dt-table a svg { vertical-align:middle; }
+.dt-table a.dt-assign { display:inline-block; color:var(--pine); margin-top:6px; }
+.dt-table tbody tr:hover { background:#fafcfb; }
+.dt-item { display:flex; align-items:center; gap:12px; }
+.dt-item img { width:54px; height:54px; object-fit:contain; border:1px solid var(--rule); border-radius:9px; flex:none; background:white; }
+.dt-item div { min-width:0; }
+.dt-empty { text-align:center; padding:36px 12px; border-block:1px solid var(--rule); }
+@media (max-width:1180px) {
+  .dt-page .dt-table,.dt-table tbody { display:block; }
+  .dt-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .dt-table tr { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:16px 0; gap:12px; border-top:1px solid var(--rule); }
+  .dt-table tr td,.dt-table tr td:first-child { width:auto; text-align:left; padding:0; border:0; }
+  .dt-table td:first-child { grid-column:1/-1; }
+  .dt-table tr td:not(:first-child) { overflow-wrap:anywhere; white-space:normal; }
+  .dt-table td::before { display:block; content:attr(data-label); font-size:12px; color:var(--muted); margin-bottom:2px; }
+}
+@media(max-width:900px) {
+  .dt-earnings { grid-template-columns:minmax(0,1fr); gap:20px; }
+  .dt-earnings dl { border-left:0; border-top:1px solid var(--edge); padding:16px 0 0; }
+  .dt-page .dt-summary { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:16px; }
+  .dt-summary div:nth-child(3) { border-left:0; }
+}
+@media(max-width:640px) {
+  .cz-admin .dt-page .dt-period { display:grid; grid-template-columns:repeat(3,1fr); gap:0 4px; }
+  .dt-period button { height:100%; padding:9px 2px; font-size:13px; }
+  .dt-page .dt-stamp { width:100%; justify-content:space-between; }
+  .dt-page .dt-search,.dt-page .dt-filters label:first-child { width:100%; }
+  .dt-page :is(.dt-search,.dt-filters select,.dt-dates input) { font-size:16px; }
+  .dt-page .dt-actions { width:100%; gap:8px; }
+  .dt-page .dt-actions button { padding:8px; flex:1; min-height:46px; }
+  .dt-table tr { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .dt-profit tr td:last-child { grid-column:1/-1; }
+  .dt-page .dt-earnings dl { font-size:13px; }
+  .dt-page .dt-dates label { width:100%; }
+  .dt-page .dt-dates input { width:100%; }
+}

@@ -4,7 +4,7 @@ import {
   ArrowUpRight, Banknote, BookOpen, Boxes, Building2, ChartNoAxesColumnIncreasing,
   ChevronRight, CircleDollarSign, ClipboardList, CreditCard, GalleryHorizontal,
   LayoutDashboard, LockKeyhole, LogOut, Menu, PackageSearch, ReceiptText, Search,
-  Share2, ShoppingBag, Store, Tags, Truck, UserRound, Users, Video, X
+  PackagePlus, Share2, ShoppingBag, Store, Tags, TrendingUp, Truck, UserRound, Users, Video, X
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { ApplicationDot, ApplicationNoticeProvider } from './ApplicationNotice'
@@ -29,12 +29,14 @@ const groups = [
   ['Mercadería', [
     ['/admin/productos', 'Productos', Boxes],
     ['/admin/inventario', 'Inventario', PackageSearch],
+    ['/admin/reposicion', 'Reposición', PackagePlus],
     ['/admin/compras', 'Compras', ShoppingBag],
     ['/admin/proveedores', 'Proveedores', Building2]
   ]],
   ['Finanzas', [
     ['/admin/finanzas', 'Cuentas', Banknote],
     ['/admin/finanzas?vista=movimientos', 'Movimientos', ClipboardList],
+    ['/admin/ganancias', 'Ganancias', TrendingUp],
     ['/admin/facturacion', 'Facturación', ReceiptText],
     ['/admin/meta-mensual', 'Meta mensual', ChartNoAxesColumnIncreasing],
     ['/admin/gastos', 'Gastos', BookOpen],
