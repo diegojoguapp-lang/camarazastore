@@ -5,6 +5,7 @@ import {
   CircleDollarSign, PackageCheck, Plus, ReceiptText, RefreshCw, Search, SearchX, X
 } from 'lucide-react'
 import { getDailyOperations, operationRpc } from '../../lib/operationApi'
+import { updateSaleStatus } from '../../lib/adminSalesApi'
 import { businessDate, orderCode, shiftDate } from '../../lib/operationDates'
 import { customerName, dayTotals, filterOrders, groups, matchesGroup, orderAmounts } from '../../lib/dailyOrders'
 import { formatGs } from '../../lib/utils'
@@ -151,25 +152,35 @@ export function DailyOperations() {
     return invalidate
   }, [load, invalidate])
 
-  async function act(args) {
+  async function act(args, onError) {
     if (pending.current || loading || !current) return
     pending.current = true
     const token = generation.current
     setBusy(true)
     setError('')
     setMessage('')
+    const next = args.p_next_status
     try {
-      await operationRpc('admin_operate_sale_v2', { p_sale_id: current.id, p_expected_status: current.status, ...args })
+      if (next === 'cancelled') {
+        const result = await updateSaleStatus(current.id, next, args)
+        if (result.id !== current.id || result.status !== next) {
+          throw new Error('No se pudo confirmar la cancelación. Actualizá los pedidos para verificar el estado.')
+        }
+      } else {
+        await operationRpc('admin_operate_sale_v2', { p_sale_id: current.id, p_expected_status: current.status, ...args })
+      }
       if (token !== generation.current) return
-      const next = args.p_next_status
       const keepGroup = !next || matchesGroup({ ...current, status: next }, group)
       changeView({ selected: current.id, group: keepGroup ? group : 'all', inspect: next !== 'delivered_paid' })
-      const text = next === 'delivered_paid' ? 'Entregado y cobrado' : next === 'out_for_delivery' ? 'En reparto'
+      const text = next === 'cancelled' ? 'Pedido cancelado' : next === 'delivered_paid' ? 'Entregado y cobrado' : next === 'out_for_delivery' ? 'En reparto'
         : args.p_contacted ? 'Cliente contactado' : 'Contacto pendiente'
       setMessage(orderCode(current) + ' · ' + text)
       await load()
     } catch (err) {
-      if (token === generation.current) setError(err.message || 'No se pudo actualizar el pedido.')
+      if (token === generation.current) {
+        const showError = onError || setError
+        showError(err.message || 'No se pudo actualizar el pedido.')
+      }
     } finally {
       pending.current = false
       setBusy(false)

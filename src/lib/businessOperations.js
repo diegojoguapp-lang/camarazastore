@@ -5,9 +5,9 @@ export function canCollectPickup(sale) {
 }
 
 export const cancellationReasons = [
-  ['customer_changed_mind', 'Cliente se arrepintio'],
-  ['no_response', 'Cliente no respondio'],
-  ['delivery', 'Delivery'],
+  ['customer_changed_mind', 'El cliente se arrepintió'],
+  ['no_response', 'El cliente no respondió'],
+  ['delivery', 'Problema con el envío'],
   ['price', 'Precio'],
   ['not_available', 'No estaba disponible'],
   ['order_error', 'Error en el pedido'],
@@ -16,7 +16,7 @@ export const cancellationReasons = [
 ]
 
 export function cancellationLabel(reason) {
-  return cancellationReasons.find(([code]) => code === reason)?.[1] || 'Sin motivo historico'
+  return cancellationReasons.find(([code]) => code === reason)?.[1] || 'Sin motivo registrado'
 }
 
 export function saleCode(sale) {

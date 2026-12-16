@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowUpRight, CheckCircle2, CircleX, MessageCircle, Store, Truck } from 'lucide-react'
 import { canCollectPickup } from '../../lib/businessOperations'
-import { customerName, customerPhone, groups, orderAmounts, orderGroup } from '../../lib/dailyOrders'
+import { customerName, customerPhone, groups, matchesGroup, orderAmounts, orderGroup } from '../../lib/dailyOrders'
+import { CancellationSummary, CancelOrderDialog } from './DailyCancellation'
 import { formatDatePy } from '../../lib/dateUtils'
 import { customerWhatsApp, orderCode } from '../../lib/operationDates'
 import { fulfillmentTypeLabel, paymentMethodLabel } from '../../lib/salesConstants'
@@ -98,7 +99,7 @@ export function DailyOrderDetail({ sale, back, act, disabled, saving }) {
   const close = () => setPanel('')
   const confirmLabel = due ? 'Confirmar entrega y cobro' : 'Confirmar entrega'
   return <aside className="day-detail" aria-label="Detalle del pedido" onKeyDown={e => {
-    if (e.key === 'Escape' && !disabled) { if (panel) close(); else back() }
+    if (e.key === 'Escape' && panel !== 'cancel' && !disabled) { if (panel) close(); else back() }
   }}>
     <button className="day-back" onClick={back} disabled={saving}><ArrowLeft /> Volver a pedidos</button>
     <div className="day-pair">
@@ -133,14 +134,15 @@ export function DailyOrderDetail({ sale, back, act, disabled, saving }) {
           {saving ? 'Guardando…' : 'Confirmar y entregar'}
         </button>
       </div>
-    </section> : !panel && <div className="day-actions">
+    </section> : panel !== 'chat' && <div className="day-actions">
       {sale.status === 'confirmed' && <label className="op-contact">
         <input type="checkbox" checked={Boolean(sale.customer_contacted_at)} disabled={disabled}
           onChange={e => act({ p_contacted: e.target.checked })} /> Cliente contactado
       </label>}
-      {done || cancelled ? <div className={done ? 'day-completed' : 'day-void'}>
-        {done ? <><CheckCircle2 /> Entregado y cobrado</> : <><CircleX /> Pedido cancelado</>}
-      </div> : canCollectPickup(sale) ?
+      {done ? <>
+        <div className="day-completed"><CheckCircle2 /> Entregado y cobrado</div>
+        <Link className="day-link day-text-link" to={to} state={{ fromOperations: true }}>Gestionar devolución en Ventas <ArrowUpRight /></Link>
+      </> : cancelled ? <CancellationSummary sale={sale}/> : canCollectPickup(sale) ?
         <Link className="day-link day-primary" to={'/admin/caja?pedido=' + sale.sale_number}><Store /> Cobrar en Caja</Link>
         : route ? <button className="day-primary op-next" disabled={disabled} onClick={() => setPanel('confirm')}><CheckCircle2 /> {confirmLabel}</button>
         : !pickup && sale.status === 'confirmed' ?
@@ -148,6 +150,9 @@ export function DailyOrderDetail({ sale, back, act, disabled, saving }) {
             <Truck /> {saving ? 'Guardando…' : 'Enviar a reparto'}
           </button>
           : <Link className="day-link day-primary" to={to} state={{ fromOperations: true }}>Gestionar en el pedido <ArrowUpRight /></Link>}
+      {matchesGroup(sale, 'pending') && <button className="day-cancel" aria-haspopup="dialog"
+        disabled={disabled} onClick={()=>setPanel('cancel')}><CircleX/> Cancelar pedido</button>}
     </div>}
+    {panel === 'cancel' && <CancelOrderDialog sale={sale} act={act} close={close} saving={saving}/>}
   </aside>
 }

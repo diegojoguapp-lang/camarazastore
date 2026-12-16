@@ -1,5 +1,6 @@
 import { customerWhatsApp, orderCode } from './operationDates.js'
 import { matchesWords } from './recordSearch.js'
+import { cancellationReasons } from './businessOperations.js'
 
 export const groups = {
   all: 'Todos', pending: 'Pendientes', coordinate: 'Por coordinar', pickup: 'Para retirar',
@@ -17,6 +18,19 @@ export function matchesGroup(sale, key) {
   if (key === 'all') return true
   if (key === 'pending') return ['confirmed', 'preparing', 'out_for_delivery'].includes(sale.status)
   return orderGroup(sale) === key
+}
+
+export const missedPickup = 'No pasó a retirar el pedido'
+
+export function dailyCancellation(sale, reason, note) {
+  if (!matchesGroup(sale, 'pending')) return null
+  const detail = note.trim()
+  // El informe agrupa los motivos libres en «Otro» y el pedido conserva el detalle.
+  if (reason === 'missed_pickup' && sale.fulfillment_type === 'pickup') {
+    return { cancellation_reason: 'other', notes: [missedPickup, detail].filter(Boolean).join('. ') }
+  }
+  if (!cancellationReasons.some(([code]) => code === reason) || (reason === 'other' && !detail)) return null
+  return { cancellation_reason: reason, notes: detail }
 }
 
 export function orderAmounts(sale) {

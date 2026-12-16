@@ -36,6 +36,7 @@ export async function getDailyOperations(date) {
   for (let offset = 0; ; offset += 200) {
     const { data, error } = await supabase.from('sales').select(`id,sale_number,operation_date,status,created_at,customer_contacted_at,delivery_schedule,financial_income_movement_id,amount_received,payment_timing,
       customer_name_snapshot,customer_phone_snapshot,delivery_city,fulfillment_type,sale_type,is_wholesale,product_name_snapshot,
+      cancellation_reason,cancellation_note,cancelled_at,
       product_sale_price,delivery_charged,total_collected,payment_method,financial_account_id,cash_tendered_amount,register_origin,register_transfer_amount,
       customer:customers(full_name,phone),account:financial_accounts(name),reseller:profiles(full_name),
       items:sale_items(id,sort_order,quantity,product_name_snapshot,unit_sale_price,line_subtotal)`)

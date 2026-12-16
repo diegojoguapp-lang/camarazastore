@@ -8,11 +8,22 @@ const bank={...account,id:'a2',name:'Banco',account_type:'bank',is_cash_account:
 const product={id:'p1',name:'Drone con camara',brand:'Camaraza',model:'V2',main_image_url:'/demo-ecopower.png',stock_quantity:10,reserved_stock_quantity:2,wholesale_price:100000,suggested_price:150000,cost_price:80000,admin_details:{sku:'DR-01',retail_price:150000}};
 const balances={estimated:50000,available:50000,liquidating:25000,paid:150000,pending_adjustments:0};
 let rows=['confirmed','out_for_delivery','delivered_paid'].map((status,i)=>({id:'s'+i,sale_number:i+1,status,operation_date:day,customer_name_snapshot:'Cliente de prueba',customer_phone_snapshot:'0981123456',customer_name:'Cliente de prueba',delivery_city:'Asuncion',fulfillment_type:'delivery',sale_type:'reseller',product_name_snapshot:product.name,product_sale_price:150000,delivery_charged:20000,total_collected:170000,payment_method:'cash',financial_account_id:'a1',account:{name:'Efectivo'},cash_tendered_amount:200000,customer_contacted_at:null,main_image_url:product.main_image_url,reseller_commission:50000,items:[{id:'i'+i,sort_order:0,quantity:1,product_name_snapshot:product.name,product}]}));
+if(sessionStorage.getItem('qa-daily-pickup')) {
+  Object.assign(rows[0],{fulfillment_type:'pickup',sale_type:'direct',status:'preparing',customer_name_snapshot:'Cliente con nombre largo para una prueba de retiro en el local'});
+  rows[1].amount_received=20000;
+}
 window.__calls=[];
 const tables={sales:rows,profiles:[profile],business_settings:[{id:true,default_cash_account_id:'a1',default_transfer_account_id:'a2'}],financial_movements:[],cash_sessions:[]};
 export const supabase={auth:{getUser:async()=>({data:{user:{id:'r1'}}}),getSession:async()=>({data:{session:{user:{id:'r1'}}}}),signOut:async()=>({})},
 from(name){ let data=tables[name]||[];let single=false;const builder=new Proxy({}, {get(_,method){if(method==='then')return resolve=>resolve({data:single?data[0]||null:data,error:null});return (...args)=>{if(method==='eq')data=data.filter(r=>r[args[0]]===args[1] || name==='profiles');if(method==='in')data=data.filter(r=>args[1].includes(r[args[0]]));if(method==='range')data=data.slice(args[0],args[1]+1);if(method==='single'||method==='maybeSingle')single=true;return builder}}});return builder},
 async rpc(name,p={}){window.__calls.push({name,p});
+if(name==='admin_cancel_sale'){
+  if(window.__refuseCancel)return {error:{message:'El pedido cambió en otra ventana.'}};
+  const row=rows.find(r=>r.id===p.p_sale_id);
+  if(!row || !p.p_reason || row.status==='delivered_paid')return {error:{message:'No se puede cancelar este pedido.'}};
+  Object.assign(row,{status:'cancelled',cancellation_reason:p.p_reason,cancellation_note:p.p_note,cancelled_at:new Date().toISOString()});
+  return {data:[{id:row.id,status:row.status}]}
+}
 if(name==='get_my_operation_home_v2')return {data:{today:{rows,total:rows.length},balances,weeks:[{start_date:'2026-09-07',orders:3,delivered:1,sales:150000,commission:50000},{start_date:'2026-08-31',orders:5,delivered:4,sales:600000,commission:200000}]}};
 if(name==='get_my_operation_sales_v2')return {data:{rows:rows.filter(r=>!p.p_status||r.status===p.p_status),total:rows.length}};
 if(name==='get_my_commission_balances_v2')return {data:balances};

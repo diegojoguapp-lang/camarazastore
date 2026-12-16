@@ -20,7 +20,7 @@
 }
 .op-page .day-primary:hover { background:#902f22; }
 .op-page :where(.day-heading,.day-date,.day-date label,.day-progress,.day-progress span,.day-stats>div>span,.day-tools,
-  .cz-op-filter,.day-pair,.day-pay,.day-client,.day-dest,.op-contact,.day-buttons,.day-notice,.day-footer,.day-completed,.day-void) {
+  .cz-op-filter,.day-pair,.day-pay,.day-client,.day-dest,.op-contact,.day-buttons,.day-notice,.day-footer,.day-completed,.day-void h3) {
   display:flex; gap:9px; align-items:center;
 }
 .op-page :is(.day-stats,.day-queue,.day-detail) { border:1px solid var(--cam-line); background:white; border-radius:12px; }
@@ -118,6 +118,32 @@
 .op-page .op-contact input { width:17px; height:17px; accent-color:var(--cam-accent); }
 .op-page .day-actions .day-primary { font-size:14px; min-height:44px; }
 .day-completed,.day-void { padding:12px; justify-content:center; border-radius:8px; font-weight:650; }
+.op-page .day-void { display:grid; gap:6px; font-size:13px; font-weight:480; }
+.op-page .day-void h3,.op-page .day-void b { color:var(--cam-ink); }
+.op-page .day-void small { margin:0; }
+.day-reason { white-space:pre-wrap; }
+.op-page .day-actions .day-cancel { color:var(--cam-accent); min-height:40px; }
+.op-page .day-actions .day-cancel:hover { background:var(--day-wash); }
+.op-page .day-cancel-dialog {
+  width:min(430px,calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:0; margin:auto;
+  color:var(--cam-ink); background:white; border:1px solid var(--cam-line); border-radius:14px;
+  box-shadow:0 15px 60px #18251d26; overflow:auto; overscroll-behavior:contain;
+}
+.day-cancel-dialog::backdrop { background:rgb(18 25 19 / .48); }
+.op-page .day-cancel-dialog form { padding:clamp(14px,4vw,22px); display:grid; gap:14px; font-size:14px; }
+.op-page .day-cancel-dialog h2 { line-height:1.3; font-size:19px; }
+.day-cancel-order { padding:12px; display:grid; gap:4px; background:var(--cam-panel); border-radius:9px; }
+.day-cancel-dialog fieldset { margin:0; padding:0; border:none; display:grid; gap:14px; }
+.day-cancel-dialog label { display:grid; gap:6px; font-weight:610; }
+.op-page .day-cancel-dialog :is(select,textarea) {
+  margin:0; width:100%; min-height:43px; font:450 16px/1.35 var(--cam-font); padding:9px;
+  background:white; color:inherit; border:1px solid var(--cam-line); border-radius:7px; resize:vertical;
+}
+.op-page .day-cancel-dialog button { min-height:44px; }
+.op-page .day-cancel-dialog button:disabled { opacity:.5; cursor:not-allowed; }
+.op-page .day-cancel-error,.op-page .day-payment-warning { padding:10px; border-radius:8px; font-size:13px; color:var(--cam-accent); background:var(--day-wash); }
+.op-page .day-payment-warning { display:flex; gap:8px; color:#724308; background:#fff2d8; }
+.day-payment-warning svg { margin-top:2px; }
 .day-block { display:grid; gap:12px; background:var(--cam-paper); padding:12px; border-radius:9px; font-size:13px; border:1px solid var(--cam-line); }
 .day-block label { display:grid; gap:7px; font-weight:620; }
 .op-page .day-block textarea { width:100%; background:white; padding:9px; border:1px solid var(--cam-line); border-radius:7px; resize:vertical; font-weight:450; }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dayTotals, filterOrders, matchesGroup, orderAmounts, orderGroup } from '../src/lib/dailyOrders.js'
+import { dailyCancellation, dayTotals, filterOrders, matchesGroup, orderAmounts, orderGroup } from '../src/lib/dailyOrders.js'
 
 const sample = {
   sale_number: 194, status: 'confirmed', total_collected: '375000.00', delivery_charged: 35000,
@@ -32,6 +32,23 @@ test('estado de entrega y cobro son independientes', () => {
   assert.equal(matchesGroup({ ...sample, status: 'cancelled' }, 'pending'), false)
   assert.equal(matchesGroup({ ...sample, status: 'cancelled' }, 'cancelled'), true)
   assert.equal(matchesGroup({ ...sample, status: 'preparing' }, 'pending'), true)
+})
+
+test('cancelar requiere un motivo válido y conserva la explicación para retiros y envíos', () => {
+  for (const status of ['confirmed','preparing','out_for_delivery']) {
+    const order = { ...sample, status, fulfillment_type:'delivery' }
+    assert.equal(dailyCancellation(order,'','nota'),null)
+    assert.equal(dailyCancellation(order,'other','   '),null)
+    assert.equal(dailyCancellation(order,'missed_pickup',''),null)
+    assert.deepEqual(dailyCancellation(order,'no_response','  Dos intentos  '),
+      { cancellation_reason:'no_response', notes:'Dos intentos' })
+  }
+  const pickup = { ...sample, fulfillment_type:'pickup' }
+  assert.deepEqual(dailyCancellation(pickup,'missed_pickup','Se esperó hasta el cierre'),
+    { cancellation_reason:'other', notes:'No pasó a retirar el pedido. Se esperó hasta el cierre' })
+  for (const status of ['delivered_paid','returned','cancelled']) {
+    assert.equal(dailyCancellation({ ...pickup, status },'price',''),null)
+  }
 })
 
 test('búsqueda por celular local, pedido, ciudad y segundo producto sin alterar el orden original', () => {
