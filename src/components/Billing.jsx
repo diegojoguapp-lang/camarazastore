@@ -133,9 +133,9 @@ export function BillingDialog({number,close,changed}) {
   }
   const cancel=()=>{if(!busy)close()}
   return createPortal(<>
-    <dialog ref={ref} className="bill bill-dialog cam-workspace" aria-labelledby="bill-title" onCancel={e=>{e.preventDefault();cancel()}}>
+    <dialog ref={ref} className={'bill bill-dialog cam-workspace'+(changed?' bill-desk-dialog':'')} aria-labelledby="bill-title" onCancel={e=>{e.preventDefault();cancel()}}>
       <header><div><small>{demo?'Ejemplo sin venta':'Pedido '+number} · Pruebas</small>
-        <h2 id="bill-title">{issued?'Comprobante de prueba':'Datos de facturación'}</h2></div>
+        <h2 id="bill-title">{issued?'Comprobante de prueba':changed&&doc?.canSimulate?'Preparar simulación':'Datos de facturación'}</h2></div>
         <button type="button" aria-label="Cerrar facturación" onClick={cancel}><X size={22}/></button>
       </header>
       <div className="bill-body">

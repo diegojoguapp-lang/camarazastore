@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronRight, Download, FileText, Search } from 'lucide-react'
+import { Check, FilePlus2, FlaskConical, Percent, ReceiptText, Store } from 'lucide-react'
 import { BillingDialog, Identity, RatePicker, billing } from '../../components/Billing'
-import { localMonth, exportRows, rateName, statusName, summarize } from '../../lib/billing'
-import { formatGs } from '../../lib/utils'
-import { formatDateTimePy } from '../../lib/dateUtils'
+import { localMonth, rateName } from '../../lib/billing'
 import { matchesWords } from '../../lib/recordSearch'
+import { supabase } from '../../lib/supabase'
+import { BillingPeriod, BillingSales, BillingSearch, filteredSales } from './BillingSales'
+import { ProductPhoto } from './BillingPreview'
+import './billingDesk.css'
 
 function Issuer({initial}) {
   const [form,edit]=useState(initial)
@@ -19,22 +21,52 @@ function Issuer({initial}) {
     try {edit(await billing('configure',{...form,type:'ruc'}));say('Emisor guardado para nuevas pruebas.')}
     catch(e) {fail(e.message)} finally {lock(false)}
   }
-  return <form className="bill-settings" onSubmit={save}>
+  return <div className="bf-issuer">
+  <form className="bill-settings bf-surface" onSubmit={save}>
     <fieldset disabled={busy}>
-      <h2>Datos del emisor</h2>
+      <div><h2>Datos del emisor</h2><p>Se usarán en los próximos comprobantes de prueba.</p></div>
       <Identity value={form} change={change} issuer/>
       <label>Dirección del local<input required minLength={4} maxLength={200} value={form.address||''} onChange={e=>change({...form,address:e.target.value})}/></label>
       <div className="bill-actions">{[['branch','Establecimiento'],['point','Punto de expedición']].map(([key,label])=>
         <label key={key}>{label}<input inputMode="numeric" required maxLength={3} pattern="[0-9]{3}" placeholder="Ej. 001" value={form[key]||''} onChange={e=>change({...form,[key]:e.target.value})}/></label>)}</div>
       <small>Usá los códigos declarados para el local. Nunca ingreses contraseñas, certificados ni el código de seguridad del contribuyente acá.</small>
       {note && <p role="status">{note}</p>}{error && <p role="alert">{error}</p>}
-      <button className="bill-main">Guardar emisor</button>
+      <button className="bf-primary"><Check/>Guardar emisor de prueba</button>
     </fieldset>
   </form>
+  <section className="bf-surface">
+    <h2>Encabezado del comprobante</h2>
+    <div className="bf-well"><article className="bf-receipt">
+      <strong className="bf-brand">Camaraza<span>.</span></strong>
+      <h3>{form.name||'Emisor pendiente de configurar'}</h3>
+      <p>RUC {form.document||'pendiente'}</p><p>{form.address}</p>
+      <p>Establecimiento {form.branch||'–'} · Punto {form.point||'–'}</p>
+    </article></div>
+  </section>
+  </div>
 }
 
-function Finder({value,change,label}) {
-  return <label className="bill-search"><Search size={18}/><input type="search" aria-label={label} placeholder={label} value={value} onChange={e=>change(e.target.value)}/></label>
+const batchSize=40
+
+function RateRows({ products, ids, mark }) {
+  const [photos,setPhotos]=useState({})
+  const keys=products.map(p=>p.id).join(',')
+  useEffect(()=>{
+    if (!keys) return
+    const request=new AbortController()
+    async function load() {
+      const {data}=await supabase.from('products').select('id,main_image_url')
+        .in('id',keys.split(',')).abortSignal(request.signal)
+      if (data&&!request.signal.aborted) setPhotos(Object.fromEntries(data.map(p=>[p.id,p.main_image_url])))
+    }
+    const timer=setTimeout(()=>load().catch(()=>{}),160)
+    return ()=>{clearTimeout(timer);request.abort()}
+  },[keys])
+  return products.map(p=><label className="bf-rate" key={p.id}>
+    <input type="checkbox" checked={ids.includes(p.id)} onChange={e=>mark(e.target.checked?[...ids,p.id]:ids.filter(id=>id!==p.id))}/>
+    <ProductPhoto url={photos[p.id]}/>
+    <span>{p.name}<small>{p.model}</small></span><b className={p.rate==null?'bf-warning':''}>{rateName(p.rate)}</b>
+  </label>)
 }
 
 function ProductRates({initial,focus,reset}) {
@@ -47,6 +79,7 @@ function ProductRates({initial,focus,reset}) {
   const [note,say]=useState('')
   const [error,fail]=useState('')
   const visible=rows.filter(r=>(!focus||r.id===focus)&&(!pending||r.rate==null)&&matchesWords(r.name+' '+(r.model||''),query))
+  const [limit,show]=useState(batchSize)
   const checked=visible.length>0 && visible.length===ids.length
   function mark(next) {select(next);say('');fail('')}
   async function assign() {
@@ -56,45 +89,42 @@ function ProductRates({initial,focus,reset}) {
     try {
       const result=await billing('assign',{ids,rate:rate??'unset'})
       set(rows.map(r=>ids.includes(r.id)?{...r,rate}:r))
-      select([]);say('Productos actualizados · '+result.count)
+      select([]);show(batchSize);say('Productos actualizados · '+result.count)
     } catch(e){fail(e.message)} finally {lock(false)}
   }
-  return <>
-    <p>Los precios ya incluyen IVA. Confirmá las tasas con tu contador. Esta selección no modifica precios ni pruebas guardadas.</p>
-    <fieldset className="bill-filter" disabled={busy}>
+  return <section className="bf-catalog bf-surface">
+    <div className="bf-description">
+      <h2>IVA por producto</h2>
+      <p>Los precios ya incluyen IVA. Confirmá las tasas con tu contador. Los cambios mantienen los precios y las pruebas guardadas.</p>
+    </div>
+    <fieldset className="bf-tools" disabled={busy}>
       {focus?<button onClick={reset}>Ver todos los productos</button>:<>
-        <Finder label="Producto o modelo" value={query} change={v=>{search(v);mark([])}}/>
-        <label className="bill-check"><input type="checkbox" checked={pending} onChange={e=>{filter(e.target.checked);mark([])}}/>Sin tasa · {rows.filter(r=>r.rate==null).length}</label>
+        <BillingSearch label="Producto o modelo" value={query} change={v=>{search(v);mark([]);show(batchSize)}}/>
+        <label className="bill-check"><input type="checkbox" checked={pending} onChange={e=>{filter(e.target.checked);mark([]);show(batchSize)}}/>Sin tasa ({rows.filter(r=>r.rate==null).length})</label>
       </>}
       <RatePicker label="Tasa de la selección" value={rate} change={change}/>
-      <button className="bill-main" onClick={assign} disabled={!ids.length||ids.length>500}>Aplicar a {ids.length}</button>
+      <button className="bf-primary" onClick={assign} disabled={!ids.length||ids.length>500}>Aplicar a {ids.length}</button>
     </fieldset>
     {error && <p role="alert">{error}</p>}{note && <p role="status">{note}</p>}
-    {visible.length>500 && <small>Filtrá para seleccionar hasta 500 productos a la vez.</small>}
+    {visible.length>500 && <p>Filtrá para seleccionar hasta 500 productos a la vez.</p>}
     {visible.length ? <fieldset className="bill-rates" disabled={busy}>
-      <label className="bill-check"><input type="checkbox" disabled={visible.length>500} checked={checked} onChange={()=>mark(checked?[]:visible.map(p=>p.id))}/>Seleccionar visibles · {visible.length}</label>
-      {visible.map(p=><label className="bill-check" key={p.id}>
-        <input type="checkbox" checked={ids.includes(p.id)} onChange={e=>mark(e.target.checked?[...ids,p.id]:ids.filter(id=>id!==p.id))}/>
-        <span>{p.name}<small>{p.model}</small></span><b>{rateName(p.rate)}</b></label>)}
-    </fieldset>:<p>No hay productos para esta selección.</p>}
-  </>
+      <label className="bill-check"><input type="checkbox" disabled={visible.length>500} checked={checked} onChange={()=>mark(checked?[]:visible.map(p=>p.id))}/>Seleccionar todos los resultados ({visible.length})</label>
+      {Array.from({length:Math.ceil(Math.min(limit,visible.length)/batchSize)},(_,i)=>
+        <RateRows key={i} products={visible.slice(i*batchSize,(i+1)*batchSize)} ids={ids} mark={mark}/>)}
+      {visible.length>limit&&<button className="bf-more" onClick={()=>show(limit+batchSize)}>Ver más productos</button>}
+    </fieldset>:<p className="bf-empty">No hay productos para esta selección.</p>}
+  </section>
 }
 
-function download(rows,month) {
-  const a=document.createElement('a')
-  a.href=URL.createObjectURL(new Blob([exportRows(rows)],{type:'text/csv;charset=utf-8'}))
-  a.download='pruebas-camaraza-'+month+'.csv'
-  a.click()
-  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
-}
+const tabs=[['list','Comprobantes',ReceiptText],['rates','IVA por producto',Percent],['settings','Emisor',Store]]
+const initialView={query:'',status:'',selected:null,detail:false}
 
 export function BillingAdmin() {
   const [params,route]=useSearchParams()
   const focus=params.get('producto')
   const [tab,switchTo]=useState(focus?'rates':'list')
   const [month,period]=useState(localMonth)
-  const [query,search]=useState('')
-  const [status,filter]=useState('')
+  const [view,change]=useState(initialView)
   const [number,open]=useState(null)
   const [revision,refresh]=useState(0)
   const [data,set]=useState(null)
@@ -108,43 +138,31 @@ export function BillingAdmin() {
     return ()=>{active=false}
   },[key,month,tab])
   const ready=data?.key===key
-  const rows=(ready && tab==='list'?data.result:[]).filter(r=>(!status||r.status===status)&&matchesWords([r.name,r.number,r.channel].join(' '),query))
-  const stats=summarize(rows)
-  return <main className="admin-page ax-page cam-workspace bill bill-admin">
+  const sales=ready&&tab==='list'?data.result:[]
+  const rows=filteredSales(sales,view)
+  function setMonth(value) {period(value);change(initialView);fail('')}
+  function showTab(id) {
+    fail('');switchTo(id);change({...view,detail:false})
+    if(focus)route({})
+  }
+  return <section className="cam-workspace bill-admin">
     <div className="bill-heading">
-      <div><h1>Facturación</h1><p>Simulaciones · Sin validez fiscal ni envío al SIFEN</p></div>
-      <button className="bill-main" onClick={()=>open(0)}><FileText size={18}/>Probar con un ejemplo</button>
+      <div className="bf-intro">
+        <div><h1>Facturación</h1><span><FlaskConical/>Modo de prueba</span></div>
+        <p>Sin validez fiscal ni envío al SIFEN.</p>
+      </div>
+      <div className="bf-actions">
+        {tab==='list'&&<BillingPeriod month={month} change={setMonth} rows={rows}/>}
+        <button className="bf-primary bf-example" onClick={()=>open(0)}><FilePlus2/>Probar ejemplo</button>
+      </div>
     </div>
     <nav className="bill-tabs" aria-label="Facturación">
-      {Object.entries({list:'Comprobantes',rates:'IVA por producto',settings:'Emisor'}).map(([id,name])=>
-        <button key={id} aria-pressed={tab===id} onClick={()=>{fail('');switchTo(id);if(focus)route({})}}>{name}</button>)}
+      {tabs.map(([id,label,Icon])=><button key={id} aria-pressed={tab===id} onClick={()=>showTab(id)}><Icon/>{label}</button>)}
     </nav>
     {error?<p role="alert">{error} <button onClick={()=>{fail('');update()}}>Reintentar</button></p>:
       !ready?<p role="status">Cargando…</p>:tab==='settings'?<Issuer initial={data.result}/>:tab==='rates'?
-      <ProductRates initial={data.result} focus={focus} reset={()=>route({})} key={focus||'all'}/>:<>
-        <div className="bill-filter">
-          <label>Mes del cobro<input type="month" value={month} onChange={e=>{if(e.target.value)period(e.target.value)}}/></label>
-          <Finder label="Venta, cliente o canal" value={query} change={search}/>
-          <label>Estado<select value={status} onChange={e=>filter(e.target.value)}><option value="">Todos</option>
-            {Object.entries(statusName).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
-          <button disabled={!rows.length} onClick={()=>download(rows,month)}><Download size={17}/>Exportar CSV</button>
-        </div>
-        <div className="bill-stats">
-          <div>Sin simular<strong>{stats.pending}</strong></div>
-          <div>Pruebas vigentes<strong>{stats.active}</strong></div>
-          <div>Importe simulado<strong>{formatGs(stats.amount)}</strong></div>
-          <div>IVA incluido<strong>{formatGs(stats.tax)}</strong></div>
-        </div>
-        <small>Ventas del período seleccionado. Los importes excluyen las pruebas anuladas y con crédito total.</small>
-        {rows.length?<div className="bill-rows">
-          {rows.map(r=><button key={r.number} onClick={()=>open(r.number)}>
-            <span><b>#{r.number}</b><small>{formatDateTimePy(r.date)}</small></span>
-            <span><b>{r.name}</b><small>{r.channel}{r.saleStatus!=='delivered_paid'?' · Revisar venta':''}</small></span>
-            <span data-status={r.status}>{statusName[r.status]}</span>
-            <b>{formatGs(r.total)}</b><ChevronRight size={18}/>
-          </button>)}
-        </div>:<p className="bill-empty">No hay ventas para esta selección.</p>}
-      </>}
+      <ProductRates initial={data.result} focus={focus} reset={()=>route({})} key={focus||'all'}/>:
+      <BillingSales sales={sales} rows={rows} view={view} change={change} open={open} month={month} setMonth={setMonth}/>}
     {number!==null && <BillingDialog number={number} close={()=>open(null)} changed={update}/>}
-  </main>
+  </section>
 }
