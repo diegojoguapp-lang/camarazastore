@@ -1,0 +1,37 @@
+.bill-admin .bill-tabs { flex-wrap:wrap; }
+.sf-layout { display:grid; grid-template-columns:minmax(0, .95fr) minmax(0, 1.2fr); align-items:start; max-width:1160px; gap:20px; }
+.sf-layout :is(.sf-row,.sf-block),.sf-review section { padding:18px 21px; }
+.bill-admin button.sf-row {
+  width:100%; border:0; border-radius:0; border-bottom:1px solid var(--bf-line); justify-content:flex-start;
+  white-space:normal; text-align:left; gap:13px;
+}
+.sf-row span { flex:1; overflow-wrap:anywhere; }
+.sf-layout :is(.sf-row,.sf-block) small { font-size:13px; margin-top:4px; }
+.bill-admin .sf-row svg:first-child { width:21px; height:21px; color:#976220; }
+.bill-admin .sf-row svg.sf-ok { color:#18714a; }
+.sf-block h3 { display:flex; align-items:center; gap:10px; }
+.sf-row + .sf-block,.sf-review section { background:#f1f5f1; }
+.bill-admin :is(.sf-block,.sf-layout form) p { font-size:13.5px; margin:6px 0; }
+.sf-layout :is(summary,a) { display:block; margin-top:10px; cursor:pointer; font-weight:630; color:#22533c; text-decoration:underline; text-underline-offset:3px; }
+.sf-layout .sf-pair { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.sf-layout fieldset { border:0; }
+.sf-layout :is(input,select),.sf-review select { box-sizing:border-box; }
+.sf-review { margin-top:9px; }
+.sf-rates { display:grid; gap:8px; overflow-wrap:anywhere; min-width:0; }
+.sf-review section { display:grid; gap:12px; border-radius:10px; margin-top:9px; font-size:13px; }
+.sf-review select { display:block; width:100%; margin-top:4px; }
+.sf-review ul { padding-left:18px; margin:0; line-height:1.6; color:#805014; }
+.sf-draft { margin-top:12px; }
+.sf-draft code { display:block; overflow-wrap:anywhere; font-size:14px; margin:5px 0; }
+.bill-admin :is(.sf-block,.sf-review) button { white-space:normal; padding:9px 12px; line-height:1.25; }
+.sf-review .sf-draft p { margin-bottom:9px; }
+@media(max-width:1000px) {
+  .sf-layout { grid-template-columns:1fr; gap:15px; }
+  .sf-layout .sf-block,.sf-review section,.bill-admin .sf-row { padding:16px; }
+  .sf-layout :is(input,select),.sf-review select { font-size:16px; }
+}
+@media(max-width:540px) {
+  .bill-admin .bill-tabs { display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; }
+  .bill-admin .bill-tabs button { font-size:14px; }
+  .sf-layout .sf-pair { grid-template-columns:1fr; }
+}

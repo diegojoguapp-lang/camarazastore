@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Check, FilePlus2, FlaskConical, Percent, ReceiptText, Store } from 'lucide-react'
+import { Check, FileCheck2, FilePlus2, FlaskConical, Percent, ReceiptText, Store } from 'lucide-react'
+import { BillingSifen, loadSifen } from './BillingSifen'
 import { BillingDialog, Identity, RatePicker, billing } from '../../components/Billing'
 import { localMonth, rateName } from '../../lib/billing'
 import { matchesWords } from '../../lib/recordSearch'
@@ -8,6 +9,7 @@ import { supabase } from '../../lib/supabase'
 import { BillingPeriod, BillingSales, BillingSearch, filteredSales } from './BillingSales'
 import { ProductPhoto } from './BillingPreview'
 import './billingDesk.css'
+import './billingSifen.css'
 
 function Issuer({initial}) {
   const [form,edit]=useState(initial)
@@ -116,13 +118,13 @@ function ProductRates({initial,focus,reset}) {
   </section>
 }
 
-const tabs=[['list','Comprobantes',ReceiptText],['rates','IVA por producto',Percent],['settings','Emisor',Store]]
+const tabs=[['list','Comprobantes',ReceiptText],['rates','IVA por producto',Percent],['settings','Emisor',Store],['sifen','e-Kuatia',FileCheck2]]
 const initialView={query:'',status:'',selected:null,detail:false}
 
 export function BillingAdmin() {
   const [params,route]=useSearchParams()
   const focus=params.get('producto')
-  const [tab,switchTo]=useState(focus?'rates':'list')
+  const [tab,switchTo]=useState(focus?'rates':params.get('vista')==='sifen'?'sifen':'list')
   const [month,period]=useState(localMonth)
   const [view,change]=useState(initialView)
   const [number,open]=useState(null)
@@ -133,7 +135,8 @@ export function BillingAdmin() {
   const update=()=>refresh(x=>x+1)
   useEffect(()=>{
     let active=true
-    billing(tab,tab==='list'?{month}:{}).then(result=>{if(active)set({result,key})})
+    const source=tab==='sifen'?loadSifen():billing(tab,tab==='list'?{month}:{})
+    source.then(result=>{if(active)set({result,key})})
       .catch(e=>{if(active)fail(e.message)})
     return ()=>{active=false}
   },[key,month,tab])
@@ -143,7 +146,7 @@ export function BillingAdmin() {
   function setMonth(value) {period(value);change(initialView);fail('')}
   function showTab(id) {
     fail('');switchTo(id);change({...view,detail:false})
-    if(focus)route({})
+    if(focus||params.has('vista')||id==='sifen')route(id==='sifen'?{vista:'sifen'}:{},{replace:true})
   }
   return <section className="cam-workspace bill-admin">
     <div className="bill-heading">
@@ -162,7 +165,8 @@ export function BillingAdmin() {
     {error?<p role="alert">{error} <button onClick={()=>{fail('');update()}}>Reintentar</button></p>:
       !ready?<p role="status">Cargando…</p>:tab==='settings'?<Issuer initial={data.result}/>:tab==='rates'?
       <ProductRates initial={data.result} focus={focus} reset={()=>route({})} key={focus||'all'}/>:
-      <BillingSales sales={sales} rows={rows} view={view} change={change} open={open} month={month} setMonth={setMonth}/>}
+      tab==='sifen'?<BillingSifen initial={data.result} go={showTab}/>:
+      <BillingSales sales={sales} rows={rows} view={view} change={change} open={open} month={month} setMonth={setMonth} setup={()=>showTab('sifen')}/>}
     {number!==null && <BillingDialog number={number} close={()=>open(null)} changed={update}/>}
   </section>
 }

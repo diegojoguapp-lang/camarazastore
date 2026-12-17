@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { FileText, Printer, Search, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { breakdown, demoInvoice, rateName } from '../lib/billing'
+import { validRuc } from '../lib/sifen'
 import { formatGs } from '../lib/utils'
 import { formatDateTimePy } from '../lib/dateUtils'
 import { paymentMethodLabel } from '../lib/salesConstants'
@@ -38,10 +39,11 @@ export function Identity({value,change,issuer=false,lookup=false}) {
       </select></label>}
       <label>{type==='ruc'?'RUC con dígito verificador':'N.º de cédula'}
         <input required name="document" maxLength={12} inputMode={type==='ci'?'numeric':'text'}
-          pattern={type==='ruc'?'[0-9]{5,8}-[0-9]':'[0-9]{3,12}'} placeholder={type==='ruc'?'1234567-8':'1234567'}
+          pattern={type==='ruc'?'[0-9]{5,8}-[0-9]':'[0-9]{3,12}'} placeholder={type==='ruc'?'1234567-9':'1234567'}
           value={value.document||''} onChange={e=>update('document',e.target.value.trim())}/>
       </label>
     </div>
+    {type==='ruc'&&/^\d+-\d$/.test(value.document)&&!validRuc(value.document)&&<small role="alert">El dígito verificador del RUC no coincide. Revisalo antes de preparar el XML.</small>}
     {lookup && <button className="bill-link" disabled={!value.document} type="button" onClick={search}><Search size={15}/>Buscar en Camaraza</button>}
     {hint && <small role="status">{hint}</small>}
     <label>Nombre o razón social<input required minLength={2} maxLength={150} value={value.name||''} onChange={e=>update('name',e.target.value)}/></label>

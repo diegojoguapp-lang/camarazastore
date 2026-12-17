@@ -81,7 +81,7 @@ export function filteredSales(rows, {query,status}) {
 const perPage=7
 const singlePane='(max-width: 1100px)'
 
-export function BillingSales({ sales, rows, view, change, open, month, setMonth }) {
+export function BillingSales({ sales, rows, view, change, open, month, setMonth, setup }) {
   const {query,status,selected,detail}=view
   const [narrow,resize]=useState(()=>window.matchMedia(singlePane).matches)
   const scrollTop=useRef(0)
@@ -139,7 +139,7 @@ export function BillingSales({ sales, rows, view, change, open, month, setMonth 
             month!==localMonth()&&<button onClick={()=>setMonth(localMonth())}>Volver al mes actual</button>}
         </div>}
       </section>}
-      {current&&(!narrow||inspecting)&&<BillingPreview key={current.number} row={current} open={open} back={back}/>}
+      {current&&(!narrow||inspecting)&&<BillingPreview key={current.number} row={current} open={open} back={back} setup={setup}/>}
     </div>
     {!inspecting&&<p className="bf-hint"><Info/>Los totales del mes excluyen las pruebas anuladas y las que tienen nota de crédito total.</p>}
   </>

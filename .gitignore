@@ -7,5 +7,7 @@ dist
 *.pfx
 *.key
 *.pem
+sifen-test.sqlite*
+perfil.json
 .DS_Store
 *.log

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Expand, FlaskConical, Truck, X } from 'lucide-react'
 import { billing } from '../../components/Billing'
+import { SaleReview } from './BillingSifen'
 import { breakdown, rateName } from '../../lib/billing'
 import { formatGs, getDisplayImageUrl, imageFallback } from '../../lib/utils'
 import { paymentMethodLabel } from '../../lib/salesConstants'
@@ -76,7 +77,7 @@ function Enlarged({ row, close, children }) {
   </dialog>
 }
 
-export function BillingPreview({ row, back, open }) {
+export function BillingPreview({ row, back, open, setup }) {
   const [doc, setDoc]=useState(null)
   const [photos, setPhotos]=useState(null)
   const [expanded, expand]=useState(false)
@@ -103,6 +104,7 @@ export function BillingPreview({ row, back, open }) {
       <button className="bf-primary" onClick={()=>{expand(false);open(number)}}>
         {doc.id?'Ver comprobante':doc.canSimulate?'Preparar simulación':'Ver datos de facturación'} <ArrowRight/>
       </button>
+      {doc.admin&&doc.saleStatus==='delivered_paid'&&!doc.adjustment&&<SaleReview number={number} setup={()=>{expand(false);setup()}}/>}
     </div>
   </>
   return <section className="bf-preview bf-surface" aria-label={'Venta '+number}>
