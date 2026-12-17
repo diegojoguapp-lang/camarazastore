@@ -51,6 +51,19 @@ const tradeTables={
   products:stockQA,product_admin_details:stockQA.map(p=>({...p.details,product_id:p.id})),suppliers:[supplierQA]
 }
 export const supabase = { ...operations, from(name) {
+  if(name==='admin_movement_details' && location.pathname==='/admin/finanzas' && !location.search){
+    const account={id:'a1',name:'Efectivo'}
+    const rows=[
+      {description:'Conteo de efectivo',movement_type:'cash_adjustment',source_type:'wallet_adjustment',
+        wallet_kind:'total',amount:550000,direction:'expense',balance_before:11100000,balance_after:10550000,total_before:36100000,total_after:35550000},
+      {description:'Cobro de pedido',movement_type:'sale_income',source_type:'sale',direction:'income',amount:1250000},
+      {description:'Retiro personal',movement_type:'cash_adjustment',source_type:'wallet_withdrawal',wallet_kind:'out',direction:'expense',amount:185000},
+      {description:'Transferencia',movement_type:'transfer_out',source_type:'transfer',transfer_id:'tr',direction:'expense',amount:1500000},
+      {description:'Transferencia',movement_type:'transfer_in',source_type:'transfer',transfer_id:'tr',direction:'income',amount:1500000,account:{id:'a2',name:'Banco Itaú'},account_id:'a2'}
+    ].map((r,i)=>({account,account_id:'a1',id:'hist'+i,occurred_at:todayPY+'T1'+(8-i)+':15:08Z',movement_operator:'Administración',...r}))
+    const builder={select:()=>builder,order:()=>builder,gte:()=>builder,range:async()=>({data:rows})}
+    return builder
+  }
   if(['/admin/ganancias','/admin/reposicion'].includes(location.pathname) && tradeTables[name]){
     let rows=tradeTables[name]
     const builder={select:()=>builder,eq:()=>builder,order:()=>builder,in:()=>builder,gte:()=>builder,
@@ -70,6 +83,18 @@ export const supabase = { ...operations, from(name) {
     return builder
   }}
 }, async rpc(name,args) {
+  if(location.pathname==='/admin/finanzas' && name==='get_financial_account_balances'){
+    return {data:[
+      {id:'a1',name:'Efectivo',account_type:'cash',is_cash_account:true,is_active:true,current_balance:10550000},
+      {id:'a2',name:'Banco Itaú',account_type:'bank',is_active:true,current_balance:21500000},
+      {id:'a3',name:'Ueno Bank',account_type:'bank',is_active:true,current_balance:3500000}
+    ]}
+  }
+  if(location.pathname==='/admin/finanzas' && name==='admin_drawer_funds')return {data:[{account_id:'a1',account_total:10550000,in_drawer:300000,uses_float:true}]}
+  if(name==='admin_record_wallet'){
+    window.testWallet=args
+    return {data:'a1'}
+  }
   if(name==='get_admin_business_report' && location.pathname==='/admin/ganancias') {
     const current=args.p_to===todayPY
     return {data:{date_from:args.p_from,date_to:args.p_to,delivered_count:current?2:0,
@@ -493,12 +518,48 @@ try {
       await click('dialog form button')
       await until("!document.querySelector('dialog[open]') && document.querySelector('.checklist')?.innerText.includes('50.000')")
     }
-    for (const [href,ready,name] of [['/admin/finanzas','.fin-distribution','cuentas'],['/admin/finanzas?vista=movimientos','.flowbars button','movimientos']]) {
+    for (const [href,ready,name] of [['/admin/finanzas','#cm-wallet .big-money','cuentas'],['/admin/finanzas?vista=movimientos','.flowbars button','movimientos']]) {
       await click('.fin-tabs a[href="'+href+'"]')
       await until('document.querySelector('+JSON.stringify(ready)+')')
       assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'),name+' overflow '+width)
       await capture(name)
       if(name==='cuentas'){
+        assert.match(await evaluate("document.querySelector('#cm-wallet .big-money').textContent"),/35.550.000/)
+        assert.match(await evaluate("document.querySelector('#cm-wallet .tally').innerText"),/1.250.000[\s\S]*185.000/)
+        assert.equal(await evaluate("document.querySelectorAll('#cm-wallet .entry').length"),4)
+        await click('#cm-wallet .entry')
+        await until("document.querySelector('.movement-info')?.innerText.includes('36.100.000')")
+        assert.match(await evaluate("document.querySelector('.movement-info').innerText"),/35.550.000/)
+        await press('Escape')
+        await click('#cm-wallet .privacy')
+        assert.ok(await evaluate("!document.querySelector('#cm-wallet').innerText.includes('10.550.000')"))
+        await click('#cm-wallet .privacy')
+        const amount='#cm-wallet-action .wallet-amount input'
+        const submit='#cm-wallet-action .primary-button'
+        await click('#cm-wallet .edit-total')
+        await until("document.querySelector('#cm-wallet-action')")
+        await type(amount,'35000000')
+        await until("document.querySelector('#cm-wallet-action .neg')?.textContent.includes('550.000')")
+        assert.equal(await evaluate("document.querySelector('#cm-wallet-action .wallet-amount input').value"),'35.000.000')
+        await capture('ajuste')
+        assert.ok(await evaluate("document.querySelector('.ax-admin-modal-body').scrollWidth<=document.querySelector('.ax-admin-modal-body').clientWidth+1"),'Formulario '+width)
+        await click(submit)
+        await until("window.testWallet?.p_action.kind==='total' && !document.querySelector('#cm-wallet-action') && document.querySelector('#cm-wallet .mini-edit:enabled')")
+        assert.deepEqual(await evaluate('window.testWallet.p_action'),{kind:'total',amount:35000000,expectedTotal:35550000,account:'a1',expectedBalance:10550000,reason:''})
+        for (const [selector,kind] of [['.mini-edit','adjust'],['.quick button:first-child','in'],['.quick button:nth-child(2)','out'],['.quick button:last-child','move'],['.section-head button','create']]){
+          await click('#cm-wallet '+selector)
+          await until("document.querySelector('#cm-wallet-action')")
+          if(kind==='create')await type('#cm-wallet-action input','Nueva cuenta QA')
+          if(kind==='out'||kind==='move'){
+            await type(amount,'10550000')
+            assert.ok(await evaluate("document.querySelector('#cm-wallet-action .primary-button').disabled"))
+          }
+          await type(amount,'1000000')
+          if(kind==='move')assert.match(await evaluate("document.querySelector('#cm-wallet-action .final').textContent"),/35.550.000/)
+          await click(submit)
+          await until("window.testWallet?.p_action.kind==="+JSON.stringify(kind)+" && !document.querySelector('#cm-wallet-action') && document.querySelector('#cm-wallet .mini-edit:enabled')")
+        }
+        await click('.wallet-history summary')
         await click('.balance .switches button:first-child')
         await until("document.querySelector('.curve input')?.max==='6'")
         await click('.balance .plain')

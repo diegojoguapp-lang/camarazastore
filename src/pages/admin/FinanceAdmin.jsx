@@ -1,22 +1,19 @@
 import { businessDate, shiftDate } from '../../lib/operationDates'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowDownLeft, ArrowUpRight, Plus, RefreshCw, Repeat } from 'lucide-react'
+import { Plus, RefreshCw, Repeat } from 'lucide-react'
 import { AdminModal } from '../../components/AdminUX'
 import { FinanceHeader } from './FinanceVisuals'
 import { Accounts, Movements } from './FinanceLedger'
+import { WalletDialog } from './AccountWallet'
 import { accountsWithDrawers } from '../../lib/financeDesk'
 import { getMonthlyFinancePlan } from '../../lib/monthlyFinanceApi'
 import { monthlyFinanceSummary } from '../../lib/monthlyFinancePlan'
-import { createAccountTransfer, createManualMovement, getFinancialAccounts, getDrawerFunds, getFinancialMovements, saveFinancialAccount } from '../../lib/adminFinanceApi'
+import { getFinancialAccounts, getDrawerFunds, getFinancialMovements } from '../../lib/adminFinanceApi'
 import { formatGs } from '../../lib/utils'
 import { getCollectionSettings, operationRpc } from '../../lib/operationApi'
 
 const emptyAccount = { name: '', account_type: 'cash', bank_name: '', account_number: '', account_holder: '', initial_balance: 0, is_cash_account: true, sort_order: 0 }
-const emptyMovement = { account_id: '', direction: 'income', amount: '', description: '', movement_type: '', reference: '' }
-const emptyTransfer = { from_account_id: '', to_account_id: '', amount: '', description: '' }
-
-
 export function FinanceAdmin() {
   const [params] = useSearchParams()
   const expenseId = params.get('gasto')
@@ -32,8 +29,7 @@ export function FinanceAdmin() {
   const [accounts, setAccounts] = useState([])
   const [movements, setMovements] = useState([])
   const [accountForm, setAccountForm] = useState(emptyAccount)
-  const [movementForm, setMovementForm] = useState(emptyMovement)
-  const [transferForm, setTransferForm] = useState(emptyTransfer)
+  const [wallet,setWallet]=useState(null)
   const [modal, setModal] = useState('')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -87,8 +83,7 @@ export function FinanceAdmin() {
     setBusy(true)
     try {
       setError('')
-      if (accountForm.id) await operationRpc('admin_manage_account_v2', { p_id: accountForm.id, p_action: 'edit', p_name: accountForm.name, p_bank_name: accountForm.bank_name || null })
-      else await saveFinancialAccount(accountForm)
+      await operationRpc('admin_manage_account_v2', { p_id: accountForm.id, p_action: 'edit', p_name: accountForm.name, p_bank_name: accountForm.bank_name || null })
       setAccountForm(emptyAccount)
       setModal('')
       setMessage('Cuenta guardada correctamente.')
@@ -98,44 +93,25 @@ export function FinanceAdmin() {
     } finally { setBusy(false) }
   }
 
-  const saveMovement = async (event) => {
-    event.preventDefault()
-    if (busy) return
-    setBusy(true)
-    try {
-      setError('')
-      await createManualMovement(movementForm)
-      setMovementForm(emptyMovement)
-      setModal('')
-      setMessage('Movimiento registrado.')
-      await load()
-    } catch (err) {
-      setError(err.message || 'No se pudo registrar el movimiento.')
-    } finally { setBusy(false) }
+  function openWallet(kind,id) {
+    setError('')
+    setMessage('')
+    setWallet({kind,id})
   }
-
-  const saveTransfer = async (event) => {
-    event.preventDefault()
-    if (busy) return
-    setBusy(true)
-    try {
-      setError('')
-      await createAccountTransfer(transferForm)
-      setTransferForm(emptyTransfer)
-      setModal('')
-      setMessage('Transferencia registrada.')
-      await load()
-    } catch (err) {
-      setError(err.message || 'No se pudo registrar la transferencia.')
-    } finally { setBusy(false) }
+  function finishWallet(kind) {
+    setWallet(null)
+    setMessage(({adjust:'Saldo ajustado.',total:'Total ajustado.',move:'Transferencia registrada. El total se mantiene.',create:'Cuenta creada.'})[kind] || 'Movimiento registrado.')
+    load()
   }
 
   return (<div className="admin-page ax-page finance-workspace cam-workspace fin-workspace">
     <div id="finance-desk">
       <FinanceHeader title={showMovements?'Movimientos':'Cuentas'} today={today}
         tools={<button className="plain" aria-label="Actualizar finanzas" title="Actualizar finanzas" disabled={loading||busy} onClick={load}><RefreshCw/></button>}>
-        <button className="outline" disabled={loading||loaded!==key} onClick={()=>{setError('');setModal('transfer')}}><Repeat/> Transferir</button>
-        <button className="primary" disabled={loading||loaded!==key} onClick={()=>{setError('');setModal('movement')}}><Plus/> Registrar movimiento</button>
+        {showMovements&&<>
+          <button className="outline" disabled={loading||loaded!==key||activeAccounts.length<2} onClick={()=>openWallet('move')}><Repeat/> Transferir</button>
+          <button className="primary" disabled={loading||loaded!==key||!activeAccounts.length} onClick={()=>openWallet('movement')}><Plus/> Registrar movimiento</button>
+        </>}
       </FinanceHeader>
       {loading&&<p role="status">Cargando datos financieros…</p>}
       {error&&!modal&&!accountAction&&<div className="error-box" role="alert">{error}</div>}
@@ -143,8 +119,10 @@ export function FinanceAdmin() {
       {loaded===key && (showMovements?
         <Movements key={key} rows={movements} accounts={accounts} today={today} account={accountId} saleId={saleId} expenseId={expenseId}/>:
         <Accounts accounts={accounts} movements={movements} today={today} pending={pending}
-          onAdd={()=>{setError('');setAccountForm(emptyAccount);setModal('account')}} onManage={setManage}/>)}
+          open={openWallet} loading={loading} onManage={setManage}/>)}
     </div>
+    {wallet&&<WalletDialog initial={wallet} accounts={accounts} onClose={()=>setWallet(null)} onDone={finishWallet}
+      onRefresh={()=>{setWallet(null);load()}}/>}
     {manage&&<AdminModal open title={manage.name} onClose={()=>setManage(null)}>
       <div className="ax-drawer-form">
         <p>Saldo actual {formatGs(manage.current_balance)}</p>
@@ -176,49 +154,8 @@ export function FinanceAdmin() {
       </AdminModal>
 
       <AdminModal
-        open={modal === 'movement'}
-        title="Registrar movimiento"
-        onClose={busy?undefined:closeModal}
-        footer={(
-          <>
-            <button className="secondary-button" type="button" disabled={busy} onClick={closeModal}>Cancelar</button>
-            <button className="primary-button" disabled={busy} type="submit" form="finance-movement-form">{movementForm.direction === 'income' ? <ArrowUpRight size={16} /> : <ArrowDownLeft size={16} />} Registrar movimiento</button>
-          </>
-        )}
-      >
-        <form id="finance-movement-form" className="ax-modal-form-grid" onSubmit={saveMovement}>
-          <label>Cuenta<select value={movementForm.account_id} onChange={(e) => setMovementForm((p) => ({ ...p, account_id: e.target.value }))} required><option value="">Seleccionar</option>{activeAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
-          <label>Tipo<select value={movementForm.direction} onChange={(e) => setMovementForm((p) => ({ ...p, direction: e.target.value }))}><option value="income">Ingreso</option><option value="expense">Egreso</option></select></label>
-          <label>Monto<input type="number" min="1" value={movementForm.amount} onChange={(e) => setMovementForm((p) => ({ ...p, amount: e.target.value }))} required /></label>
-          <label>Descripción<input value={movementForm.description} onChange={(e) => setMovementForm((p) => ({ ...p, description: e.target.value }))} required /></label>
-          {error&&<p className="error-box" role="alert">{error}</p>}
-        </form>
-      </AdminModal>
-
-      <AdminModal
-        open={modal === 'transfer'}
-        title="Transferir entre cuentas"
-        onClose={busy?undefined:closeModal}
-        footer={(
-          <>
-            <button className="secondary-button" type="button" disabled={busy} onClick={closeModal}>Cancelar</button>
-            <button className="primary-button" disabled={busy} type="submit" form="finance-transfer-form"><Repeat size={16} /> Transferir</button>
-          </>
-        )}
-      >
-        <form id="finance-transfer-form" className="ax-modal-form-grid" onSubmit={saveTransfer}>
-          <label>Cuenta origen<select value={transferForm.from_account_id} onChange={(e) => setTransferForm((p) => ({ ...p, from_account_id: e.target.value }))} required><option value="">Seleccionar</option>{activeAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
-          <label>Cuenta destino<select value={transferForm.to_account_id} onChange={(e) => setTransferForm((p) => ({ ...p, to_account_id: e.target.value }))} required><option value="">Seleccionar</option>{activeAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
-          <label>Monto<input type="number" min="1" value={transferForm.amount} onChange={(e) => setTransferForm((p) => ({ ...p, amount: e.target.value }))} required /></label>
-          <label>Descripción opcional<input value={transferForm.description} onChange={(e) => setTransferForm((p) => ({ ...p, description: e.target.value }))} /></label>
-          {transferForm.from_account_id && <div className="ax-readonly-field"><span>Saldo origen</span><strong>{formatGs(activeAccounts.find((account) => account.id === transferForm.from_account_id)?.current_balance || 0)}</strong></div>}
-          {error&&<p className="error-box" role="alert">{error}</p>}
-        </form>
-      </AdminModal>
-
-      <AdminModal
         open={modal === 'account'}
-        title={accountForm.id ? 'Editar cuenta' : 'Nueva cuenta financiera'}
+        title="Editar cuenta"
         onClose={busy?undefined:closeModal}
         footer={(
           <>
@@ -229,8 +166,6 @@ export function FinanceAdmin() {
       >
         <form id="finance-account-form" className="ax-modal-form-grid" onSubmit={saveAccount}>
           <label>Nombre<input value={accountForm.name} onChange={(e) => setAccountForm((p) => ({ ...p, name: e.target.value }))} required /></label>
-          <label>Tipo<select disabled={Boolean(accountForm.id)} value={accountForm.account_type} onChange={(e) => setAccountForm((p) => ({ ...p, account_type: e.target.value, is_cash_account: e.target.value === 'cash' }))}><option value="cash">Caja efectivo</option><option value="bank">Banco</option><option value="wallet">Billetera</option><option value="other">Otra</option></select></label>
-          <label>Saldo inicial<input disabled={Boolean(accountForm.id)} type="number" min="0" value={accountForm.initial_balance} onChange={(e) => setAccountForm((p) => ({ ...p, initial_balance: e.target.value }))} /></label>
           <label>Banco<input value={accountForm.bank_name} onChange={(e) => setAccountForm((p) => ({ ...p, bank_name: e.target.value }))} /></label>
           {error&&<p className="error-box" role="alert">{error}</p>}
         </form>

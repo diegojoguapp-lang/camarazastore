@@ -31,7 +31,7 @@ export async function getReportPhotos(products) {
 }
 
 export async function getCashDetail(data, comparison = false) {
-  const fields = 'occurred_at,direction,movement_type,amount'
+  const fields = 'occurred_at,direction,movement_type,amount,source_type'
   const query = supabase.from('admin_movement_details')
     .select(comparison ? fields : fields + ',id,account,description,sale_number,reference,source_id,movement_operator')
   return cashDetail(data, await periodRows(query,'occurred_at',data))

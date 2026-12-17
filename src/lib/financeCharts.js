@@ -32,7 +32,7 @@ export function movementFlow(rows, from, to) {
   let income = 0
   let expense = 0
   for (const row of rows) {
-    if (row.transfer_id || ['opening_balance','transfer_in','transfer_out'].includes(row.movement_type)) continue
+    if (row.transfer_id || row.source_type==='wallet_adjustment' || ['opening_balance','transfer_in','transfer_out'].includes(row.movement_type)) continue
     const day = row.business_day || businessDate(row.occurred_at)
     const amount = Number(row.amount)
     const values = daily.get(day) || { income: 0, expense: 0 }

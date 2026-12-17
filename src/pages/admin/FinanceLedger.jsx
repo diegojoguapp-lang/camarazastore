@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDownLeft, ArrowRight, ArrowRightLeft, ArrowUpRight, Banknote, ChevronRight, Download, Eye, EyeOff, Landmark, MoreHorizontal, Plus, Search, Smartphone, Wallet, X } from 'lucide-react'
 import { AdminModal } from '../../components/AdminUX'
+import { AccountWallet } from './AccountWallet'
 import { matchesWords } from '../../lib/recordSearch'
 import { shiftDate } from '../../lib/operationDates'
 import { formatDatePy } from '../../lib/dateUtils'
@@ -11,10 +12,11 @@ import { movementFlow } from '../../lib/financeCharts'
 import { Money, Toggle, LineChart, gs, pct, pctCss, shortDate } from './FinanceVisuals'
 
 const movementNames = {opening_balance:'Saldo inicial',sale_income:'Cobro de venta',commission_payment:'Pago de comisión',expense:'Gasto',cash_adjustment:'Ajuste de caja',manual_income:'Ingreso manual',manual_expense:'Egreso manual',purchase_payment:'Pago de compra',transfer_in:'Transferencia recibida',transfer_out:'Transferencia enviada',reversal:'Reversión'}
-const sources={sale:'Venta',transfer:'Entre cuentas',expense:'Gasto',purchase:'Compra',cash_session:'Turno de caja',commission_payment:'Comisiones',manual:'Manual'}
+const sources={wallet_adjustment:'Ajuste de saldo',wallet_withdrawal:'Retiro',financial_account:'Apertura de cuenta',sale:'Venta',transfer:'Entre cuentas',expense:'Gasto',purchase:'Compra',cash_session:'Turno de caja',commission_payment:'Comisiones',manual:'Manual'}
 const source=r=>r.transfer_id?'transfer':r.source_type==='pos_split'?'sale':r.source_type
 const origin=r=>sources[source(r)] || r.source_type || '—'
-const title=r=>r.destination?'Transferencia interna':movementNames[r.movement_type] || r.movement_type
+const walletNames={adjust:'Ajuste de saldo',total:'Ajuste del total',out:'Retiro de dinero'}
+const title=r=>walletNames[r.wallet_kind] || (r.destination?'Transferencia interna':movementNames[r.movement_type] || r.movement_type)
 const accountName=r=>(r.account?.name||'—')+(r.destination?' → '+(r.destination.account?.name||'—'):'')
 const signed=n=>(n>0?'+ ':n<0?'− ':'')+gs(Math.abs(n))
 const time=value=>formatDatePy(value,{timeStyle:'medium'})
@@ -34,20 +36,33 @@ function exportRows(rows) {
   setTimeout(()=>URL.revokeObjectURL(link.href),2000)
 }
 
-function Ledger({rows,hidden=false}) {
-  const [detail,setDetail]=useState(null)
+function MovementDetail({detail,hidden,onClose}) {
+  if(!detail)return null
+  const amount=value=>value==null?null:hidden?'••••••':gs(value)
   const fields=detail?[
     ['Cuenta',accountName(detail)],['Fecha y hora',movementDate(detail.occurred_at)],['Operador',detail.movement_operator],
-    ['Origen',origin(detail)],['Descripción',detail.description],['Referencia',detail.reference],
+    ['Saldo anterior',amount(detail.balance_before)],['Saldo posterior',amount(detail.balance_after)],
+    ['Destino antes',amount(detail.destination_before)],['Destino después',amount(detail.destination_after)],
+    ['Total anterior',amount(detail.total_before)],['Total después',amount(detail.total_after)],
+    ['Origen',origin(detail)],['Motivo',detail.wallet_reason||detail.description],['Referencia',detail.reference],
     ['Turno',detail.cash_session_id || (detail.source_type==='cash_session' && detail.source_id)],
     ['Transferencia',detail.transfer_id],['Movimiento',detail.id],['Contrapartida',detail.destination?.id],
     ['Pedido',detail.sale_number && <Link to={'/admin/ventas/'+detail.source_id}>{saleCode(detail)}</Link>],
     ['Creado por',detail.order_creator],['Fecha del pedido',detail.order_created_at && movementDate(detail.order_created_at)]
   ]:[]
+  return <AdminModal open title={title(detail)} onClose={onClose}>
+    <div className="movement-info"><strong>{amount(detail.amount)}</strong>
+      {fields.filter(([,v])=>v).map(([label,value])=><div key={label}><span>{label}</span><b>{value}</b></div>)}
+    </div>
+  </AdminModal>
+}
+
+function Ledger({rows,hidden=false}) {
+  const [detail,setDetail]=useState(null)
   return <div className="ledger">{rows.map(r=>{
     const income=r.direction==='income'
     const Icon=r.transfer_id?ArrowRightLeft:income?ArrowDownLeft:ArrowUpRight
-    const tone=r.transfer_id?'neutral':income?'plus':'minus'
+    const tone=r.transfer_id||r.source_type==='wallet_adjustment'?'neutral':income?'plus':'minus'
     return <div key={r.id} className="ledger-row">
       <div className="withicon"><span className={'appicon '+tone}><Icon/></span><span>
         <button className="row-link" onClick={()=>setDetail(r)}><b>{r.description||title(r)}</b></button>
@@ -59,21 +74,17 @@ function Ledger({rows,hidden=false}) {
       <button className="plain" aria-label={'Detalle de '+(r.description||title(r))} onClick={()=>setDetail(r)}><ChevronRight/></button>
     </div>
   })}
-  {detail && <AdminModal open title={title(detail)} onClose={()=>setDetail(null)}>
-    <div className="movement-info"><strong>{hidden?'••••••':gs(detail.amount)}</strong>
-      {fields.filter(([,v])=>v).map(([label,value])=><div key={label}><span>{label}</span><b>{value}</b></div>)}
-    </div>
-  </AdminModal>}
+  <MovementDetail detail={detail} hidden={hidden} onClose={()=>setDetail(null)}/>
   </div>
 }
 
-export function Accounts({accounts,movements,today,pending,onAdd,onManage}) {
+export function Accounts({accounts,movements,today,pending,open,loading,onManage}) {
+  const [detail,setDetail]=useState(null)
   const [hidden,hide]=useState(false)
   const [period,setPeriod]=useState('month')
   const [scope,setScope]=useState('active')
   const from=period==='month'?today.slice(0,7)+'-01':shiftDate(today,-6)
   const {total:series,start,held,history,days,flow}=useMemo(()=>accountHistory(accounts,movements||[],from,today),[accounts,movements,from,today])
-  const latest=useMemo(()=>joinTransfers(movements||[]).slice(0,4),[movements])
   const total=series.at(-1)
   const available=Math.max(0,total-held)
   const free=pending==null?null:Math.max(0,available-pending)
@@ -86,7 +97,12 @@ export function Accounts({accounts,movements,today,pending,onAdd,onManage}) {
   const visible=accounts.filter(a=>scope==='all' || (scope==='active'?a.is_active:!a.is_active))
   const positive=accounts.reduce((sum,a)=>sum+(a.is_active?Math.max(0,a.current_balance):0),0)
   const change=total-start
-  return <div className="page">
+  return <>
+    <AccountWallet accounts={accounts} movements={movements} today={today} hidden={hidden} hide={hide} open={open} inspect={setDetail} loading={loading}/>
+    <MovementDetail detail={detail} hidden={hidden} onClose={()=>setDetail(null)}/>
+    <details className="wallet-history">
+      <summary>Historial de saldos, reservas y administración de cuentas</summary>
+      <div className="page">
     <div className="pair">
       <section className="paper balance">
         <div className="between"><div className="minor">Saldo total <button className="plain" aria-label={hidden?'Mostrar importes':'Ocultar importes'} onClick={()=>hide(!hidden)}>{hidden?<EyeOff/>:<Eye/>}</button></div>
@@ -110,7 +126,7 @@ export function Accounts({accounts,movements,today,pending,onAdd,onManage}) {
     <section className="paper tablebox">
       <div className="boxhead"><h2>Mis cuentas <small>{visible.length}</small></h2><div className="actions">
         <select value={scope} aria-label="Mostrar cuentas" onChange={e=>setScope(e.target.value)}><option value="active">Activas</option><option value="archived">Archivadas</option><option value="all">Todas</option></select>
-        <button className="outline" onClick={onAdd}><Plus/> Nueva cuenta</button></div></div>
+        <button className="outline" onClick={()=>open('create')}><Plus/> Nueva cuenta</button></div></div>
       <div className="account-grid legend"><span>Cuenta</span><span>{period==='month'?'Este mes':'Últimos 7 días'}</span><span>Del saldo positivo</span><span>Saldo actual</span><span/></div>
       {visible.map((a,i)=>{
         const [Icon,label]=types[a.account_type]||types.other
@@ -128,11 +144,9 @@ export function Accounts({accounts,movements,today,pending,onAdd,onManage}) {
       })}
       {!visible.length&&<p className="empty">Sin cuentas en esta selección.</p>}
     </section>
-    <section className="paper tablebox">
-      <div className="boxhead"><h2>Últimos movimientos</h2><Link className="text-button" to="/admin/finanzas?vista=movimientos">Ver todos <ArrowRight/></Link></div>
-      {latest.length?<Ledger rows={latest} hidden={hidden}/>:<p className="empty">{movements?'Sin movimientos recientes.':'No se pudo consultar el historial.'}</p>}
-    </section>
-  </div>
+      </div>
+    </details>
+  </>
 }
 
 const empty={q:'',account:'',direction:'',from:'',to:'',source:''}
@@ -172,7 +186,7 @@ export function Movements({rows,accounts,today,account,saleId,expenseId}) {
         <div className="minor">Flujo neto {selected?' · '+dateRange(selected):''}</div><Money value={total.income-total.expense}/>
         <div className="flowline"><span><ArrowDownLeft className="plus"/> Entradas</span><b>+ {gs(total.income)}</b></div>
         <div className="flowline"><span><ArrowUpRight className="minus"/> Salidas</span><b>− {gs(total.expense)}</b></div>
-        <small>Excluye saldos iniciales y transferencias internas.</small>
+        <small>Excluye saldos iniciales, ajustes de saldo y transferencias internas.</small>
       </div>
       <div className="chart-pane">
         <div className="between"><div className="chartlegend"><span className="key"><i/>Entradas</span><span className="key"><i/>Salidas</span></div>

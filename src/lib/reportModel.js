@@ -90,6 +90,7 @@ const movementLabels = {
   expense:'Gastos', manual_expense:'Egresos manuales', manual_income:'Ingresos manuales',
   cash_adjustment:'Ajustes de caja', reversal:'Reversiones'
 }
+const walletLabels = {wallet_adjustment:'Ajustes de saldo',wallet_withdrawal:'Retiros de dinero'}
 
 export function cashDetail(data, transactions) {
   const days = calendar(data, {flow:0})
@@ -103,7 +104,7 @@ export function cashDetail(data, transactions) {
     const incoming = row.direction === 'income'
     if (incoming ? ['opening_balance','transfer_in'].includes(row.movement_type)
       : row.direction !== 'expense' || row.movement_type === 'transfer_out') continue
-    const type = movementLabels[row.movement_type] || (incoming ? 'Otros ingresos' : 'Otros egresos')
+    const type = walletLabels[row.source_type] || movementLabels[row.movement_type] || (incoming ? 'Otros ingresos' : 'Otros egresos')
     const amount = Number(row.amount)
     const signed = incoming ? amount : -amount
     day.flow += signed

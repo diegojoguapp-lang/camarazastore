@@ -1,0 +1,161 @@
+#finance-desk #cm-wallet {
+  --ink:var(--cam-ink);--paper:var(--cam-paper);--surface:#fff;--muted:#5e6b62;--line:#dfe5de;
+  --soft:#f0f4ef;--pine:#155f46;--mint:#e3f4ea;--gain:#087449;--loss:#ad382d;
+  --rose:#fceae6;--blue:#385577;--sky:#eaf0f9;--radius:18px;
+  container:cmcash / inline-size;color:var(--ink);font:450 14px/1.4 var(--cam-font);
+  font-variant-numeric:tabular-nums;letter-spacing:-.012em;
+}
+#finance-desk #cm-wallet *{box-sizing:border-box;min-width:0}
+#finance-desk #cm-wallet :is(button,input,select):focus-visible{outline:2px solid var(--pine);outline-offset:2px}
+#finance-desk #cm-wallet .note button:focus-visible{outline-color:var(--letter)}
+#finance-desk #cm-wallet button{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;padding:0;margin:0;background:none;border:0;font-weight:600;line-height:1.25;transition:background .14s,transform .14s}
+#finance-desk #cm-wallet button:active:not(:disabled){transform:scale(.98)}
+#finance-desk #cm-wallet button:disabled{cursor:default;opacity:.5}
+#finance-desk #cm-wallet :is(h1,h2,h3,p){margin:0}
+#finance-desk #cm-wallet svg:where(:not(.waves)){height:19px;width:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#finance-desk #cm-wallet .overview{border-radius:var(--radius);background:var(--surface);box-shadow:0 2px 6px #122b1c06,0 0 0 1px var(--line);overflow:clip}
+#finance-desk #cm-wallet .note{
+  --face:#143c30;--tint:#205440;--letter:#f8fff9;--sub:#cde3d6;
+  --foil:#a0e6ba;--pos:#9ff2bf;--neg:#ffb4a8;--glass:#ffffff13;--seam:#ffffff30;
+  background:radial-gradient(ellipse at 49% 115%,var(--tint),transparent 74%),var(--face);
+  display:grid;align-items:center;grid-template-columns:minmax(0,1.35fr) minmax(230px,.85fr);
+  color:var(--letter);padding:25px clamp(22px,3.4cqw,36px) 28px;gap:24px;isolation:isolate;position:relative
+}
+#finance-desk #cm-wallet .waves{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;color:var(--foil);opacity:.32}
+#finance-desk #cm-wallet .money-head{display:flex;gap:4px;align-items:center;font-size:15px;font-weight:550;color:var(--sub)}
+#finance-desk #cm-wallet .privacy{width:33px;height:32px;border-radius:50%}
+#finance-desk #cm-wallet .privacy:hover, #finance-desk #cm-wallet .edit-total:hover{background:var(--seam)}
+#finance-desk #cm-wallet .privacy svg{width:17px;height:17px}
+#finance-desk #cm-wallet .big-money{display:flex;align-items:baseline;gap:.19em;font-size:clamp(32px,5.25cqw,53px);line-height:1.12;letter-spacing:-.055em;font-weight:650;margin:2px 0 16px;white-space:nowrap}
+#finance-desk #cm-wallet .big-money small{font-size:.52em;letter-spacing:-.04em;font-weight:550;color:var(--sub)}
+#finance-desk #cm-wallet .edit-total{border:1px solid var(--seam);background:var(--glass);font-size:13px;border-radius:9px;padding:0 13px;min-height:35px;font-weight:550}
+#finance-desk #cm-wallet .edit-total svg{width:15px;height:15px}
+#finance-desk #cm-wallet .tally{display:grid;gap:17px;justify-self:end;min-width:215px;border-left:1px solid var(--seam);padding-left:clamp(20px,4cqw,42px)}
+#finance-desk #cm-wallet .tally>div{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center}
+#finance-desk #cm-wallet .tally span{font-size:13px;color:var(--sub);font-weight:500}
+#finance-desk #cm-wallet .tally b{font-size:clamp(16px,2.1cqw,21px);letter-spacing:-.025em;font-weight:600;white-space:nowrap;line-height:1.2}
+#finance-desk #cm-wallet .tally svg:where(:not(.waves)){grid-row:span 2;width:30px;height:30px;padding:6px;background:var(--glass);border-radius:50%}
+#finance-desk #cm-wallet .tally>div:first-child{color:var(--pos)}
+#finance-desk #cm-wallet .tally>div:last-child{color:var(--neg)}
+#finance-desk #cm-wallet .quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:7px}
+#finance-desk #cm-wallet .quick button{min-height:60px;border-radius:calc(var(--radius) - 6px);font-size:15px;gap:11px;position:relative;letter-spacing:-.02em}
+#finance-desk #cm-wallet .quick button+button:before{content:'';position:absolute;left:0;height:28px;border-left:1px solid var(--line)}
+#finance-desk #cm-wallet .orb{width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--soft);color:var(--muted)}
+#finance-desk #cm-wallet .orb.in{background:var(--mint);color:var(--gain)}
+#finance-desk #cm-wallet .orb.out{background:var(--rose);color:var(--loss)}
+#finance-desk #cm-wallet .orb.move{background:var(--sky);color:var(--blue)}
+#finance-desk #cm-wallet .quick svg:where(:not(.waves)){stroke-width:2.15;width:20px;height:20px}
+#finance-desk #cm-wallet .cols{display:grid;grid-template-columns:1.03fr 1fr;gap:clamp(18px,3.1cqw,35px);margin-top:24px}
+#finance-desk #cm-wallet .section-head{display:flex;align-items:center;justify-content:space-between;min-height:39px;gap:6px;margin-bottom:10px}
+#finance-desk #cm-wallet .section-head h2{font-size:20px;line-height:1.18;font-weight:650;letter-spacing:-.04em}
+#finance-desk #cm-wallet .section-head :is(button,a){font-size:13px;color:var(--pine);min-height:36px;gap:5px;white-space:nowrap}
+#finance-desk #cm-wallet .section-head :is(button,a):hover{text-decoration:underline}
+#finance-desk #cm-wallet .section-head svg:where(:not(.waves)){width:16px;height:16px}
+#finance-desk #cm-wallet .section-head span{color:var(--muted);font-size:13px}
+#finance-desk #cm-wallet .accounts, #finance-desk #cm-wallet .timeline{border-radius:calc(var(--radius) - 3px);background:var(--surface);border:1px solid var(--line);overflow:clip}
+#finance-desk #cm-wallet .acc, #finance-desk #cm-wallet .entry{display:flex;align-items:center;gap:11px;text-align:left;padding:16px;width:100%}
+#finance-desk #cm-wallet .acc{min-height:88px}
+#finance-desk #cm-wallet .acc+.acc, #finance-desk #cm-wallet .entry+.entry{border-top:1px solid var(--line)}
+#finance-desk #cm-wallet .mark{display:grid;place-items:center;width:41px;height:41px;flex:none;border-radius:13px;background:var(--mint);color:var(--pine)}
+#finance-desk #cm-wallet .mark svg:where(:not(.waves)){height:23px;width:23px}
+#finance-desk #cm-wallet .mark.itau{background:#ff680d;color:#fff;font:bold 17px/1 var(--cam-font);letter-spacing:-.055em}
+#finance-desk #cm-wallet .mark.ueno{background:#14241f;color:#74ecba;font:bold 23px/1 var(--cam-font);letter-spacing:-.05em}
+#finance-desk #cm-wallet .mark.bank{background:var(--sky);color:var(--blue)}
+#finance-desk #cm-wallet .who{display:flex;flex-direction:column;gap:3px;flex:1;overflow-wrap:anywhere}
+#finance-desk #cm-wallet .who strong{font-size:15px;line-height:1.25;font-weight:600;letter-spacing:-.022em}
+#finance-desk #cm-wallet .who small{font-size:12px;line-height:1.4;font-weight:450;color:var(--muted)}
+#finance-desk #cm-wallet .acc-amount{font-size:16px;text-align:right;white-space:nowrap;line-height:1.25;font-weight:650;letter-spacing:-.035em}
+#finance-desk #cm-wallet .mini-edit{height:34px;width:34px;border-radius:10px;flex:none;color:var(--pine);border:1px solid var(--line)}
+#finance-desk #cm-wallet .mini-edit svg:where(:not(.waves)){width:16px;height:16px}
+#finance-desk #cm-wallet :is(.mini-edit,.entry,.quick button):hover{background:var(--soft)}
+#finance-desk #cm-wallet .entry{min-height:66px;padding:10px 14px;gap:10px}
+#finance-desk #cm-wallet .entry .who strong{font-size:14px}
+#finance-desk #cm-wallet .entry .orb{height:32px;width:32px}
+#finance-desk #cm-wallet .entry .orb svg{width:17px;height:17px}
+#finance-desk #cm-wallet .entry .delta{white-space:nowrap;letter-spacing:-.025em;font-weight:650;font-size:14px;text-align:right}
+@container cmcash (max-width:840px){
+   #finance-desk #cm-wallet .cols{grid-template-columns:1fr;gap:18px;margin-top:18px}
+   #finance-desk #cm-wallet .acc{min-height:74px;padding:13px 16px}
+   #finance-desk #cm-wallet .entry{padding:12px 16px}
+   #finance-desk #cm-wallet .quick button{gap:7px;font-size:14px}
+}
+@container cmcash (max-width:620px){
+   #finance-desk #cm-wallet .note{grid-template-columns:minmax(0,1fr);gap:18px;padding:15px 19px 20px}
+   #finance-desk #cm-wallet .big-money{font-size:clamp(29px,8.6cqw,42px);margin:3px 0 0}
+   #finance-desk #cm-wallet .edit-total{position:absolute;top:13px;right:16px;font-size:12px;padding:0 10px;min-height:34px}
+   #finance-desk #cm-wallet .tally{border-left:0;border-top:1px solid var(--seam);padding:14px 0 0;width:100%;display:flex;flex-wrap:wrap;gap:13px;min-width:0}
+   #finance-desk #cm-wallet .tally>div{display:flex;flex-direction:column;align-items:flex-start;gap:5px;flex:1 0 auto}
+   #finance-desk #cm-wallet .tally svg:where(:not(.waves)){display:none}
+   #finance-desk #cm-wallet .tally b{font-size:clamp(14px,4.2cqw,18px)}
+   #finance-desk #cm-wallet .quick{padding:6px 3px}
+   #finance-desk #cm-wallet .quick button{display:flex;flex-direction:column;gap:6px;min-height:73px;font-size:13px}
+   #finance-desk #cm-wallet .quick button+button:before{display:none}
+   #finance-desk #cm-wallet .quick .orb{height:34px;width:34px}
+   #finance-desk #cm-wallet .long{display:none}
+   #finance-desk #cm-wallet .section-head h2{font-size:18px}
+   #finance-desk #cm-wallet .privacy{height:36px;width:36px}
+}
+@container cmcash (max-width:490px){
+   #finance-desk #cm-wallet .acc{position:relative;display:grid;grid-template-columns:38px 1fr 42px;gap:3px 11px;padding:13px 11px}
+   #finance-desk #cm-wallet .acc .mark{grid-row:1/3;height:37px;width:37px;border-radius:11px}
+   #finance-desk #cm-wallet .acc .who{display:contents}
+   #finance-desk #cm-wallet .acc-amount{text-align:left;grid-column:2;grid-row:2;font-size:17px}
+   #finance-desk #cm-wallet .acc .who small{grid-column:2/-1;grid-row:3;font-size:12px}
+   #finance-desk #cm-wallet .acc .who a{font-size:14px;grid-row:1;grid-column:2}
+   #finance-desk #cm-wallet .acc .mini-edit{grid-row:1/3;grid-column:3;height:40px;width:40px}
+   #finance-desk #cm-wallet .entry{gap:8px;padding:12px 10px}
+   #finance-desk #cm-wallet .entry .orb{height:29px;width:29px}
+   #finance-desk #cm-wallet .entry .delta{font-size:13px}
+}
+@container cmcash (max-width:378px){
+   #finance-desk #cm-wallet .entry{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 9px}
+   #finance-desk #cm-wallet .entry .delta{grid-column:2;text-align:left}
+   #finance-desk #cm-wallet .entry .orb{grid-row:span 2}
+   #finance-desk #cm-wallet .acc-amount{font-size:clamp(14px,5cqw,17px)}
+   #finance-desk #cm-wallet .acc{gap:3px 8px;padding-inline:9px}
+   #finance-desk #cm-wallet .note{padding-inline:14px}
+   #finance-desk #cm-wallet .money-head{font-size:13px;gap:0}
+   #finance-desk #cm-wallet .edit-total{right:12px;padding:0 7px;gap:4px}
+   #finance-desk #cm-wallet .tally{gap:10px}
+}
+#finance-desk #cm-wallet .section-head a{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+#finance-desk #cm-wallet .who a{color:inherit;text-decoration:none}
+#finance-desk #cm-wallet .who a:hover{text-decoration:underline}
+#finance-desk #cm-wallet .delta.in{color:var(--gain)}
+#finance-desk #cm-wallet .delta.out{color:var(--loss)}
+#finance-desk #cm-wallet .big-money.large{font-size:clamp(22px,min(7cqw,4.6cqw + 10px),43px)}
+#finance-desk .wallet-history{margin:22px 0 14px}
+#finance-desk .wallet-history summary{color:var(--green);font-weight:600;cursor:pointer;padding-block:10px}
+#finance-desk .wallet-history .page{margin-top:12px}
+@media(pointer:coarse){
+   #finance-desk #cm-wallet :is(.privacy,.mini-edit,.edit-total,.section-head button,.section-head a){min-height:44px;min-width:44px}
+}
+
+.cz-admin .ax-admin-modal.ax-admin-modal-wallet{width:min(100%,455px);border-radius:18px}
+#cm-wallet-action{
+  --muted:#59685f;--line:#dfe5de;--loss:#ad382d;
+  display:grid;gap:15px;min-width:0;color:var(--cam-ink);
+  font:450 14px/1.4 var(--cam-font);font-variant-numeric:tabular-nums;
+}
+#cm-wallet-action fieldset{min-width:0;border:0;padding:0;margin:0;display:grid;gap:14px}
+#cm-wallet-action label{display:grid;gap:6px;line-height:1.35;font-size:13px;font-weight:600;min-width:0}
+#cm-wallet-action :is(select,input){font:450 16px var(--cam-font);padding:0 12px;height:45px;background:white;border:1px solid #abb9ae;border-radius:10px;width:100%;min-width:0;box-sizing:border-box}
+#cm-wallet-action .wallet-amount{position:relative}
+#cm-wallet-action .wallet-amount input{font-size:clamp(20px,5vw,27px);font-weight:600;letter-spacing:-.035em;height:56px;padding-right:46px}
+#cm-wallet-action .wallet-amount b{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:17px;color:var(--muted);font-weight:500}
+#cm-wallet-action .recap{background:#f0f4ef;border-radius:12px;padding:13px 15px;display:grid;gap:7px}
+#cm-wallet-action .recap div{display:flex;align-items:baseline;justify-content:space-between;gap:7px;flex-wrap:wrap}
+#cm-wallet-action .recap span{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+#cm-wallet-action .recap b{text-align:right;font-weight:600;margin-left:auto}
+#cm-wallet-action .recap .final{border-top:1px solid #ccd7cf;padding-top:10px;margin-top:4px}
+#cm-wallet-action .final span{font-weight:600;color:var(--cam-ink)}
+#cm-wallet-action .final b{font-size:17px}
+#cm-wallet-action p{margin:0;color:var(--muted);font-size:13px}
+#cm-wallet-action .validation,#cm-wallet-action .neg{color:var(--loss)}
+#cm-wallet-action .pos{color:#087449}
+#cm-wallet-action .validation button{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer}
+#cm-wallet-action .wallet-actions{display:flex;gap:9px;flex-wrap:wrap}
+#cm-wallet-action .wallet-actions button{padding:10px 12px;min-height:46px;border-radius:10px;font-size:14px}
+#cm-wallet-action .primary-button{flex:auto;background:#174934;border-color:#174934;color:white}
+#cm-wallet-action .primary-button:is(.out,.expense){background:var(--loss);border-color:var(--loss)}
+#cm-wallet-action button:disabled{opacity:.55}
