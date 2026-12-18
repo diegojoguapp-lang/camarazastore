@@ -73,6 +73,20 @@
 .cz-resale .cz-profit-link span { font-size: .96rem; font-weight: 550; }
 .cz-resale .cz-profit-link strong { min-width: 0; font-size: 1.18rem; letter-spacing: -.025em; }
 .cz-resale .cz-card .cz-profit-link:hover { background: #10492f; }
+.cz-resale .cz-load-order {
+  position: relative; z-index: 1; display: flex; gap: 7px; align-items: center; justify-content: center;
+  background: #e4f3e9; color: #0c553c; border: 1px solid #badbc9; border-radius: 11px;
+  font-weight: 720; min-height: 46px; padding: 8px 4px; line-height: 1.2; text-align: center;
+}
+.cz-resale .cz-card .cz-card-prices:has(+ .cz-load-order) { margin-bottom: 10px; }
+.cz-resale .cz-item-info .cz-load-order { margin-top: 12px; min-height: 50px; }
+.cz-resale .cz-load-order:hover { background: #cee9d9; }
+@media (max-width: 620px) {
+  .cz-resale .cz-card .cz-load-order { gap: 5px; font-size: .89rem; min-height: 44px; }
+}
+@media (max-width: 365px) {
+  .cz-resale .cz-card .cz-load-order svg { display: none; }
+}
 .cz-resale .cz-card-link { display: inline; height: auto; font: inherit; }
 .cz-resale .cz-card-link::after { content: ''; position: absolute; inset: 0; border-radius: 14px; }
 .cz-resale .cz-card-link:hover { text-decoration: underline; text-underline-offset: 3px; }

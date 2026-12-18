@@ -19,6 +19,7 @@ const resellerRoles = ['reseller','admin']
 const Reventa = lazyNamed(() => import('./pages/Reventa'), 'Reventa')
 const Catalogo = lazyNamed(() => import('./pages/Catalogo'), 'Catalogo')
 const ProductDetail = lazyNamed(() => import('./pages/ProductDetail'), 'ProductDetail')
+const ResellerOrder = lazyNamed(() => import('./pages/ResellerOrder'), 'ResellerOrder')
 const Login = lazyNamed(() => import('./pages/Login'), 'Login')
 const ResellerSignup = lazyNamed(() => import('./pages/ResellerSignup'), 'ResellerSignup')
 const PasswordRecovery = lazyNamed(() => import('./pages/PasswordRecovery'), 'PasswordRecovery')
@@ -125,6 +126,7 @@ export default function App() {
           <Route path="/precio-mayorista" element={<RoleRoute role={catalogRoles}>{profile => <TradeCatalog profile={profile}/>}</RoleRoute>} />
           <Route path="/catalogo" element={<RoleRoute role={catalogRoles}>{profile => profile.role === 'wholesaler' ? <TradeCatalog profile={profile}/> : profile.role === 'reseller' ? <SellerShell catalog><Catalogo /></SellerShell> : <Public><Catalogo /></Public>}</RoleRoute>} />
           <Route path="/producto/:slug" element={<RoleRoute role={resellerRoles}>{profile => profile.role === 'reseller' ? <SellerShell catalog><ProductDetail reseller /></SellerShell> : <Public><ProductDetail /></Public>}</RoleRoute>} />
+          <Route path="/producto/:slug/cargar-venta" element={<RoleRoute role={resellerRoles}>{profile => <ResellerOrder key={profile.id} account={profile.id} />}</RoleRoute>} />
           <Route path="/materiales" element={<RoleRoute role={resellerRoles}><Public><Materiales /></Public></RoleRoute>} />
           <Route path="/ayuda" element={<Public><Ayuda /></Public>} />
           <Route path="/reglas" element={<Public><Reglas /></Public>} />

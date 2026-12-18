@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { ArrowLeft, Bookmark, Copy, ChevronLeft, ChevronRight, MessageCircle } from 'lucide-react'
+import { ArrowLeft, Bookmark, Copy, ChevronLeft, ChevronRight, MessageCircle, ShoppingBag } from 'lucide-react'
 import { getProductBySlug } from '../lib/api'
 import { productFaqs, catalogAvailability, resalePrices } from '../lib/resellerCatalog'
 import { contactLink } from '../lib/resellerContact'
@@ -133,6 +133,10 @@ export function ProductDetail({reseller=false}) {
             <dd>{profit == null ? 'A consultar' : formatGs(profit)}</dd>
           </div>
         </dl>
+        <Link className="cz-load-order" to={'/producto/' + slug + '/cargar-venta'}
+          state={{ catalogSearch: back.pathname === '/catalogo' ? back.search : '', own }}>
+          <ShoppingBag size={19} aria-hidden="true" /> Cargar venta
+        </Link>
         <PhotoDownload key={slug+photo} gallery={gallery} photo={photo} name={product.name}/>
         {own != null && own !== suggested && <p>Tu precio al cliente · <strong>{formatGs(own)}</strong></p>}
         {clientAmount != null && <button className="cz-button cz-copy-price" type="button"

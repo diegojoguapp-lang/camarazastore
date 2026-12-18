@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from './supabase'
+import { clearOrderDraft } from './orderDraft'
 
 export const ROLES = {
   admin: 'admin',
@@ -42,6 +43,7 @@ export function isActiveReseller(profile) {
 }
 
 export async function signOut() {
+  clearOrderDraft()
   if (isSupabaseConfigured) await supabase.auth.signOut()
 }
 

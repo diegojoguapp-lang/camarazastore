@@ -42,7 +42,7 @@ const sampleLines = [
   {name:'Motocicleta Custom de bloques – 285 piezas',qty:1,price:95000,subtotal:95000,model:'MC-285',main_image_url:'/demo-ecopower.png'},
   {name:'Estadio Santiago Bernabéu – Puzzle 3D de 101 piezas',qty:2,price:60000,subtotal:120000,sku:'4112'}
 ]
-if (name === 'pos_find_pickups') return {data:[901,902].map(number=>({number,amount:215000,customer:'Cliente de prueba',product:sampleLines[0].name,ordered:'2026-11-30T18:09:13Z'}))}
+if (name === 'pos_pickup_queue' || name === 'pos_find_pickups') return {data:[901,902].map(number=>({number,kind:'RE',action:'collect',amount:215000,customer:'Cliente de prueba',product:sampleLines[0].name,ordered:'2026-11-30T18:09:13Z'}))}
 if (name === 'pos_lookup_order') {
   if (sessionStorage.getItem('qa-edit')) sampleLines[1].name='Producto reemplazado'
   return {data:{number:p.p_order,customer:'Cliente de prueba',ordered:'2026-11-30T18:09:13Z',amount:215000,delivery:0,lines:sampleLines}}
@@ -85,7 +85,7 @@ const server = await createServer({ configFile: false, envDir: false, cacheDir: 
   plugins: [{ name: 'qa-catalog-data', enforce: 'pre',
     resolveId(id, importer) {
       if (id.endsWith('/supabase')) return '\0commercial-session'
-      if (id === '../lib/api' && /\/(Catalogo|ProductDetail)\.jsx$/.test(importer || '')) return '\0catalog-fixture'
+      if (id === '../lib/api' && /\/(Catalogo|ProductDetail|ResellerOrder)\.jsx$/.test(importer || '')) return '\0catalog-fixture'
     },
     load(id) {
       if (id === '\0catalog-fixture') return fixture
@@ -176,6 +176,33 @@ try {
     await writeFile(join(scratch,'reventa-'+name+'-'+width+'.png'),Buffer.from(shot.data,'base64'))
   }
   await send('Page.addScriptToEvaluateOnNewDocument',{source:"Object.defineProperty(navigator,'share',{value:async()=>{},configurable:true})"})
+  await open('/catalogo')
+  await until("document.querySelector('.cz-load-order')")
+  await click('.cz-load-order')
+  await until("document.querySelector('.wo-gain output')?.textContent === '30.000 Gs.'")
+  await evaluate("window.open = url => {window.orderUrl = url}")
+  for (const [field, value] of [['client', 'Cliente de prueba'], ['phone', '0981 000 000'], ['price', '125000']]) {
+    await evaluate("(() => {const node=document.querySelector('#wo-"+field+"');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(node,'"+value+"');node.dispatchEvent(new Event('input',{bubbles:true}))})()")
+  }
+  await until("document.querySelector('.wo-gain output')?.textContent === '55.000 Gs.'")
+  await click('.wo-actions .wo-primary')
+  await until("document.querySelector('.wo-route')")
+  await click('.wo-route input[value="pickup"]')
+  await click('.wo-actions .wo-primary')
+  await until("document.querySelector('.wo-payment')")
+  await click('.wo-payment input[value="bank"]')
+  await click('.wo-actions .wo-primary')
+  await until("document.querySelector('.wo-review')")
+  assert.equal(await evaluate('Boolean(window.orderUrl)'), false)
+  await click('.wo-actions .wo-primary')
+  await until('window.orderUrl')
+  const orderUrl = new URL(await evaluate('window.orderUrl'))
+  assert.equal(orderUrl.origin + orderUrl.pathname, 'https://wa.me/595986771522')
+  assert.match(orderUrl.searchParams.get('text'), /Transferencia/)
+  assert.match(orderUrl.searchParams.get('text'), /125\.000/)
+  assert.doesNotMatch(orderUrl.searchParams.get('text'), /70\.000|55\.000|ganancia|base|vuelto/i)
+  await click('.wo-title button')
+  await click('.wo-notice .wo-secondary')
   for (const width of [320, 390, 768, 1366]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 845, deviceScaleFactor: 1, mobile: width < 700 })
     await open('/catalogo')
@@ -183,6 +210,8 @@ try {
     assert.equal(await evaluate("document.querySelector('.cz-card .cz-profit')?.innerText.includes('30.000 Gs.')"), true)
     assert.deepEqual(await evaluate("[...document.querySelectorAll('.cz-card:first-child .cz-card-prices dd')].map(x=>x.innerText)"),['70.000 Gs.'])
     assert.equal(await evaluate("document.querySelector('.cz-profit-link').nextElementSibling.className"),'cz-card-prices')
+    assert.equal(await evaluate("document.querySelectorAll('.cz-card .cz-load-order').length"), 2)
+    assert.equal(await evaluate("document.querySelector('.cz-load-order').getAttribute('href')"), '/producto/camara-qa/cargar-venta')
     await captureResale('catalogo',width)
     assert.ok(await evaluate('document.documentElement.scrollWidth') <= width + 1, 'overflow en catálogo, ' + width)
     if (width === 320) {
@@ -194,6 +223,7 @@ try {
     await until("document.querySelector('.cz-item h1')?.textContent === 'Cámara QA'")
     assert.equal(await evaluate("document.querySelector('.cz-earnings .cz-profit')?.innerText.includes('30.000 Gs.')"), true)
     await checkPrices('.cz-earnings')
+    assert.equal(await evaluate("document.querySelector('.cz-item-info .cz-load-order').getAttribute('href')"), '/producto/camara-qa/cargar-venta')
     assert.equal(await evaluate("document.querySelector('.rs-download').textContent.includes('Compartir foto')"), false)
     await captureResale('ficha',width)
     assert.ok(await evaluate('document.documentElement.scrollWidth') <= width + 1, 'overflow en ficha, ' + width)
@@ -598,12 +628,12 @@ try {
     await until("document.querySelector('.pos-new-sale') && !document.querySelector('.pos-scan')")
     await click('.pos-new-sale')
     await until("document.querySelector('.pos-scan input') === document.activeElement")
-    await click('.register-switch button:last-child')
-    await evaluate("document.querySelector('.pickup-search input').focus()")
+    await evaluate("[...document.querySelectorAll('.register-switch button')].find(b=>b.textContent==='Cobrar pedido').click()")
+    await until("document.querySelectorAll('.pickup-queue li button').length === 2")
+    await evaluate("document.querySelector('.pq-tools input').focus()")
     await send('Input.insertText',{text:'0981123456'})
-    await click('.pickup-search button')
-    await until("document.querySelectorAll('.pickup-results button').length===2")
-    await click('.pickup-results button')
+    await until("window.__calls.some(c=>c.name==='pos_find_pickups' && c.p.p_term==='0981123456') && document.querySelectorAll('.pickup-queue li button').length===2")
+    await click('.pickup-queue li button')
     await until("document.querySelectorAll('.pickup-lines li').length===2")
     assert.ok(await evaluate("document.querySelector('.pickup-detail').innerText.includes('3 unidades') && document.querySelector('.pickup-detail').innerText.includes('4112')"))
     for (const width of [390,1366]) {
