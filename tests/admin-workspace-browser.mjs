@@ -180,6 +180,15 @@ export const supabase = { ...operations, from(name) {
     return {data:{number:906,customer:'Retiro QA',amount:120000,ordered:new Date().toISOString(),delivery:0,
       lines:[{name:'Auto a control remoto de prueba',qty:2,price:60000,subtotal:120000}]}}
   }
+  if(name==='pos_pickup_queue') {
+    const order=JSON.parse(sessionStorage.getItem('qa-pickup'))
+    return {data:[
+      {number:906,kind:'RE',customer:'Retiro QA',reseller:'Andrea QA',action:'collect',product:'2 × Auto QA',amount:120000,ordered:new Date().toISOString()},
+      {number:907,kind:'MA',customer:'Mayorista QA',action:'prepaid',product:'1 × Auto QA',amount:1000000,ordered:new Date().toISOString()},
+      ...(order?[{number:905,kind:'MI',customer:order.p_payload.customer_name,action:'collect',product:'1 × Producto de prueba',amount:50000,ordered:new Date().toISOString()}]:[])
+    ]}
+  }
+  if(name==='pos_resale_products') return {data:[{product_id:'rp1',name:'Auto QA',code:'98765',base:45000,price:55000}]}
   if(name==='pos_find_pickups') {
     const order=JSON.parse(sessionStorage.getItem('qa-pickup'))
     return {data:order && args.p_mode==='phone' && args.p_term===order.p_payload.customer_phone
@@ -197,6 +206,12 @@ export const supabase = { ...operations, from(name) {
   if(name === 'pos_find_with_photo') return {data:[{product_id:'p1',name:'Producto de prueba',code:'123',price:50000,main_image_url:'/demo-ecopower.png'}]}
   if(name === 'pos_checkout') {
     const body=args.p_body
+    if(body.channel==='reseller') {
+      if(body.reseller!=='rev-qa'||body.customer!=='Visita QA'||body.expected!==60000||body.items[0].base!==45000||
+        body.items[0].quoted!==60000||body.tender!==60000) throw Error('Datos incorrectos de reventa')
+      return {data:{number:908,at:new Date().toISOString(),channel:'reseller',client_code:'RE',register:'Caja QA',
+        lines:[{name:'Auto QA',qty:1,price:60000,subtotal:60000}],total:60000,bank:0,cash:60000,tender:60000,change:0}}
+    }
     if(body.channel==='pickup') {
       if(body.order===906 && body.expected===120000 && body.tender===120000) {
         return {data:{number:906,at:new Date().toISOString(),channel:'pickup',client_code:'RE',register:'Caja QA',
@@ -698,8 +713,14 @@ try {
   await open('/admin/caja')
   await until("document.querySelector('.pos-scan input')")
   await evaluate("Array.from(document.querySelectorAll('button')).find(el=>el.textContent==='Cobrar pedido').click()")
-  await type('.pos-terminal input[type=tel]','0981000000')
-  await evaluate("Array.from(document.querySelectorAll('button')).find(el=>el.textContent==='Buscar pedido').click()")
+  await until("document.querySelectorAll('.pq-row').length===3 && !document.querySelector('.pos-payment')")
+  assert.equal(await evaluate("document.querySelectorAll('button.pq-row').length"),2)
+  await click('.pq-tools button')
+  await until("document.querySelectorAll('.pq-row').length===1 && document.querySelector('.pq-row').innerText.includes('Andrea QA')")
+  await click('.pq-tools button')
+  await type('.pq-tools input','0981000000')
+  await until("document.querySelectorAll('.pq-row').length===1 && document.querySelector('.pq-row').innerText.includes('PED-000905')")
+  await click('button.pq-row')
   await until("document.querySelector('.pickup-lines li')?.innerText.includes('Producto de prueba') && document.querySelector('.register-exact')")
   assert.ok(await evaluate("document.querySelector('.pickup-lines li').innerText.includes('Código 123') && !!document.querySelector('.pickup-lines img')"))
   await click('.register-exact')
@@ -729,6 +750,23 @@ try {
     await open('/admin/caja')
     await until("document.querySelector('.pos-terminal .pos-scan input')")
     assert.equal(await evaluate("Boolean(document.querySelector('.cz-admin-sidebar,.admin-sidebar'))"), false)
+    await click('.register-switch button:nth-child(3)')
+    await type('.register-seller input','Andrea')
+    await until("document.querySelector('.rs-match')")
+    await click('.rs-match')
+    await type('.register-seller > label input','Visita QA')
+    await type('.pos-scan input','98765')
+    await click('.pos-scan button')
+    await until("document.querySelector('.rs-price input')")
+    await type('.rs-price input','40000')
+    await click('.register-exact')
+    assert.ok(await evaluate("document.querySelector('.pos-payment button.primary-button').disabled"))
+    await type('.rs-price input','60000')
+    await click('.register-exact')
+    await click('.pos-payment button.primary-button')
+    await until("document.querySelector('.pos-paper')?.textContent.includes('Cliente: RE') && document.querySelector('.pos-paper')?.textContent.includes('908')")
+    await open('/admin/caja')
+    await until("document.querySelector('.pos-terminal .pos-scan input')")
     await type('.pos-scan input','producto prueba')
     await until("document.querySelector('#pos-products [role=option] img')?.naturalWidth > 0")
     await click('#pos-products [role=option]')

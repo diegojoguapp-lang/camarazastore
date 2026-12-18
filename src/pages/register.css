@@ -225,9 +225,6 @@
 .shift-transfers { padding-block:1rem; }
 .shift-transfers summary { cursor:pointer; font-weight:650; }
 
-.pickup-results { display: grid; gap: .5rem; margin-block: 1rem; }
-.pickup-results button { display: grid; gap: .25rem; text-align: left; padding: .7rem 1rem; }
-
 @media screen {
   body:has(.cashier-workspace),body:has(.register-admin) { background:#f5f6f5; }
   .cashier-workspace.pos-terminal,.register-admin .ax-page { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; }
@@ -244,13 +241,11 @@
 }
 
 @media screen {
-  .cashier-workspace .pickup-search { display: grid; grid-template-columns: minmax(145px,1fr) minmax(200px,1.5fr) auto; }
-  .pickup-search :is(select,input) { width: 100%; }
   .pickup-header,.pickup-subhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .pickup-header { padding-bottom: 16px; border-bottom: 1px solid var(--cam-line); }
   .pickup-header > div { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
   .pickup-header strong { font-size: 20px; }
-  .pickup-header span,.pickup-lines small,.pickup-results small { color: var(--cam-muted); font-size: 14px; }
+  .pickup-header span,.pickup-lines small { color: var(--cam-muted); font-size: 14px; }
   .pickup-subhead { margin-block: 18px 6px; }
   .pickup-subhead h3 { margin: 0; font: 620 18px/1.25 var(--cam-font); letter-spacing: -.02em; }
   .pickup-subhead strong { color: var(--cam-muted); font: 550 15px/1.2 var(--cam-font); }
@@ -262,9 +257,7 @@
   .pickup-lines li > div strong { font-size: 16px; font-weight: 620; line-height: 1.35; }
   .pickup-qty { background: #e5efe8; color: #12412b; text-align: center; padding: 7px 10px; border-radius: 7px; }
   .pickup-value { font-weight: 620; text-align: right; }
-  .pickup-results button strong { font-weight: 620; }
   @media(max-width:1000px) {
-    .cashier-workspace .pickup-search { grid-template-columns: minmax(0,1fr); }
     .pickup-lines li { grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; }
     .pickup-lines li > div { grid-column: 2 / 4; }
     .pickup-qty { grid-column: 2; justify-self: start; }

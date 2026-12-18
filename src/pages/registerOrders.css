@@ -1,0 +1,68 @@
+@media screen {
+  .cashier-workspace.pos-terminal .pos-columns.pos-browse { grid-template-columns:minmax(0,1fr); }
+  .cashier-workspace .pos-browse > section:has(.pickup-queue) { position:static; }
+  .pq-heading, .pq-heading button, .pq-tools label, .pq-action span, .rs-person, .rs-reminder {
+    display:flex; align-items:center; gap:8px;
+  }
+  .pq-heading,.rs-reminder { justify-content:space-between; flex-wrap:wrap; }
+  .pq-heading h3 { margin:0; font:650 21px/1.2 var(--cam-font); letter-spacing:-.035em; }
+  .pq-heading h3 span { color:var(--cam-muted); font-size:17px; padding-left:4px; }
+  .pickup-queue form.pq-tools { margin:14px 0 20px; align-items:center; }
+  .pickup-queue .pq-tools label { display:flex; flex:1 1 220px; position:relative; min-width:0; }
+  .pq-tools label svg { position:absolute; left:12px; color:var(--cam-muted); }
+  .pickup-queue .pq-tools input { width:100%; min-width:0; padding-left:38px; font-weight:450; font-size:16px; }
+  .pickup-queue button[aria-pressed=true] { background:#e8f3eb; color:#195539; border-color:#799980; }
+  .pickup-queue ul { margin:0; padding:0; list-style:none; }
+  .pickup-queue li { border-top:1px solid var(--cam-line); }
+  .pickup-queue .pq-row {
+    width:100%; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(145px,auto);
+    align-items:center; gap:24px; padding:18px 10px; text-align:left; border:0; border-radius:0;
+    background:transparent; line-height:1.4; overflow-wrap:anywhere;
+  }
+  .cashier-workspace .pickup-queue button.pq-row:not(:disabled):hover { background:var(--cam-panel); }
+  .pq-who,.pq-action,.rs-person > span,.rs-summary { display:grid; gap:4px; min-width:0; }
+  .pq-who strong,.pq-action b { font-size:17px; letter-spacing:-.02em; font-weight:650; }
+  .pq-kind,.pq-row small,.rs-person small,.rs-summary span { font-size:14px; color:var(--cam-muted); }
+  .pq-who .pq-reseller,.pickup-header .pq-reseller { color:#126339; font-weight:620; }
+  .pq-product { color:#414a41; font-size:15px; }
+  .pq-action { text-align:right; justify-items:end; }
+  .pq-action span { color:var(--cam-accent); font-size:14px; font-weight:620; gap:2px; }
+  .pq-action small { max-width:195px; }
+  .register-seller { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start; }
+  .rs-reminder { grid-column:1/-1; font-size:14px; color:var(--cam-muted); }
+  .rs-reminder button { font-weight:600; }
+  .rs-person,.rs-summary { background:var(--cam-panel); padding:12px; border-radius:8px; overflow-wrap:anywhere; }
+  .rs-person > span { flex:1; }
+  .register-seller input,.rs-match { width:100%; min-width:0; }
+  .register-seller button.rs-match { text-align:left; margin-top:4px; }
+  .rs-cart .register-product > div { min-width:0; }
+  .rs-cart .rs-price { margin:7px 0; font-size:13px; font-weight:500; }
+  .rs-cart .rs-price input { width:100%; max-width:185px; min-width:0; font-size:16px; font-weight:600; }
+  .rs-cart .rs-price small { font-size:13px; }
+  .rs-summary span.rs-error,.rs-cart .rs-price .rs-error { color:var(--cam-accent); font-weight:650; }
+  @media(max-width:1050px) {
+    .register-seller { grid-template-columns:minmax(0,1fr); }
+  }
+  @media(max-width:720px), (min-width:821px) and (max-width:1070px) {
+    .pickup-queue .pq-row { grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:15px 0; }
+    .pq-product { grid-row:2; grid-column:span 2; }
+    .cashier-workspace .pos-columns .register-switch { gap:8px; }
+    .cashier-workspace .register-switch button { font-size:14px; line-height:1.25; }
+    .rs-cart thead { display:none; }
+    .pos-columns .rs-cart,.rs-cart tbody { display:block; }
+    .rs-cart tr { display:grid; grid-template-columns:auto 1fr auto; align-items:center; padding:8px; }
+    .pos-columns .rs-cart td { border:0; min-width:0; }
+    .rs-cart td:first-child { grid-column:1/-1; }
+    .rs-cart td:nth-child(2)::before { content:'Cant.'; display:block; font-size:13px; }
+    .rs-cart td:nth-child(3) { align-self:end; padding-bottom:18px; }
+  }
+  @media(max-width:490px) {
+    .pickup-queue .pq-row { grid-template-columns:1fr; }
+    .pq-product { grid-column:auto; }
+    .pq-action { display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; text-align:left; }
+    .pq-action small { max-width:none; }
+    .pickup-queue .pq-tools button { flex:1 1 100%; }
+    .cashier-workspace .register-switch button { flex:1; padding-inline:0; }
+    .register-seller .rs-person { flex-wrap:wrap; }
+  }
+}

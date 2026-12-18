@@ -6,7 +6,8 @@ import { FullscreenButton } from '../components/FullscreenButton'
 import { formatGs } from '../lib/utils'
 import { saleCode } from '../lib/businessOperations'
 import { formatDateTimePy } from '../lib/dateUtils'
-import { supabase } from '../lib/supabase'
+import { findRegisterProducts, registerRpc as rpc } from '../lib/register'
+import { PickupQueue, RegisterSeller } from './RegisterOrders'
 import { Banknote, Barcode, Image as PhotoIcon, Package, ShoppingBag, Trash2 } from 'lucide-react'
 import { GuaraniInput } from '../components/GuaraniInput'
 import './register.css'
@@ -22,6 +23,7 @@ const blank = {
   items: [],
   customer: '',
   buyer: '',
+  seller: null,
   order: '',
   pickup: null,
   method: 'cash',
@@ -31,11 +33,6 @@ const blank = {
   confirmedAt: '',
 }
 
-async function rpc(name, args) {
-  const { data, error } = await supabase.rpc(name, args)
-  if (error) throw error
-  return data
-}
 function readStored(key) {
   try {
     return JSON.parse(localStorage.getItem(key) || 'null')
@@ -101,6 +98,7 @@ function PickupDetail({ order, units, disabled, remove }) {
       <div>
         <strong>{saleCode({sale_number:order.number})}</strong>
         <span>{order.customer || 'Cliente'} · {formatDateTimePy(order.ordered)}</span>
+        {order.kind==='RE' && <b className="pq-reseller">Reventa · {[order.reseller,order.seller_code].filter(Boolean).join(' · ')}</b>}
       </div>
       <button type="button" disabled={disabled} onClick={remove}>Cambiar pedido</button>
     </div>
@@ -133,7 +131,7 @@ async function pickupDetail(session, number) {
 }
 
 function samePickup(a,b) {
-  const contents = order => JSON.stringify([order.amount,order.customer,order.delivery,
+  const contents = order => JSON.stringify([order.revision,order.amount,order.customer,order.delivery,
     order.lines.map(line=>[line.name,line.model,line.sku,line.qty,line.price,line.subtotal])])
   return contents(a) === contents(b)
 }
@@ -147,8 +145,9 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
   })
   const [lastAdded, setLastAdded] = useState(null)
   const [previousDraft] = useState(Boolean(turn.order && hasRegisterDraft(turn.id)))
-  const [pickupMatches, setPickupMatches] = useState([])
-  const [pickupMode, setPickupMode] = useState(draft.pickupMode || (turn.order || draft.order ? 'order' : 'phone'))
+  const resale = draft.channel === 'reseller'
+  const browsing = draft.channel === 'pickup' && !draft.pickup
+  const [queueVersion, refreshQueue] = useState(0)
   const [pending, setPending] = useState(() => readStored(storageKey)?.pending || null)
   const [term, setTerm] = useState(''),
     [results, setResults] = useState([])
@@ -206,7 +205,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     if (frozen || draft.channel === 'pickup' || query.length < 2) return
     const timer = setTimeout(async () => {
       try {
-        const rows = await rpc('pos_find_with_photo', {p_session:turn.id,p_channel:draft.channel,p_term:query,p_scan:false})
+        const rows = await findRegisterProducts({p_session:turn.id,p_channel:draft.channel,p_term:query,p_scan:false})
         if (!active || version !== lookupVersion.current) return
         setResults(rows)
         setSearchState(rows.length ? '' : 'Sin coincidencias.')
@@ -239,7 +238,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       for (const item of missing) {
         if (!active) return
         try {
-          const rows = await rpc('pos_find_with_photo', {p_session:turn.id,p_channel:saved.channel,p_term:item.code,p_scan:true})
+          const rows = await findRegisterProducts({p_session:turn.id,p_channel:saved.channel,p_term:item.code,p_scan:true})
           const match = rows.find(row => row.product_id === item.product_id)
           if (active && match) setDraft(previous => ({ ...previous, items:previous.items.map(line => line.product_id === item.product_id ? {...line,main_image_url:match.main_image_url} : line) }))
         } catch { /* The draft remains usable if the photo cannot be loaded. */ }
@@ -256,7 +255,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
         if (!active) return
         setDraft(previous => previous.pickup?.lines && samePickup(previous.pickup,order)
           ? {...previous,pickup:order}
-          : {...blank,channel:'pickup',order:previous.order,pickupMode:previous.pickupMode,pickup:order})
+          : {...blank,channel:'pickup',order:previous.order,pickup:order})
       })
       .catch(error=>{
         if (!active) return
@@ -268,7 +267,6 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
   },[initialOrder,turn.id])
   function changeChannel(channel) {
     inputRevision.current++
-    setPickupMatches([])
     setDraft({ ...blank, channel })
     setResults([])
     setTerm('')
@@ -276,7 +274,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     setTicket(null)
   }
   function field(k, v) {
-    setDraft((d) => ({ ...d, ...(['method','bank','payer'].includes(k) ? {confirmedAt:''} : {}), [k]: v }))
+    setDraft((d) => ({ ...d, ...(['method','bank','payer','seller','customer'].includes(k) ? {confirmedAt:''} : {}), [k]: v }))
   }
   function add(product) {
     setDraft((d) => {
@@ -284,7 +282,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       return {
         ...d,
         items: found
-          ? d.items.map((i) => (i === found ? { ...i, price: product.price, qty: i.qty + 1 } : i))
+          ? d.items.map((i) => (i === found ? { ...i, price: d.channel==='reseller' ? i.price : product.price, qty: i.qty + 1 } : i))
           : [...d.items, { ...product, qty: 1 }],
       }
     })
@@ -314,9 +312,9 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     setNotice('')
     queue.current = queue.current.then(async () => {
       const args = {p_session:turn.id,p_channel:channel,p_term:value}
-      const exact = await rpc('pos_find_with_photo', {...args,p_scan:true})
+      const exact = await findRegisterProducts({...args,p_scan:true})
       if (exact.length === 1) { add(exact[0]); return }
-      const matches = exact.length ? exact : await rpc('pos_find_with_photo', {...args,p_scan:false})
+      const matches = exact.length ? exact : await findRegisterProducts({...args,p_scan:false})
       if (sequence !== inputRevision.current) return
       setResults(matches)
       setHighlight(-1)
@@ -324,27 +322,16 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     }).catch(error => setNotice(error.message)).finally(() => setReading(n => n - 1))
   }
   function choosePickup(pickup) {
-    setDraft({...blank,channel:'pickup',order:draft.order,pickupMode,pickup})
+    setDraft({...blank,channel:'pickup',pickup})
   }
-  async function lookup(selectedNumber) {
+  async function lookup(number) {
     if (frozen) return
     setBusy(true)
     setNotice('')
     try {
-      let number = selectedNumber
-      if (!number) {
-        const rows = await rpc('pos_find_pickups', {
-          p_session:turn.id, p_term:String(draft.order).trim(), p_mode:pickupMode,
-        })
-        setPickupMatches(rows.length > 1 ? rows : [])
-        if (!rows.length) setNotice('No hay retiros pendientes de cobro con ese dato.')
-        if (rows.length !== 1) return
-        number = rows[0].number
-      }
       choosePickup(await pickupDetail(turn.id,number))
     } catch (e) {
-      setPickupMatches([])
-      choosePickup(null)
+      refreshQueue(v=>v+1)
       setNotice(e.message)
     } finally {
       setBusy(false)
@@ -370,7 +357,6 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       const result = await rpc('pos_checkout', request)
       localStorage.removeItem(storageKey)
       setDraft(blank)
-      setPickupMatches([])
       setPending(null)
       setTicket(result)
       if (draft.openBilling) showBilling(result.number)
@@ -402,16 +388,20 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       customer: draft.customer,
       buyer: draft.buyer,
       order: draft.pickup?.number,
+      ...(draft.pickup?.revision ? {pickupRevision:draft.pickup.revision} : {}),
+      ...(resale ? {reseller:draft.seller.id} : {}),
       expected: total,
       bank,
       tender,
       ...(bank > 0 ? {payer:draft.payer.trim(),confirmed_at:draft.confirmedAt} : {}),
-      items: draft.items.map((l, ord) => ({ id: l.product_id, qty: l.qty, quoted: l.price, ord })),
+      items: draft.items.map((l, ord) => ({ id: l.product_id, qty: l.qty, quoted: Number(l.price), ord,
+        ...(resale ? {base:l.base} : {}) })),
     }
     send({ p_session: turn.id, p_key: crypto.randomUUID(), p_body: body })
   }
   const valid =
-    total > 0 &&
+    total > 0 && total <= 999999999999 &&
+    (!resale || (draft.seller?.id && draft.customer.trim() && draft.items.every(l=>l.base>0 && Number(l.price)>=l.base))) &&
     (draft.channel !== 'pickup' || Boolean(draft.pickup?.lines?.length)) &&
     cash >= 0 &&
     tender >= cash &&
@@ -437,12 +427,18 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
           Verificar o reintentar el mismo cobro
         </button>
       )}
-      <div className="pos-columns">
+      <div className={'pos-columns'+(browsing?' pos-browse':'')}>
         <section>
           <div className="register-switch" aria-label="Operación">
-            {[['counter','Venta de mostrador'],['pickup','Cobrar pedido']].map(([id,label]) => <button key={id} type="button" aria-pressed={id === 'pickup' ? draft.channel === id : draft.channel !== 'pickup'} disabled={frozen || reading > 0 || draft.items.length > 0 || Boolean(draft.pickup)} onClick={() => changeChannel(id)}>{label}</button>)}
+            {[['counter','Venta de mostrador'],['pickup','Cobrar pedido'],['reseller','Cliente de revendedor']].map(([id,label]) =>
+              <button key={id} type="button" aria-pressed={id==='counter' ? !resale && draft.channel!=='pickup' : draft.channel===id}
+                disabled={frozen || reading > 0 || draft.items.length > 0 || Boolean(draft.pickup)}
+                onClick={() => changeChannel(id)}>{label}</button>)}
           </div>
-          {draft.channel !== 'pickup' && <label>
+          {resale && <RegisterSeller seller={draft.seller} select={seller=>field('seller',seller)}
+            customer={draft.customer} changeCustomer={name=>field('customer',name)} disabled={frozen||reading>0}
+            hasItems={draft.items.length>0} toOrders={()=>changeChannel('pickup')}/>}
+          {!resale && draft.channel !== 'pickup' && <label>
             Tarifa de venta
             <select
               value={draft.channel}
@@ -463,36 +459,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
               {restoring ? <p role="status">Verificando productos…</p> :
                 draft.pickup?.lines?.length ? <PickupDetail order={draft.pickup} units={units} disabled={frozen}
                   remove={()=>{choosePickup(null);setNotice('')}}/> :
-                <form className="pickup-search" onSubmit={e=>{e.preventDefault();lookup()}}>
-                <label>Buscar retiro por
-                  <select disabled={frozen} value={pickupMode} onChange={e => {
-                    setPickupMode(e.target.value); setPickupMatches([]); setNotice('')
-                    setDraft({...blank, channel:'pickup'})
-                  }}><option value="phone">Celular</option><option value="order">Número de pedido</option></select>
-                </label>
-                <label>
-                  {pickupMode === 'phone' ? 'Celular completo del cliente' : 'Número de pedido'}
-                  <input
-                    ref={input}
-                    type={pickupMode === 'phone' ? 'tel' : 'text'}
-                    placeholder={pickupMode === 'phone' ? '09XX XXX XXX' : 'PED-000189'}
-                    required
-                    disabled={frozen}
-                    value={draft.order}
-                    onChange={(e) => {
-                      setPickupMatches([]); setNotice('')
-                      setDraft({...blank, channel:'pickup', pickupMode, order:e.target.value})
-                    }}
-                  />
-                </label>
-                <button disabled={frozen}>Buscar pedido</button>
-              </form>}
-              {!draft.pickup && pickupMatches.length > 0 && <div className="pickup-results" aria-label="Pedidos pendientes de retiro">
-                {pickupMatches.map(row => <button type="button" key={row.number} disabled={frozen} onClick={() => lookup(row.number)}>
-                  <strong>{saleCode({sale_number:row.number})} · {formatGs(row.amount)}</strong>
-                  <span>{row.customer} · {row.product}</span><small>{formatDateTimePy(row.ordered)}</small>
-                </button>)}
-              </div>}
+                <PickupQueue key={queueVersion} session={turn.id} input={input} disabled={frozen} choose={lookup}/>}
             </>
           ) : (
             <>
@@ -506,7 +473,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                 <label>
                   <span>Producto o código de barras <kbd aria-hidden="true" className="register-work-key">F2</kbd></span>
                   <input autoFocus autoComplete="off" ref={input} disabled={frozen} value={term} maxLength={100}
-                    placeholder="Escaneá o escribí el nombre, por ejemplo auto a control"
+                    placeholder="Escaneá o buscá por nombre"
                     role="combobox" aria-controls="pos-products" aria-autocomplete="list" aria-expanded={results.length > 0}
                     aria-activedescendant={highlight >= 0 ? 'pos-match-' + highlight : undefined}
                     onChange={event => { setTicket(null); inputRevision.current++; lookupVersion.current++; setResults([]); setHighlight(-1); setTerm(event.target.value) }}
@@ -526,7 +493,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                   <ProductPhoto item={product}/><span><strong>{product.name}</strong><small>{product.code}</small></span><b>{formatGs(product.price)}</b>
                 </button>)}
               </div>
-              <table>
+              <table className={resale?'rs-cart':undefined}>
                 <thead>
                   <tr>
                     <th>Producto</th>
@@ -539,7 +506,12 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                   {draft.items.map((l) => (
                     <tr key={l.product_id} className={lastAdded === l.product_id ? 'register-last-added' : undefined}>
                       <td><div className="register-product"><ProductPhoto item={l} /><div><b>{l.name}</b>
-                        <small>{formatGs(l.price)} por unidad</small></div></div>
+                        {resale ? <label className="rs-price">Precio acordado por unidad
+                          <GuaraniInput disabled={frozen} value={l.price} aria-label={'Precio acordado de '+l.name}
+                            onAmount={price=>setDraft(d=>({...d,confirmedAt:'',items:d.items.map(x=>
+                              x.product_id===l.product_id ? {...x,price} : x)}))}/>
+                          <small className={Number(l.price)<l.base?'rs-error':''}>Precio mínimo {formatGs(l.base)}</small>
+                        </label> : <small>{formatGs(l.price)} por unidad</small>}</div></div>
                       </td>
                       <td>
                         <input
@@ -584,7 +556,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
             </>
           )}
         </section>
-        <section>
+        {!browsing && <section>
           <form onSubmit={checkout} className="pos-payment">
             <div className="register-total"><span><Banknote size={20} /> Total a cobrar</span><h2>{formatGs(total)}</h2>{(draft.channel !== 'pickup' || !!draft.pickup) && <small><Package size={14} /> {units} {units === 1 ? 'unidad' : 'unidades'}</small>}</div>
             {draft.channel === 'wholesale' ? (
@@ -599,7 +571,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                 />
               </label>
             ) : (
-              draft.channel !== 'pickup' && (
+              !resale && draft.channel !== 'pickup' && (
                 <details className="register-customer"><summary>{draft.customer || 'Agregar nombre del cliente'}</summary><label>
                   Nombre del cliente (opcional)
                   <input
@@ -612,6 +584,11 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                 </label></details>
               )
             )}
+            {resale && <div className="rs-summary">
+              <strong>{draft.seller ? 'Reventa · '+draft.seller.name : 'Elegí el revendedor'}</strong>
+              <span>{draft.customer.trim() || 'Ingresá el nombre del cliente'}</span>
+              {draft.items.some(l=>Number(l.price)<l.base) && <span role="alert" className="rs-error">Revisá el precio mínimo de cada producto.</span>}
+            </div>}
             <label>
               Medio de pago
               <select
@@ -652,7 +629,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
               {busy ? 'Procesando…' : (draft.channel === 'pickup' ? 'Cobrar y entregar · ' : 'Cobrar ') + formatGs(total)}
             </button>
           </form>
-        </section>
+        </section>}
       </div>
     </div>
   )
