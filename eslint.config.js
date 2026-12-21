@@ -25,7 +25,7 @@ export default [
     }
   },
   {
-    files: ['*.{js,mjs}', 'tests/**/*.mjs', 'camaraza-store/*.{js,mjs}'],
+    files: ['*.{js,mjs}', 'tests/**/*.mjs', 'camaraza-store/*.{js,mjs}', 'api/**/*.js', 'scripts/storefront-*.mjs'],
     languageOptions: { globals: globals.node }
   }
 ]

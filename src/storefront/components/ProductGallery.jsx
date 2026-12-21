@@ -26,7 +26,7 @@ export function ProductGallery({ product }) {
       <div className="sf-gallery-rail" ref={railRef} onScroll={onScroll}>
         {(uniqueImages.length ? uniqueImages : ['/placeholder.svg']).map((url, index) => (
           <div className="sf-gallery-slide" key={`${url}-${index}`}>
-            <img src={getDisplayImageUrl(url, { width: 960, height: 960, resize: 'contain' })} alt={`${product.name}${index ? `, imagen ${index + 1}` : ''}`} width="960" height="960" decoding="async" onError={imageFallback} />
+            <img src={getDisplayImageUrl(url, { width: 960, height: 960, resize: 'contain' })} alt={`${product.name}${index ? `, imagen ${index + 1}` : ''}`} width="960" height="960" loading={index ? 'lazy' : 'eager'} fetchPriority={index ? 'auto' : 'high'} decoding="async" onError={imageFallback} />
           </div>
         ))}
       </div>

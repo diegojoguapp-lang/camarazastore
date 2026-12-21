@@ -10,6 +10,7 @@ import { canAdd, ProductCard } from '../components/ProductCard'
 import { StoreFooter, StoreSearch, StoreSkeleton } from '../components/StoreChrome'
 import { getPublicCategoryUrl, STORE_ORIGIN } from '../config'
 import { useStoreSeo } from '../seo'
+import { catalogSeo, categoryLabel, unavailableSeo } from '../metadata'
 
 const defaultFilters = { minPrice: '', maxPrice: '', availableOnly: false, order: 'relevant' }
 
@@ -26,16 +27,23 @@ export function CategoryPage({ onAdd, allProducts = false }) {
   const [draft, setDraft] = useState(defaultFilters)
   const [filterOpen, setFilterOpen] = useState(false)
   const [raw, setProducts] = useState([])
-  const [categories, setCategories] = useState([])
+  const [categoryRows, setCategories] = useState(null)
+  const categories = useMemo(() => categoryRows || [], [categoryRows])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const category = categories.find((item) => item.slug === slug)
   const isAll = allProducts || slug === 'todos'
-  const title = gift?'Ideas para regalar':view==='favoritos'?'Favoritos':view==='recientes'?'Vistos recientemente':isAll ? 'Todos los productos' : category?.name || 'Productos'
-  useStoreSeo({ title: isAll ? 'Todos los productos | Camaraza Store' : title, description: `Explora ${title.toLowerCase()} disponibles en Camaraza Store.`, canonical: isAll ? `${STORE_ORIGIN}/productos` : getPublicCategoryUrl(slug) })
+  const title = gift?'Ideas para regalar':view==='favoritos'?'Favoritos':view==='recientes'?'Vistos recientemente':isAll ? 'Todos los productos' : categoryLabel(category?.name) || 'Productos'
+  const canonical = isAll ? `${STORE_ORIGIN}/productos` : getPublicCategoryUrl(slug)
+  const seo = isAll || category ? catalogSeo(category) : categoryRows ? unavailableSeo('Categoría no disponible', canonical) : null
+  if (seo && (['vista', 'buscar', 'regalo'].some(key => params.has(key)) || Number(category?.product_count) === 0)) {
+    seo.noindex = true
+    seo.graph = null
+  }
+  useStoreSeo(seo, canonical)
 
   useEffect(() => {
-    getRetailCategories().then(setCategories).catch(() => setCategories([]))
+    getRetailCategories().then(setCategories).catch(() => setCategories(null))
   }, [])
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query.trim()), 350)

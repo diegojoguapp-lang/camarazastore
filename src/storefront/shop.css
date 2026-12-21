@@ -1,5 +1,11 @@
 :root{--sf-green:#076545;--sf-bg:#fff;--sf-line:#e3e9e6;--sf-muted:#586660;--sf-radius:14px;font-family:"DM Sans Variable",system-ui,sans-serif;background:white;color:#15211c;letter-spacing:-.018em}
 .sf-shell{background:white}
+.sf-initial{overflow-wrap:anywhere}
+.sf-initial h1{font-size:clamp(22px,3vw,30px)}
+.sf-initial img{object-fit:contain;height:auto}
+.sf-initial li{margin-bottom:8px}
+.sf-initial a{color:var(--sf-green);font-weight:600}
+.sf-product-category a:hover{text-decoration:underline}
 .sf-shell :is(button,a,summary,input,select):focus-visible{outline:3px solid #358266;outline-offset:2px}
 .sf-header-inner{gap:12px}
 .sf-brand{margin-right:auto;font-size:20px;letter-spacing:-.7px}

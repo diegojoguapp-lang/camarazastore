@@ -32,13 +32,12 @@ Los estilos retail estan en `src/storefront/storefront.css`, separados del Admin
    - `VITE_SUPABASE_ANON_KEY`
    - `VITE_WHATSAPP_NUMBER` si se usa como fallback.
 6. Mantener `camarazareventa.com` en el deployment actual de reventa/admin.
-7. El `vercel.json` existente reescribe rutas hacia `/index.html`; no requiere cambios. La entrada ahora existe en el output retail.
+7. Mantener las reglas de `vercel.json` por dominio. En `www.camarazastore.com`, la función `api/store.js` genera las respuestas del catálogo, las categorías, las fichas y el mapa del sitio. Reventa conserva la entrada `/index.html`.
 8. Cuando se autorice el deployment, comprobar en Preview `/` y abrir/recargar `/producto/<slug-real>` directamente.
-9. En Settings > Domains del segundo proyecto, agregar `camarazastore.com` y opcionalmente `www.camarazastore.com`.
+9. El dominio canónico es `www.camarazastore.com`. El dominio sin www debe redirigir hacia él.
 10. Aplicar en el proveedor DNS los registros que Vercel indique para ese proyecto. No copiar valores DNS de ejemplos ni mover el dominio de Reventa.
 11. Probar productos publicados, precios minoristas, carrito persistente, agotados, precio cambiado y WhatsApp en celular antes de usar el dominio definitivo.
 
-No se realizo ninguna de estas acciones remotas. Esta documentacion es preparatoria.
 Referencia oficial: [Vite en Vercel](https://vercel.com/docs/frameworks/frontend/vite).
 
 ## Prueba local
@@ -66,7 +65,11 @@ El storefront cliente final V2 consume RPCs publicas sanitizadas:
 - `public.get_retail_product_v2(text)`
 - `public.validate_retail_cart(jsonb)`
 
-Las RPC anteriores se conservan para compatibilidad. La metadata de producto y categoria se actualiza en el navegador por ser una SPA; algunos crawlers sociales que no ejecutan JavaScript solo veran la metadata general de `storefront.html`. El build retail emite `robots.txt` y un sitemap base. Las URLs dinamicas necesitan un generador conectado a datos reales para incorporarse al sitemap sin inventar registros.
+La tienda utiliza las versiones públicas V3 de inicio, categorías, catálogo y producto. El navegador conserva compatibilidad con V2. La función de Vercel utiliza exclusivamente V3 y la clave anónima. La portada y las demás páginas comparten los metadatos de `src/storefront/metadata.js`. Vite compila la portada, los recursos y `robots.txt`. No agregar un archivo estático `sitemap.xml` al resultado de la compilación porque tendría prioridad sobre la ruta dinámica.
+
+La caché de la tienda pública dura hasta 60 segundos para el HTML y 5 minutos para el mapa. El navegador vuelve a consultar precios y disponibilidad. Un producto retirado responde 404 y una interrupción del catálogo responde 503. Las búsquedas y vistas personales se excluyen del índice.
+
+Probar el HTML inicial y el mapa con `node --test tests/storefront-seo.test.mjs`. La vista previa de Vite por sí sola muestra la interfaz, sin las rutas de Vercel. Después de publicar, comprobar en el dominio canónico `/sitemap.xml`, `/productos`, una categoría y una ficha real con y sin JavaScript. Confirmar que reventa mantiene su propia interfaz.
 
 El catalogo de reventa consume RPCs sanitizadas separadas:
 

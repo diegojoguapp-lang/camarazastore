@@ -10,6 +10,7 @@ import { canAdd, ProductRail, stockText } from '../components/ProductCard'
 import { StoreFooter, StoreSkeleton } from '../components/StoreChrome'
 import { getPublicProductUrl, STORE_COPY } from '../config'
 import { useStoreSeo } from '../seo'
+import { productSeo, unavailableSeo, categoryLabel } from '../metadata'
 
 function Description({ text }) {
   const blocks = String(text || '').split(/\n{2,}/).map((block) => block.trim()).filter(Boolean)
@@ -31,7 +32,8 @@ export function ProductPage({ onAdd, onOpenCart }) {
   const [quantity, setQuantity] = useState(1)
   const shop = useContext(ShopContext)
   const product = data?.product
-  useStoreSeo({ title: product?.name || 'Producto', description: product?.public_description?.slice(0, 155) || 'Compra este producto en Camaraza Store y coordina por WhatsApp.', canonical: getPublicProductUrl(slug), image: product?.main_image_url || '', type: 'product' })
+  const canonical = getPublicProductUrl(slug)
+  useStoreSeo(product ? productSeo(product) : loading || error ? null : unavailableSeo('Producto no disponible', canonical), canonical)
 
   useEffect(() => {
     let active = true
@@ -65,7 +67,10 @@ export function ProductPage({ onAdd, onOpenCart }) {
       <div className="sf-product-layout">
         <ProductGallery key={slug} product={product} />
         <section className="sf-product-details">
-          {(product.parent_category_name || product.category_name) && <Link className="sf-product-category" to={`/categoria/${product.category_slug}`}>{product.parent_category_name ? `${product.parent_category_name} / ` : ''}{product.category_name}</Link>}
+          <nav className="sf-product-category" aria-label="Ruta del producto">
+            <Link to="/">Inicio</Link> / <Link to="/productos">Productos</Link>
+            {product.category_slug && product.category_name && <> / <Link to={`/categoria/${product.category_slug}`}>{categoryLabel(product.category_name)}</Link></>}
+          </nav>
           <div className="sf-product-heading"><h1>{product.name}</h1><Star product={product}/><button type="button" onClick={share} aria-label="Compartir producto"><Share2 size={19} /></button></div>
           {(product.brand || product.model) && <p className="sf-product-meta">{[product.brand, product.model].filter(Boolean).join(' · ')}</p>}
           {compare > product.retail_price && <span className="sf-detail-compare">{formatGs(compare)}</span>}

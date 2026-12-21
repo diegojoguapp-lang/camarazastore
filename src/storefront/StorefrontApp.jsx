@@ -32,9 +32,6 @@ export function StorefrontApp() {
   const [toast, setToast] = useState('')
 
   useEffect(() => {
-    document.documentElement.lang = 'es'
-  }, [])
-  useEffect(() => {
     if (!toast) return undefined
     const timer = setTimeout(() => setToast(''), 2200)
     return () => clearTimeout(timer)
@@ -73,8 +70,8 @@ export function StorefrontApp() {
     <Routes>
       <Route path="/" element={<HomePage onAdd={addToCart} />} />
       <Route path="/productos" element={<CategoryPage key={search} onAdd={addToCart} allProducts />} />
-      <Route path="/categoria/:slug" element={<CategoryPage onAdd={addToCart} />} />
-      <Route path="/producto/:slug" element={<ProductPage onAdd={addToCart} onOpenCart={() => setCartOpen(true)} />} />
+      <Route path="/categoria/:slug" element={<CategoryPage key={pathname + search} onAdd={addToCart} />} />
+      <Route path="/producto/:slug" element={<ProductPage key={pathname} onAdd={addToCart} onOpenCart={() => setCartOpen(true)} />} />
       <Route path="*" element={<HomePage onAdd={addToCart} />} />
     </Routes>
     {count>0&&!cartOpen&&!pathname.startsWith('/producto/')&&<div className="sf-cart-dock"><button onClick={()=>setCartOpen(true)}><ShoppingBag size={19}/> Ver carrito ({count})<strong>{formatGs(cart.reduce((sum,p)=>sum+p.retail_price*p.quantity,0))}</strong><ChevronRight size={18}/></button></div>}

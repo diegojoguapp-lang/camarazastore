@@ -59,7 +59,7 @@ export function StoreFooter() {
     <footer className="sf-footer">
       <div>
         <strong>Camaraza Store</strong>
-        <p>Electrónica, tecnología y más.</p>
+        <p>Tecnología, juguetes y hogar en Paraguay.</p>
       </div>
       <div>
         <span>{STORE_COPY.delivery}.</span>

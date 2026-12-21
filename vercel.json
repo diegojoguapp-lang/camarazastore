@@ -1,7 +1,21 @@
 {
+  "functions": {
+    "api/store.js": { "includeFiles": "dist-store/index.html" }
+  },
   "rewrites": [
     {
+      "source": "/:section(producto|categoria)/:slug",
+      "has": [{ "type": "host", "value": "www.camarazastore.com" }],
+      "destination": "/api/store?section=:section&slug=:slug"
+    },
+    {
+      "source": "/:section(productos|sitemap\\.xml)",
+      "has": [{ "type": "host", "value": "www.camarazastore.com" }],
+      "destination": "/api/store?section=:section"
+    },
+    {
       "source": "/(.*)",
+      "missing": [{ "type": "host", "value": "www.camarazastore.com" }],
       "destination": "/index.html"
     }
   ],

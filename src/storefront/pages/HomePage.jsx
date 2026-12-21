@@ -9,13 +9,14 @@ import { getRetailHome, getRetailProducts } from '../../lib/storefrontApi'
 import { getDisplayImageUrl, imageFallback } from '../../lib/utils'
 import { CategoryRail, StoreFooter, StoreSearch, StoreSkeleton } from '../components/StoreChrome'
 import { canAdd, ProductCard, ProductRail } from '../components/ProductCard'
-import { STORE_COPY, STORE_ORIGIN } from '../config'
+import { STORE_COPY } from '../config'
+import { homeSeo } from '../metadata'
 import { useStoreSeo } from '../seo'
 
 function CampaignBanner({ banner }) {
   if (!banner) return null
   const hasTitle=/[\p{L}\p{N}]/u.test(banner.title || '')
-  const content = <><picture>{banner.desktop_image_url && <source media="(min-width: 768px)" srcSet={banner.desktop_image_url} />}<img src={banner.mobile_image_url} alt="" width="1200" height="800" decoding="async" onError={imageFallback} /></picture><div><h1 className={hasTitle?'':'sf-silent-title'}>{hasTitle?banner.title:'Camaraza Store'}</h1>{banner.subtitle && <p>{banner.subtitle}</p>}{banner.button_text && <span>{banner.button_text} <ArrowRight size={18} /></span>}</div></>
+  const content = <><picture>{banner.desktop_image_url && <source media="(min-width: 768px)" srcSet={banner.desktop_image_url} />}<img src={banner.mobile_image_url} alt="" width="1200" height="800" fetchPriority="high" decoding="async" onError={imageFallback} /></picture><div><h1 className={hasTitle?'':'sf-silent-title'}>{hasTitle?banner.title:homeSeo.title}</h1>{banner.subtitle && <p>{banner.subtitle}</p>}{banner.button_text && <span>{banner.button_text} <ArrowRight size={18} /></span>}</div></>
   if (!banner.target_url) return <div className="sf-campaign-banner">{content}</div>
   if (banner.target_url.startsWith('/')) return <Link className="sf-campaign-banner" to={banner.target_url}>{content}</Link>
   return <a className="sf-campaign-banner" href={banner.target_url} target="_blank" rel="noreferrer">{content}</a>
@@ -31,7 +32,7 @@ export function HomePage({ onAdd }) {
   const [debounced, setDebounced] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  useStoreSeo({ title: 'Camaraza Store | Electrónica, tecnología y más', description: 'Compra electronica, tecnologia y productos para tu hogar en Camaraza Store. Consulta y coordina tu pedido por WhatsApp.', canonical: STORE_ORIGIN })
+  useStoreSeo(homeSeo)
 
   useEffect(() => {
     let active = true
@@ -80,7 +81,7 @@ export function HomePage({ onAdd }) {
         <div className="sf-grid">{results.map((product) => <ProductCard key={product.id} product={product} onAdd={onAdd} />)}</div>
       </section> : <>
         {!loading&&(banner ? (poster?<div className="sf-poster"><CampaignBanner banner={banner}/><GiftLinks/></div>:<CampaignBanner banner={banner}/>) : <section className="sf-hero">
-          <div><span>Tu tienda de confianza</span><h1>Electrónica, tecnología y más</h1><p>Encontrá productos para disfrutar, regalar y resolver tu día.</p><Link to="/productos">Ver productos <ArrowRight size={18} /></Link></div>
+          <div><span>Tu tienda en Paraguay</span><h1>Tecnología, juguetes y hogar</h1><p>Compará precios en guaraníes y coordiná tu pedido por WhatsApp.</p><Link to="/productos">Ver productos <ArrowRight size={18} /></Link></div>
           {heroProduct && <img src={getDisplayImageUrl(heroProduct.main_image_url, { width: 480, height: 400, resize: 'contain' })} alt={heroProduct.name} width="360" height="300" decoding="async" onError={imageFallback} />}
         </section>)}
         {loading && <StoreSkeleton cards={6} />}
