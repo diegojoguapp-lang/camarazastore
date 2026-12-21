@@ -80,6 +80,16 @@ test('ficha inicial, URL reescrita y navegación usan los mismos metadatos públ
   }
 })
 
+test('cada modelo conserva su identidad aunque las fichas compartan descripción', () => {
+  const a = productSeo({ ...product, name: 'Pendrive 16 GB' })
+  const b = productSeo({ ...product, name: 'Pendrive 32 GB' })
+  assert.notEqual(a.description, b.description)
+  assert.match(b.description, /32 GB/)
+  const text = 'Pendrive 32 GB con conexión USB.'
+  assert.equal(productSeo({ ...product, name: 'PENDRIVE 32 GB', public_description: text }).description, text)
+  assert.ok(productSeo({ ...product, public_description: 'Detalles '.repeat(40) }).description.length <= 160)
+})
+
 test('los textos del producto no pueden inyectar etiquetas ni cerrar el JSON', async () => {
   const name = 'Prueba </script><script>alert(1)</script> "$&"'
   const html = await (await get('/producto/auriculares', async () => ({ product: { ...product, name, public_description: name, main_image_url: 'javascript:alert(1)' } }))).text()

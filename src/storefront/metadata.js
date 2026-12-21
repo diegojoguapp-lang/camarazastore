@@ -65,7 +65,11 @@ export function catalogSeo(category = null) {
 export function productSeo(product) {
   const { name, slug, brand, model, public_description } = product
   const canonical = getPublicProductUrl(slug)
-  const description = summary(public_description) || summary(name + ' en Paraguay. Consultá el precio, la disponibilidad y coordiná tu pedido por WhatsApp con Camaraza Store.')
+  // Variants can share the same supplier copy. Keep the model or capacity in the snippet.
+  const details = summary(public_description)
+  const description = details.toLowerCase().includes(name.toLowerCase())
+    ? details
+    : summary(name + ' en Paraguay. ' + (details || 'Consultá el precio y la disponibilidad por WhatsApp en Camaraza Store.'))
   const images = [...new Set([product.main_image_url, ...(product.gallery_images || []).map(i => i.image_url)].map(imageUrl).filter(Boolean))]
   const category = product.categories?.[0] || { name: product.category_name, slug: product.category_slug }
   const label = categoryLabel(category.name)
@@ -73,7 +77,7 @@ export function productSeo(product) {
   const price = Number(product.retail_price)
   const available = product.track_inventory === false || Number(product.available_stock_quantity) >= 1
   const item = {
-    '@type': 'Product', name, url: canonical, description,
+    '@type': 'Product', name, url: canonical, description: details || description,
     image: images.length ? images : undefined,
     category: label || undefined, brand: brand ? { '@type': 'Brand', name: brand } : undefined, model: model || undefined,
     offers: price > 0 && Number.isFinite(price) ? {
