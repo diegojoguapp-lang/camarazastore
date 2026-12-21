@@ -136,6 +136,24 @@ function samePickup(a,b) {
   return contents(a) === contents(b)
 }
 
+function UnitPrice({line, resale, disabled, onChange, scanner}) {
+  const original = line.catalogPrice ?? line.price
+  const changed = Number(line.price) !== Number(original)
+  const invalid = !(Number(line.price) > 0) || (resale && Number(line.price) < line.base)
+  return <div className="rs-price">
+    <label>{resale ? 'Precio acordado por unidad' : 'Precio por unidad'} (Gs.)
+      <GuaraniInput disabled={disabled} value={line.price} aria-invalid={invalid}
+        aria-label={(resale ? 'Precio acordado de ' : 'Precio por unidad de ')+line.name}
+        onFocus={e=>e.currentTarget.select()} onAmount={onChange}
+        onKeyUp={e=>{if(e.key==='Enter' && !invalid) scanner.current?.focus()}}/>
+    </label>
+    {resale && <small className={invalid?'rs-error':''}>Precio mínimo {formatGs(line.base)}</small>}
+    {!resale && invalid && <small className="rs-error">Ingresá un precio mayor a cero.</small>}
+    {changed && <button className="rs-restore" type="button" disabled={disabled}
+      onClick={()=>onChange(original)}>Restablecer {formatGs(original)}</button>}
+  </div>
+}
+
 export function RegisterSales({ turn, onRefresh, onLock }) {
   const storageKey = 'camaraza.pos.' + turn.id
   const [draft, setDraft] = useState(() => {
@@ -276,13 +294,18 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
   function field(k, v) {
     setDraft((d) => ({ ...d, ...(['method','bank','payer','seller','customer'].includes(k) ? {confirmedAt:''} : {}), [k]: v }))
   }
+  function setPrice(productId, price) {
+    setDraft(d=>({...d, confirmedAt:'', items:d.items.map(line=>line.product_id===productId
+      ? {...line, catalogPrice:line.catalogPrice ?? line.price, price} : line)}))
+  }
   function add(product) {
     setDraft((d) => {
       const found = d.items.find((i) => i.product_id === product.product_id)
       return {
         ...d,
+        confirmedAt: '',
         items: found
-          ? d.items.map((i) => (i === found ? { ...i, price: d.channel==='reseller' ? i.price : product.price, qty: i.qty + 1 } : i))
+          ? d.items.map((i) => (i === found ? { ...i, qty: i.qty + 1 } : i))
           : [...d.items, { ...product, qty: 1 }],
       }
     })
@@ -395,12 +418,14 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       tender,
       ...(bank > 0 ? {payer:draft.payer.trim(),confirmed_at:draft.confirmedAt} : {}),
       items: draft.items.map((l, ord) => ({ id: l.product_id, qty: l.qty, quoted: Number(l.price), ord,
-        ...(resale ? {base:l.base} : {}) })),
+        ...(resale ? {base:l.base} : l.catalogPrice != null && Number(l.price)!==Number(l.catalogPrice)
+          ? {catalog_price:Number(l.catalogPrice)} : {}) })),
     }
     send({ p_session: turn.id, p_key: crypto.randomUUID(), p_body: body })
   }
   const valid =
     total > 0 && total <= 999999999999 &&
+    draft.items.every(l=>Number.isInteger(Number(l.price)) && Number(l.price)>0) &&
     (!resale || (draft.seller?.id && draft.customer.trim() && draft.items.every(l=>l.base>0 && Number(l.price)>=l.base))) &&
     (draft.channel !== 'pickup' || Boolean(draft.pickup?.lines?.length)) &&
     cash >= 0 &&
@@ -493,7 +518,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                   <ProductPhoto item={product}/><span><strong>{product.name}</strong><small>{product.code}</small></span><b>{formatGs(product.price)}</b>
                 </button>)}
               </div>
-              <table className={resale?'rs-cart':undefined}>
+              <table className="rs-cart">
                 <thead>
                   <tr>
                     <th>Producto</th>
@@ -506,12 +531,8 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                   {draft.items.map((l) => (
                     <tr key={l.product_id} className={lastAdded === l.product_id ? 'register-last-added' : undefined}>
                       <td><div className="register-product"><ProductPhoto item={l} /><div><b>{l.name}</b>
-                        {resale ? <label className="rs-price">Precio acordado por unidad
-                          <GuaraniInput disabled={frozen} value={l.price} aria-label={'Precio acordado de '+l.name}
-                            onAmount={price=>setDraft(d=>({...d,confirmedAt:'',items:d.items.map(x=>
-                              x.product_id===l.product_id ? {...x,price} : x)}))}/>
-                          <small className={Number(l.price)<l.base?'rs-error':''}>Precio mínimo {formatGs(l.base)}</small>
-                        </label> : <small>{formatGs(l.price)} por unidad</small>}</div></div>
+                        <UnitPrice line={l} resale={resale} disabled={frozen} scanner={input}
+                          onChange={price=>setPrice(l.product_id,price)}/></div></div>
                       </td>
                       <td>
                         <input
@@ -526,6 +547,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                             if (Number.isInteger(qty) && qty > 0 && qty <= 9999)
                               setDraft((d) => ({
                                 ...d,
+                                confirmedAt: '',
                                 items: d.items.map((x) =>
                                   x.product_id === l.product_id ? { ...x, qty } : x,
                                 ),
@@ -541,6 +563,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                           onClick={() =>
                             setDraft((d) => ({
                               ...d,
+                              confirmedAt: '',
                               items: d.items.filter((x) => x.product_id !== l.product_id),
                             }))
                           }

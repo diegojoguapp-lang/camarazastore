@@ -240,13 +240,11 @@ export async function getPaymentAdjustments(paymentId) {
   return data || []
 }
 
-export async function createCommissionPayment({ batchId, resellerId, sales, bankAccount, form }) {
+export async function createCommissionPayment({ batchId, resellerId, sales, form }) {
   requireSupabase()
   const adjustments = Number(form.adjustments || 0)
   const discounts = Number(form.discounts || 0)
   const saleIds = sales.map((sale) => sale.id)
-
-  if (!bankAccount) throw new Error('El revendedor no tiene cuenta bancaria cargada.')
 
   const { data: paymentId, error: createError } = await supabase.rpc('create_commission_payment', {
     p_batch_id: batchId,

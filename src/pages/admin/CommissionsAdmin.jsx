@@ -58,11 +58,13 @@ function PaymentPanel({data, person, refresh, onPaid}) {
   },[open,retry])
   const amount = data.prepared_id ? person.prepared : person.free_gross-person.deduction
   const actionable = person.free_gross>0 || person.has_prepared
-  const bank=data.recipient
+  const bank=data.recipient?.some(Boolean) ? data.recipient : null
+  const phone=customerWhatsApp(data.phone)
+  const aliasLink=phone && phone+'?text='+encodeURIComponent('Hola '+person.name+', ¿me pasás tu alias y el nombre del titular para transferirte las comisiones del '+fullDate(data.start)+' al '+fullDate(data.end)+'?')
   const tooEarly=businessDate()<data.payment_day
   async function submit(event) {
     event.preventDefault()
-    if(submitting.current || !account || tooEarly || !bank)return
+    if(submitting.current || !account || tooEarly)return
     submitting.current=true;setBusy(true);setError('')
     try {
       await payCommissionWeek({week:data.start,reseller:person.id,review:data.review,amount,account,method,reference})
@@ -75,10 +77,14 @@ function PaymentPanel({data, person, refresh, onPaid}) {
   }
   if(!actionable) return <p className="wc-box">{person.paid>0?'La comisión de esta semana ya está pagada.':'Esta semana no tiene saldo pendiente.'}</p>
   return <section className="wc-box wc-transfer"><h2>Pago a {person.name}</h2>
-    {bank ? <p><strong>{bank[0]}</strong>{bank[1] && ' · '+bank[1]}<br/>{bank[2]}{bank[3] && ' · '+bank[3]}</p> : <p>Falta la cuenta bancaria del revendedor para registrar el pago.</p>}
+    {amount>0 && (!open || method==='transferencia') && <>
+      {bank ? <p><strong>{bank[0]}</strong>{bank[1] && ' · '+bank[1]}<br/>{bank[2]}{bank[3] && ' · '+bank[3]}</p> :
+        <p>Podés registrar el pago sin cargar la cuenta del revendedor. Si transferís, verificá el alias y el titular antes de pagar.</p>}
+      {aliasLink && <div><a className="wc-secondary" href={aliasLink} target="_blank" rel="noreferrer">Pedir alias por WhatsApp</a></div>}
+    </>}
     {data.prepared_id && <p>Liquidación preparada · {formatGs(amount)}.{person.free_gross>0 && ' Las ventas restantes se liquidan después de este pago.'}</p>}
     {data.cancelled ? <p>Este lote está cancelado.</p> : tooEarly ? <p>Podés confirmar el pago desde el {dayTitle(data.payment_day)}.</p> : !open ?
-      <button type="button" className="wc-pay" ref={startRef} disabled={!bank} onClick={()=>setOpen(true)}>{amount>0?'Registrar pago de '+formatGs(amount):'Revisar compensación'}</button> :
+      <button type="button" className="wc-pay" ref={startRef} onClick={()=>setOpen(true)}>{amount>0?'Registrar pago de '+formatGs(amount):'Revisar compensación'}</button> :
       <form onSubmit={submit} className="wc-payment-form">
         <h3 tabIndex={-1} ref={formRef}>Confirmar {amount>0?'pago':'compensación'} · {formatGs(amount)}</h3>
         <p>{amount>0?'Registrá el pago una vez que hayas entregado o transferido el dinero.':'Los ajustes cubren toda la comisión. Confirmá para cerrar estas ventas con un importe de cero guaraníes.'}</p>

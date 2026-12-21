@@ -70,10 +70,6 @@ export function CommissionPaymentForm() {
       setError('No hay ventas pendientes para este revendedor.')
       return
     }
-    if (!bankAccount) {
-      setError('El revendedor no tiene cuenta bancaria cargada.')
-      return
-    }
 
     try {
       setSaving(true)
@@ -82,7 +78,6 @@ export function CommissionPaymentForm() {
         batchId,
         resellerId,
         sales,
-        bankAccount,
         form
       })
       navigate(`/admin/comisiones/pagos/${payment.id}`)
@@ -123,7 +118,7 @@ export function CommissionPaymentForm() {
                 <div><span>Titular</span><strong>{bankAccount.bank_holder}</strong></div>
                 <div><span>Documento</span><strong>{bankAccount.bank_document || '-'}</strong></div>
               </div>
-            ) : <div className="error-box">Este revendedor no tiene cuenta bancaria cargada.</div>}
+            ) : <p>Podés registrar el pago sin cargar la cuenta del revendedor. Si transferís, verificá el alias y el titular antes de pagar.</p>}
           </section>
 
           <section className="form-section">
@@ -168,7 +163,7 @@ export function CommissionPaymentForm() {
             { label: 'Neto a pagar', value: <MoneyCell value={net} /> }
           ]}
         >
-          <button className="primary-button big" type="submit" disabled={saving || !sales.length || !bankAccount || (!form.prepare_only && !form.financial_account_id)}>
+          <button className="primary-button big" type="submit" disabled={saving || !sales.length || (!form.prepare_only && !form.financial_account_id)}>
             <Save size={18} /> {saving ? 'Guardando...' : form.prepare_only ? 'Preparar liquidacion' : 'Confirmar pago'}
           </button>
         </StickySummary>

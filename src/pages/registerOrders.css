@@ -36,7 +36,10 @@
   .register-seller input,.rs-match { width:100%; min-width:0; }
   .register-seller button.rs-match { text-align:left; margin-top:4px; }
   .rs-cart .register-product > div { min-width:0; }
-  .rs-cart .rs-price { margin:7px 0; font-size:13px; font-weight:500; }
+  .rs-cart .rs-price { display:grid; gap:4px; justify-items:start; margin:7px 0; }
+  .rs-cart .rs-price label { font-size:13px; font-weight:500; }
+  .rs-cart .rs-price input[aria-invalid="true"] { border-color:var(--cam-accent); }
+  .cashier-workspace .rs-price .rs-restore { padding:4px 0; min-height:32px; background:transparent; color:var(--cam-ink); text-decoration:underline; text-underline-offset:3px; border:0; font-size:13px; }
   .rs-cart .rs-price input { width:100%; max-width:185px; min-width:0; font-size:16px; font-weight:600; }
   .rs-cart .rs-price small { font-size:13px; }
   .rs-summary span.rs-error,.rs-cart .rs-price .rs-error { color:var(--cam-accent); font-weight:650; }

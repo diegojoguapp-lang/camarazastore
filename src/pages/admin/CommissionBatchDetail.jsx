@@ -75,7 +75,7 @@ export function CommissionBatchDetail() {
     { key: 'total', label: 'Comision', align: 'right', render: (group) => <MoneyCell value={group.total} /> },
     { key: 'adjustments', label: 'Ajustes', align: 'right', render: (group) => <MoneyCell value={group.adjustments} /> },
     { key: 'net', label: 'Neto', align: 'right', render: (group) => <MoneyCell value={group.net} /> },
-    { key: 'bank', label: 'Banco', render: (group) => group.has_bank_account ? <AdminStatusBadge tone="success">Cargado</AdminStatusBadge> : <AdminStatusBadge tone="warning">Falta banco</AdminStatusBadge> },
+    { key: 'bank', label: 'Banco', render: (group) => group.has_bank_account ? <AdminStatusBadge tone="success">Cargado</AdminStatusBadge> : <AdminStatusBadge tone="neutral">Sin registrar</AdminStatusBadge> },
     { key: 'payment', label: 'Pago', render: (group) => {
       const payment = paidByReseller.get(group.reseller_id)
       return payment ? <AdminStatusBadge tone={payment.status === 'paid' ? 'success' : 'neutral'}>{paymentStatusLabel(payment.status)}</AdminStatusBadge> : <AdminStatusBadge tone="warning">Pendiente</AdminStatusBadge>
