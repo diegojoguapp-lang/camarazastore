@@ -1,0 +1,339 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { businessDate, shiftDate } from '../lib/operationDates'
+import { cityLabel, compatible, done, iso, money, range, running, clock, mapsUrl, dayLabel, wa } from './model'
+import { External, MapField, Money, Scan } from './ui'
+import { Label } from './Label'
+import { NoteAction, Stop } from './Stop'
+
+function Schedule({ j, b, act }) {
+  const defaultDay = j.departure ? j.day : shiftDate(businessDate(b.data.now), 1)
+  const [f, set] = useState({
+    day: defaultDay,
+    start: j.departure ? clock(j.departure) : '09:30',
+    end: j.finish ? clock(j.finish) : '13:00',
+    city: cityLabel(j.city) || '',
+    phone: j.phone || '',
+    district: j.district || '',
+    reference: j.reference || '',
+    map: j.map || '',
+    service: j.type === 'transportadora' ? 'shipping' : j.type,
+    fee: j.fee,
+    transfer: j.transfer,
+    tender: j.tender ?? '',
+    note: '',
+  })
+  const change = (k, v) => set((o) => ({ ...o, [k]: v }))
+  const field = (k, label, required = true, type = 'text') => (
+    <label>
+      {label}
+      <input type={type} required={required} value={f[k]} onChange={(e) => change(k, e.target.value)} />
+    </label>
+  )
+  const zone = b.data.zones.find((z) => z.active && z.city === f.city.toLowerCase().trim())
+  const sum = Number(j.total) - Number(j.fee) + Number(f.fee)
+  const shipping = f.service === 'shipping'
+  const express = f.service === 'express'
+  async function submit(e) {
+    e.preventDefault()
+    const target = e.currentTarget.closest('details')
+    if (
+      await act(express && j.managed ? 'quote' : 'schedule', {
+        ...f,
+        departure: iso(f.day, f.start),
+        finish: iso(f.day, f.end),
+        transfer: shipping ? sum : f.transfer || 0,
+        tender: shipping ? '' : f.tender,
+        map: shipping ? '' : f.map,
+      })
+    )
+      target.open = false
+  }
+  return (
+    <details open={!j.managed || !!j.hold || (j.type === 'express' && !j.quote)}>
+      <summary>
+        {!j.managed
+          ? 'Completar datos de envío'
+          : j.type === 'express'
+            ? 'Cotizar Express'
+            : 'Reprogramar o corregir datos'}
+      </summary>
+      <form className="lg-stack" onSubmit={submit}>
+        <label>
+          Modalidad
+          <select value={f.service} onChange={(e) => change('service', e.target.value)}>
+            <option value="delivery">Delivery</option>
+            <option value="express">Express</option>
+            <option value="shipping">Encomienda</option>
+          </select>
+        </label>
+        <div className="lg-two">
+          {field('phone', 'WhatsApp', true, 'tel')}
+          {field('city', 'Ciudad')}
+        </div>
+        {!shipping && (
+          <>
+            {field('district', 'Barrio', false)}
+            {field('reference', 'Referencia')}
+            <MapField value={f.map} onChange={(v) => change('map', v)} />
+          </>
+        )}
+        {field('day', shipping ? 'Día del despacho' : 'Día de entrega', true, 'date')}
+        <div className="lg-two">
+          {field('start', 'Desde', true, 'time')}
+          {field('end', 'Hasta', true, 'time')}
+        </div>
+        {!shipping && (
+          <div className="lg-row">
+            <button type="button" onClick={() => set({ ...f, start: '09:30', end: '13:00' })}>
+              Mañana
+            </button>
+            <button type="button" onClick={() => set({ ...f, start: '14:00', end: '18:00' })}>
+              Tarde
+            </button>
+          </div>
+        )}
+        {zone && !shipping && !j.credited && (
+          <button type="button" onClick={() => change('fee', zone.price)}>
+            Usar tarifa {zone.zone} · {money(zone.price)}
+          </button>
+        )}
+        <Money
+          label="Envío final (Gs.)"
+          required
+          value={f.fee}
+          disabled={j.credited}
+          onChange={(v) => change('fee', v)}
+        />
+        <strong>Total {money(sum)}</strong>
+        {!shipping && (
+          <>
+            <Money
+              label="Por transferencia (Gs.)"
+              disabled={j.credited}
+              value={f.transfer}
+              onChange={(v) => change('transfer', v)}
+            />
+            {!j.credited && (
+              <div className="lg-row">
+                <button type="button" onClick={() => change('transfer', 0)}>
+                  Solo efectivo
+                </button>
+                <button type="button" onClick={() => set({ ...f, transfer: sum, tender: '' })}>
+                  Solo transferencia
+                </button>
+              </div>
+            )}
+            {sum > f.transfer && (
+              <Money
+                label="Paga en efectivo con (opcional)"
+                value={f.tender}
+                onChange={(v) => change('tender', v)}
+              />
+            )}
+          </>
+        )}
+        {express && field('note', 'Propuesta para el revendedor', false)}
+        <small>
+          {shipping ? 'Requiere transferencia por el total. ' : ''}Al guardar se libera la ruta anterior y hay
+          que volver a confirmar la entrega.
+        </small>
+        <button disabled={!shipping && !mapsUrl(f.map)} className="primary">
+          {express ? 'Guardar propuesta' : 'Programar envío'}
+        </button>
+      </form>
+    </details>
+  )
+}
+function Pack({ j, act }) {
+  const [checked, set] = useState({})
+  const [info, notify] = useState('')
+  const complete = j.items.length && j.items.every((i) => checked[i.id] === i.qty)
+  function scan(code) {
+    const item = j.items.find((i) => code && [i.code, i.sku].includes(code) && (checked[i.id] || 0) < i.qty)
+    if (!item) return notify('Ese código no corresponde a una unidad pendiente.')
+    set({ ...checked, [item.id]: (checked[item.id] || 0) + 1 })
+    notify(item.name + ' · verificado')
+  }
+  return (
+    <section className="lg-stack lg-block">
+      <h3>Control de productos</h3>
+      <Scan label="Código de producto" onScan={scan} />
+      {info && <small role="status">{info}</small>}
+      {j.items.map((i) => (
+        <label className="lg-check" key={i.id}>
+          <input
+            type="checkbox"
+            checked={checked[i.id] === i.qty}
+            onChange={(e) => set({ ...checked, [i.id]: e.target.checked ? i.qty : 0 })}
+          />
+          {checked[i.id] || 0} de {i.qty} · {i.name}
+        </label>
+      ))}
+      <button disabled={!complete} className="primary" onClick={() => act('pack', { checked })}>
+        Marcar paquete listo
+      </button>
+    </section>
+  )
+}
+export function Assignment({ j, b, act }) {
+  const rows = b.data.routes.filter((r) => compatible(j, r, b.data.now))
+  const r = b.data.routes.find((r) => r.id === j.route)
+  return (
+    <div className="lg-stack">
+      {r && (
+        <strong>
+          Ruta {r.code} · {r.name} · Parada {j.position}
+        </strong>
+      )}
+      {rows.length > 0 ? (
+        <form
+          className="lg-row"
+          key={j.route}
+          onSubmit={(e) => {
+            e.preventDefault()
+            act('assign', { route: e.currentTarget.elements.route.value })
+          }}
+        >
+          <select className="lg-grow" required name="route" aria-label="Ruta" defaultValue={r?.id || ''}>
+            <option value="">Elegir ruta</option>
+            {rows.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.code} · {a.label} · {a.name} · {range(a)}
+              </option>
+            ))}
+          </select>
+          <button>Asignar</button>
+        </form>
+      ) : (
+        !r && <small>Sin rutas compatibles. Revisá el turno y el plazo de aviso en Planificar rutas.</small>
+      )}
+      {r && (
+        <form
+          className="lg-row"
+          onSubmit={(e) => {
+            e.preventDefault()
+            act('eta', { eta: iso(j.day, e.currentTarget.elements.eta.value) })
+          }}
+        >
+          <label className="lg-grow">
+            Llegada estimada
+            <input type="time" name="eta" required defaultValue={j.eta ? clock(j.eta) : ''} />
+          </label>
+          <button>Guardar hora</button>
+        </form>
+      )}
+    </div>
+  )
+}
+export function AdminStop({ j, b }) {
+  const r = b.data.routes.find((a) => a.id === j.route)
+  const local = !done(j) && !running(j)
+  return (
+    <Stop j={j} r={r} b={b} admin>
+      {(act) => (
+        <>
+          {j.failed && !j.returned && !done(j) && (
+            <div className="lg-stack lg-alert amber">
+              <p>
+                Verificá todas las unidades al recibir el paquete. El intento no descuenta comisión al
+                revendedor.
+              </p>
+              <form
+                className="lg-stack"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  act('received')
+                }}
+              >
+                <label className="lg-check">
+                  <input required type="checkbox" />
+                  Tengo el paquete completo en el local.
+                </label>
+                <button>Confirmar devolución al local</button>
+              </form>
+            </div>
+          )}
+          {local && (
+            <>
+              {j.type === 'express' && j.quote && !j.accepted && (
+                <div className="lg-soft lg-stack">
+                  <p>
+                    {j.quote} · {money(j.fee)}
+                  </p>
+                  <External
+                    href={wa(
+                      j.phone,
+                      'Hola, ' +
+                        j.name +
+                        '. Para el ' +
+                        dayLabel(j.day) +
+                        ' podemos ofrecerte una entrega Express entre las ' +
+                        range(j) +
+                        '. El envío cuesta ' +
+                        money(j.fee) +
+                        ' y el total es ' +
+                        money(j.total) +
+                        ' ¿Te sirve el horario y el importe?',
+                    )}
+                  >
+                    Enviar cotización por WhatsApp
+                  </External>
+                  <button onClick={() => act('accept')}>El cliente aceptó el horario y el total</button>
+                </div>
+              )}
+              {j.managed && !j.hold && j.accepted && j.type !== 'shipping' && !j.loaded && (
+                <Assignment {...{ j, b, act }} />
+              )}
+              {j.confirmed && !j.hold && !j.packaged && <Pack {...{ j, act }} />}
+              {j.packaged && <Label {...{ j, r }} />}
+              {j.type === 'shipping' && j.packaged && j.credited && (
+                <form
+                  className="lg-stack"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    act('guide', Object.fromEntries(new FormData(e.currentTarget)))
+                  }}
+                >
+                  <label>
+                    Transportadora
+                    <input name="carrier" required defaultValue={j.carrier} />
+                  </label>
+                  <label>
+                    Número de guía
+                    <input required name="guide" />
+                  </label>
+                  <label>
+                    Enlace de seguimiento (opcional)
+                    <input type="url" name="url" placeholder="https://" />
+                  </label>
+                  <button className="primary">Registrar despacho</button>
+                </form>
+              )}
+              {!j.loaded && <Schedule key={j.updated} {...{ j, b, act }} />}
+              {j.managed && !j.loaded && !j.credited && (
+                <NoteAction
+                  title="Cancelar pedido"
+                  act={act}
+                  action="cancel"
+                  description="El paquete está en el local. Se liberarán las reservas."
+                />
+              )}
+              {j.credited && j.hold && (
+                <NoteAction
+                  title="Registrar reintegro y cancelar"
+                  act={act}
+                  action="refund"
+                  description={'Ya devolví ' + money(j.transfer) + ' al cliente y comprobé el reintegro.'}
+                />
+              )}
+            </>
+          )}
+          <Link className="lg-btn" to={'/admin/ventas/' + j.id}>
+            Ver venta original
+          </Link>
+        </>
+      )}
+    </Stop>
+  )
+}

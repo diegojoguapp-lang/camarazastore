@@ -3,7 +3,7 @@ import { createReseller } from '../../lib/resellerApi'
 import { supabase } from '../../lib/supabase'
 import { AdminDataTable, Drawer } from '../../components/AdminUX'
 
-const roles={admin:'Administrador',cashier:'Cajero',web_sales:'Ventas web',reseller:'Revendedor',wholesaler:'Mayorista'}
+const roles={admin:'Administrador',driver:'Repartidor',cashier:'Cajero',web_sales:'Ventas web',reseller:'Revendedor',wholesaler:'Mayorista'}
 const blank={name:'',role:'reseller',email:'',password:'',account:'',active:true}
 
 export function CommercialAccounts(){
@@ -13,14 +13,14 @@ export function CommercialAccounts(){
   const change=(key,value)=>setForm(prev=>({...prev,[key]:value}))
   async function load(){
     const [profiles,cash]=await Promise.all([
-      supabase.from('profiles').select('id,full_name,email,role,is_active,cash_account_id').order('full_name'),
+      supabase.from('profiles').select('id,full_name,email,phone,role,is_active,cash_account_id').order('full_name'),
       supabase.from('financial_accounts').select('id,name').eq('is_active',true).eq('is_cash_account',true)])
     if(profiles.error||cash.error) throw profiles.error||cash.error
     setRows(profiles.data);setAccounts(cash.data)
   }
   useEffect(()=>{load().catch(e=>setError(e.message))},[])
   function open(mode,row){
-    setForm(row?{...blank,id:row.id,name:row.full_name,email:row.email,active:row.is_active,role:row.role,account:row.cash_account_id||''}:blank)
+    setForm(row?{...blank,id:row.id,name:row.full_name,email:row.email,phone:row.phone,active:row.is_active,role:row.role,account:row.cash_account_id||''}:blank)
     setError('');setMessage('');setAction(mode)
   }
   async function save(e){
@@ -49,7 +49,8 @@ export function CommercialAccounts(){
       <label>Correo<input type="email" required disabled={action==='edit'} value={form.email} onChange={e=>change('email',e.target.value)}/></label>
       <label>Perfil<select disabled={action==='edit'} value={form.role} onChange={e=>change('role',e.target.value)}>{Object.entries(roles).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
       {action==='create' && form.role==='web_sales' && <label>Equipo de ventas<input required maxLength={60} value={form.team ?? 'Ventas web'} onChange={e=>change('team',e.target.value)}/><small>Las cuentas del mismo equipo comparten los pedidos de retiro.</small></label>}
-      <p>{({cashier:'Caja, sus tickets y pedidos de revendedores en Ventas web',web_sales:'Pedidos de retiro de su equipo',admin:'Administración del negocio',reseller:'Catálogo, ventas y comisiones propias',wholesaler:'Catálogo mayorista para retiro'})[form.role]}</p>
+      {form.role==='driver' && <label>WhatsApp del repartidor<input type="tel" required value={form.phone || ''} onChange={e=>change('phone',e.target.value)}/></label>}
+      <p>{({driver:'Únicamente sus rutas y entregas asignadas',cashier:'Caja, sus tickets y pedidos de revendedores en Ventas web',web_sales:'Pedidos de retiro de su equipo',admin:'Administración del negocio',reseller:'Catálogo, ventas y comisiones propias',wholesaler:'Catálogo mayorista para retiro'})[form.role]}</p>
       {action==='create' && form.role==='reseller' && <><label>Teléfono<input type="tel" value={form.phone || ''} onChange={e=>change('phone',e.target.value)}/></label><label>Ciudad<input value={form.city || ''} onChange={e=>change('city',e.target.value)}/></label></>}
       {form.role==='cashier'&&<label>Caja asignada<select required value={form.account} onChange={e=>change('account',e.target.value)}><option value="">Seleccionar caja</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
       {action==='edit'&&<label>Estado<select value={String(form.active)} onChange={e=>change('active',e.target.value==='true')}><option value="true">Activa</option><option value="false">Desactivada</option></select></label>}</>}

@@ -42,7 +42,7 @@ export function StatusBadge({ status }) {
   return <span className={`rx-status-badge tone-${meta.tone}`}><StatusDot status={status} />{label}</span>
 }
 
-export function OrderListItem({ sale, to }) {
+export function OrderListItem({ sale, to, tracking }) {
   const {pathname,search} = useLocation()
   const target = to || `/panel/ventas/${sale.id}`
   return (
@@ -53,7 +53,7 @@ export function OrderListItem({ sale, to }) {
         <h2>{sale.product_name_snapshot}</h2>
         <p>{sale.customer_name || 'Cliente'} {sale.customer_phone_masked}</p>
       </div>
-      <StatusBadge status={sale.status} />
+      {tracking && (tracking.hold || (sale.status==='confirmed' && !tracking.confirmed)) ? <span className="rx-status-badge">{tracking.hold?'En revisión':'Por confirmar'}</span> : <StatusBadge status={sale.status} />}
       <div className="rx-order-value">
         <strong>{formatGs(sale.total_collected ?? sale.product_sale_price)}</strong>
         <small>Comisión · {formatGs(sale.reseller_commission)}</small>

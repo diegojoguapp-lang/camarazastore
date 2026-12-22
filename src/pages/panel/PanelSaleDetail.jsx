@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useBoard } from '../../logistics/ui'
+import { SellerDispatch } from '../../logistics/SellerDispatch'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { ResellerPanelLayout } from '../../components/ResellerPanelLayout'
@@ -14,6 +16,8 @@ const reference = id => seller('reference',{id})
 
 export function PanelSaleDetail() {
   const { id } = useParams()
+  const board=useBoard(null,null,id)
+  const tracking=board.data?.jobs[0]
   const request = useResource(reference,id)
   const from = useLocation().state?.from
   const back = /^\/panel(?:\/ventas|\/pagos(?:\/[\w-]+)?)?(?:\?|$)/.test(from) ? from : '/panel/ventas'
@@ -43,6 +47,7 @@ export function PanelSaleDetail() {
           <div className="rx-empty">{error || 'Pedido no encontrado.'}</div>
         ) : (
           <>
+            <SellerDispatch id={id} b={board}/>
             <section className="rx-detail-hero">
               <div>
                 <span>{formatDatePy(sale.operation_date || sale.created_at)}</span>
@@ -51,11 +56,11 @@ export function PanelSaleDetail() {
                 {!sale.items?.length && <p>{sale.product_name_snapshot}</p>}
                 <p>{sale.customer_name} {sale.customer_phone_masked ? `- ${sale.customer_phone_masked}` : ''}</p>
               </div>
-              <StatusBadge status={sale.status} />
+              {!tracking && <StatusBadge status={sale.status} />}
             </section>
 
             <section className="rx-section">
-              <div className="rx-finance-row"><span>Monto total</span><strong>{formatGs(sale.total_collected ?? sale.product_sale_price)}</strong></div>
+              <div className="rx-finance-row"><span>Monto total</span><strong>{formatGs(tracking?.total ?? sale.total_collected ?? sale.product_sale_price)}</strong></div>
               <div className="rx-finance-row"><span>Tu comisión</span><strong>{formatGs(sale.reseller_commission)}</strong></div>
               <div className="rx-finance-row"><span>Estado de la comisión</span><strong>{commissionState(sale)}</strong></div>
               {sale.delivered_at || sale.created_at ? <div className="rx-finance-row"><span>{sale.delivered_at ? 'Entregado el' : 'Creado el'}</span><strong>{formatDatePy(sale.delivered_at || sale.created_at)}</strong></div> : null}
@@ -75,10 +80,10 @@ export function PanelSaleDetail() {
               </section>
             )}
 
-            <section className="rx-section">
+            {!tracking && <section className="rx-section">
               <div className="rx-section-head"><h2>Seguimiento</h2></div>
               <OrderTimeline sale={sale} />
-            </section>
+            </section>}
           </>
         )}
       </div>

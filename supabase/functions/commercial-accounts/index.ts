@@ -32,9 +32,12 @@ Deno.serve(async req => {
   }
   if (!['create','edit'].includes(data.action)) return fail('Operación inválida.')
   const name = String(data.name || '').trim()
-  if (!name || !['cashier','web_sales','wholesaler','reseller','admin'].includes(data.role)) return fail('Revisá el nombre y el perfil.')
+  if (!name || !['driver','cashier','web_sales','wholesaler','reseller','admin'].includes(data.role)) return fail('Revisá el nombre y el perfil.')
   const team = String(data.team ?? 'Ventas web').trim().toLowerCase()
   if (data.action === 'create' && data.role === 'web_sales' && (!team || team.length > 60)) return fail('Ingresá el nombre del equipo.')
+  const phone = String(data.phone || '').replace(/\D/g,'').replace(/^(?:595|0)?(?=9\d{8}$)/,'595')
+  if (data.role === 'driver' && !/^5959\d{8}$/.test(phone)) return fail('Revisá el WhatsApp del repartidor.')
+  const driver = data.role === 'driver' ? { phone } : {}
   const cash = data.role === 'cashier' ? data.account : null
   if (data.role === 'cashier') {
     const { data: valid } = await client.from('financial_accounts').select('id').eq('id',cash).eq('is_active',true).eq('is_cash_account',true).maybeSingle()
@@ -54,7 +57,7 @@ Deno.serve(async req => {
       const { error } = await client.auth.admin.updateUserById(old.id, { ban_duration: 'none' })
       if (error) return fail('No se pudo reactivar el acceso.')
     }
-    const { error } = await client.from('profiles').update({full_name:name,is_active:data.active,cash_account_id:cash}).eq('id',old.id)
+    const { error } = await client.from('profiles').update({...driver,full_name:name,is_active:data.active,cash_account_id:cash}).eq('id',old.id)
     return error ? fail('No se pudo actualizar la cuenta.') : reply({ ok:true })
   }
   const email = String(data.email || '').trim().toLowerCase()
@@ -68,7 +71,7 @@ Deno.serve(async req => {
   const { data: auth, error } = await client.auth.admin.createUser({email,password:data.password,email_confirm:true,
     ...(data.role === 'web_sales' ? { app_metadata: { sales_team: team } } : {})})
   if (error || !auth.user) return fail('No se pudo crear el acceso. Revisá si el correo ya existe.')
-  const { error: profileError } = await client.from('profiles').insert({id:auth.user.id,email,full_name:name,role:data.role,reseller_code:code,cash_account_id:cash,is_active:true,created_by:user.id})
+  const { error: profileError } = await client.from('profiles').insert({...driver,id:auth.user.id,email,full_name:name,role:data.role,reseller_code:code,cash_account_id:cash,is_active:true,created_by:user.id})
   if (profileError) {
     await client.auth.admin.deleteUser(auth.user.id)
     return fail('No se pudo registrar el perfil.')

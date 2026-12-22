@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useManagedDelivery } from '../../logistics/useManagedDelivery'
 import { PrintableReceipt } from '../RegisterReceipt'
 import { BillingButton } from '../../components/Billing'
 import { supabase } from '../../lib/supabase'
@@ -33,6 +34,7 @@ export function SaleDetail() {
   const navigate = useNavigate()
   const location = useLocation()
   const [sale, setSale] = useState(null)
+  const managed = useManagedDelivery(sale)
   const [receipt, setReceipt] = useState(null)
   const [showReceipt, setShowReceipt] = useState(false)
   useEffect(() => {
@@ -115,9 +117,10 @@ export function SaleDetail() {
             <button className="secondary-button" onClick={() => location.state?.fromSales || location.state?.fromOperations || location.state?.fromProfits ? navigate(-1) : navigate('/admin/ventas')}>
               <ArrowLeft size={16} /> {location.state?.fromProfits ? 'Ganancias' : location.state?.fromOperations ? 'Operación diaria' : 'Ventas'}
             </button>
+            {sale.fulfillment_type !== 'pickup' && !['cancelled','delivered_paid','returned'].includes(sale.status) && <Link className="secondary-button" to={'/admin/logistica?pedido='+sale.id}>Ver en Logística</Link>}
             {canCollectPickup(sale) && <Link className="primary-button" to={'/admin/caja?pedido=' + sale.sale_number}>Cobrar pedido</Link>}
             {sale.sale_number && <BillingButton number={sale.sale_number}/>}
-            <Link className="secondary-button" to={`/admin/ventas/${sale.id}/editar`}><Pencil size={16} /> Editar</Link>
+            {!managed && <Link className="secondary-button" to={`/admin/ventas/${sale.id}/editar`}><Pencil size={16} /> Editar</Link>}
           </>
         )}
       />
@@ -126,6 +129,7 @@ export function SaleDetail() {
       {message && <div className="toast">{message}</div>}
       {sale.fulfillment_type === 'pickup' && <section className="ax-panel">
         <h2>Retiro en el local</h2>
+
         <p>{sale.customer_display_name} · {sale.customer_phone_snapshot || sale.customer_display_phone} · <strong>{formatGs(sale.total_collected)}</strong> · {saleStatusLabel(sale.status)}</p>
         <div className="row-actions">
           <button type="button" onClick={async () => {
@@ -238,7 +242,7 @@ export function SaleDetail() {
             { label: 'Ganancia Camaraza', value: <span className={Number(sale.camaraza_net_profit || 0) < 0 ? 'ax-negative' : ''}>{formatGs(sale.camaraza_net_profit)}</span> }
           ]}
         >
-          <form className="ax-drawer-form" onSubmit={submitStatus}>
+          {managed ? <Link className="primary-button" to={'/admin/logistica?pedido='+sale.id}>Gestionar envío en Logística</Link> : <form className="ax-drawer-form" onSubmit={submitStatus}>
             <label>Cambiar estado<select value={status} onChange={(e) => setStatus(e.target.value)}>
               {OPERATIONAL_STATUSES.map((item) => <option key={item} value={item}>{saleStatusLabel(item)}</option>)}
               {sale.status === 'delivered_paid' && <option value="returned">Registrar devolucion</option>}
@@ -265,7 +269,7 @@ export function SaleDetail() {
             {status === 'cancelled' && sale.status !== 'cancelled' && <CancellationFields reason={cancellationReason} onChange={setCancellationReason} />}
             <label>Nota opcional<textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
             <button className="primary-button" type="submit" disabled={saving || status === sale.status}>{saving ? 'Guardando...' : 'Actualizar estado'}</button>
-          </form>
+          </form>}
         </StickySummary>
       </div>
     </div>

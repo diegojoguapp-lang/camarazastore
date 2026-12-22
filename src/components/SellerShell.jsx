@@ -12,7 +12,7 @@ export function SellerShell({ children, catalog = false }) {
   const { pathname } = useLocation()
   useLayoutEffect(() => { window.scrollTo(0, 0) }, [pathname])
   const active = pathname === '/panel' || pathname === '/' || pathname.includes('/ideas') ? 0
-    : catalog ? 1 : pathname.startsWith('/panel/tienda') ? 2 : /^\/panel\/(ventas|pagos|ganancias|hoy)/.test(pathname) ? 3 : 4
+    : pathname.endsWith('/cargar-venta') ? 3 : catalog ? 1 : pathname.startsWith('/panel/tienda') ? 2 : /^\/panel\/(ventas|pedidos|pagos|ganancias|hoy)/.test(pathname) ? 3 : 4
   return <div className="rs-shell">
     <a className="cz-skip" href="#mi-panel">Saltar al contenido</a>
     {!catalog && <header className="rs-top"><div>

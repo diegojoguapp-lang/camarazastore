@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  atLeast,
+  code,
+  compatible,
+  contactState,
+  coordinates,
+  iso,
+  mapLegs,
+  mapsUrl,
+  message,
+  nearest,
+  reconcile,
+  wa,
+} from '../src/logistics/model.js'
+
+const day = '2026-12-21'
+const at = (t) => iso(day, t)
+const route = { id: 'r', departure: at('14:00'), finish: at('18:00'), funds: 100000, budget: 20000 }
+const job = {
+  day,
+  number: 248,
+  managed: true,
+  accepted: true,
+  city: 'luque',
+  name: 'Ana',
+  type: 'delivery',
+  departure: at('14:00'),
+  finish: at('18:00'),
+  transfer: 50000,
+  total: 170000,
+  map: 'https://maps.app.goo.gl/ejemplo',
+}
+
+test('La hora del aviso se calcula sobre la salida del repartidor, incluso con un turno distinto', () => {
+  assert.equal(atLeast(day, '14:00', at('12:30')), true)
+  assert.equal(atLeast(day, '14:00', at('12:31')), false)
+  assert.equal(contactState(job, route, at('10:00'))[0], 'gray')
+  assert.equal(contactState(job, route, at('13:00'))[0], 'amber')
+  assert.equal(contactState(job, route, at('13:01'))[0], 'red')
+  const sent = { ...job, sent: at('12:34') }
+  assert.equal(contactState(sent, route, at('13:10'))[0], 'amber')
+  assert.equal(contactState(sent, route, at('13:50'))[0], 'red')
+  assert.equal(contactState({ ...sent, confirmed: at('13:51') }, route, at('13:52'))[0], 'green')
+  assert.equal(compatible({ ...job, departure: at('15:00') }, route, at('13:01')), false)
+  assert.equal(compatible(sent, route, at('13:30')), true)
+  assert.equal(compatible({ ...sent, hold: true }, route, at('13:30')), false)
+  assert.equal(compatible({ ...sent, type: 'express', accepted: false }, route, at('13:30')), false)
+  assert.equal(compatible({ ...job, type: 'shipping' }, route, at('12:00')), false)
+})
+
+test('La coordinación omite ganancias, datos internos y otros destinatarios', () => {
+  const text = message({ ...job, gain: 34999, seller: 'Vendedor privado' })
+  assert.equal(code(248), 'PED-000248')
+  assert.ok(text.includes('PED-000248') && text.includes('120.000') && text.includes('50.000'))
+  assert.doesNotMatch(text, /34.999|Vendedor privado/)
+  assert.equal(wa('0981 000 000', 'Ana & José'), 'https://wa.me/595981000000?text=Ana%20%26%20Jos%C3%A9')
+})
+
+test('Maps usa el pin y descarta el centro de la vista, dominios parecidos y coordenadas inválidas', () => {
+  assert.deepEqual(
+    coordinates('https://www.google.com/maps/place/a/@-25,-57,10z/data=!3d-25.31!4d-57.5'),
+    [-25.31, -57.5],
+  )
+  assert.equal(coordinates('https://www.google.com/maps/@-25.3,-57,10z'), null)
+  assert.equal(coordinates('https://www.google.com/maps?q=-100,-57'), null)
+  assert.equal(mapsUrl('https://maps.app.goo.gl.invalid/abc'), '')
+  assert.equal(mapsUrl('javascript:alert(1)'), '')
+  assert.equal(mapsUrl(job.map), job.map)
+  assert.equal(nearest([job]), null)
+  assert.deepEqual(mapLegs([job]), [])
+  const points = [1, 2, 3, 4, 5].map((i) => ({ map: 'https://www.google.com/maps?q=-25.34%2C-57.5' + i }))
+  const legs = mapLegs(points)
+  assert.equal(legs.length, 2)
+  assert.equal(
+    new URL(legs[0].href).searchParams.get('destination'),
+    new URL(legs[1].href).searchParams.get('origin'),
+  )
+  assert.equal(nearest(points)[0], points[1])
+})
+
+test('La rendición solo suma el efectivo cobrado, incluso con pagos mixtos y paquetes fallidos', () => {
+  const paid = { ...job, state: 'delivered_paid', credited: true }
+  const rows = [
+    paid,
+    { ...paid, total: 50000 },
+    { ...job, failed: true, tender: null },
+    { ...job, transfer: 0, tender: 200000 },
+  ]
+  assert.deepEqual(reconcile(route, rows), {
+    paid: 2,
+    cash: 120000,
+    bank: 100000,
+    expected: 200000,
+    pending: 2,
+    change: 30000,
+  })
+})

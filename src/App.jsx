@@ -13,6 +13,9 @@ const TradeCatalog = lazyNamed(() => import('./pages/TradeCatalog'), 'TradeCatal
 const Cashier = lazyNamed(() => import('./pages/Cashier'), 'Cashier')
 const catalogRoles = ['reseller','wholesaler','admin']
 const registerRoles = ['cashier','admin']
+const Dispatch = lazyNamed(() => import('./logistics/Admin'), 'Dispatch')
+const Driver = lazyNamed(() => import('./logistics/Driver'), 'Driver')
+const DeliveryOrder = lazyNamed(() => import('./logistics/Order'), 'DeliveryOrder')
 const webSalesRoles = ['web_sales','admin','cashier']
 const WebSales = lazyNamed(() => import('./pages/WebSales'), 'WebSales')
 const resellerRoles = ['reseller','admin']
@@ -88,13 +91,14 @@ function Public({ children, standalone = false }) {
     async function check(){
       const session=await getCurrentSession()
       const profile=session ? await getCurrentProfile() : null
-      if(mounted) setAccess(['cashier','web_sales'].includes(profile?.role) ? profile.role : 'public')
+      if(mounted) setAccess(['cashier','web_sales','driver'].includes(profile?.role) ? profile.role : 'public')
     }
     check().catch(()=>{if(mounted)setAccess('error')})
     return ()=>{mounted=false}
   },[])
   if(access==='loading')return <RouteFallback/>
   if(access==='error')return <p>No se pudo verificar la sesión. <button onClick={()=>window.location.reload()}>Reintentar</button></p>
+  if(access==='driver')return <Navigate to="/delivery" replace/>
   if(access==='cashier')return <Navigate to="/admin/caja" replace/>
   if(access==='web_sales')return <Navigate to="/ventas-web" replace/>
   return standalone ? children : <Layout>{children}</Layout>
@@ -126,7 +130,7 @@ export default function App() {
           <Route path="/precio-mayorista" element={<RoleRoute role={catalogRoles}>{profile => <TradeCatalog profile={profile}/>}</RoleRoute>} />
           <Route path="/catalogo" element={<RoleRoute role={catalogRoles}>{profile => profile.role === 'wholesaler' ? <TradeCatalog profile={profile}/> : profile.role === 'reseller' ? <SellerShell catalog><Catalogo /></SellerShell> : <Public><Catalogo /></Public>}</RoleRoute>} />
           <Route path="/producto/:slug" element={<RoleRoute role={resellerRoles}>{profile => profile.role === 'reseller' ? <SellerShell catalog><ProductDetail reseller /></SellerShell> : <Public><ProductDetail /></Public>}</RoleRoute>} />
-          <Route path="/producto/:slug/cargar-venta" element={<RoleRoute role={resellerRoles}>{profile => <ResellerOrder key={profile.id} account={profile.id} />}</RoleRoute>} />
+          <Route path="/producto/:slug/cargar-venta" element={<RoleRoute role={resellerRoles}>{profile => profile.role === 'reseller' ? <DeliveryOrder key={profile.id}/> : <ResellerOrder key={profile.id} account={profile.id} />}</RoleRoute>} />
           <Route path="/materiales" element={<RoleRoute role={resellerRoles}><Public><Materiales /></Public></RoleRoute>} />
           <Route path="/ayuda" element={<Public><Ayuda /></Public>} />
           <Route path="/reglas" element={<Public><Reglas /></Public>} />
@@ -138,6 +142,7 @@ export default function App() {
           <Route path="/panel/hoy" element={<Panel><PanelHome /></Panel>} />
           <Route path="/panel/tienda" element={<Panel><SellerShop /></Panel>} />
           {['asistente','academia','ganancias','cuenta','ideas'].map(tool => <Route key={tool} path={'/panel/'+tool} element={<Panel><SellerTools tool={tool}/></Panel>} />)}
+          <Route path="/panel/pedidos/nuevo" element={<Panel><DeliveryOrder /></Panel>} />
           <Route path="/panel/ventas" element={<Panel><PanelSales /></Panel>} />
           <Route path="/panel/ventas/:id" element={<Panel><PanelSaleDetail /></Panel>} />
           <Route path="/panel/cuenta-bancaria" element={<Panel><BankAccount /></Panel>} />
@@ -148,6 +153,7 @@ export default function App() {
           <Route path="/panel/logros" element={<Navigate to="/panel/progreso?seccion=logros" replace />} />
           <Route path="/panel/perfil" element={<Panel><PanelProfile /></Panel>} />
           <Route path="/admin" element={<Admin><AdminDashboard /></Admin>} />
+          <Route path="/delivery" element={<RoleRoute role="driver">{profile => <Driver key={profile.id} profile={profile}/>}</RoleRoute>} />
           <Route path="/ventas-web" element={<RoleRoute role={webSalesRoles}>{profile => <WebSales profile={profile}/>}</RoleRoute>} />
           <Route path="/admin/catalogo-mayorista" element={<Admin><TradeCatalog preview /></Admin>} />
           <Route path="/admin/productos" element={<Admin><ProductList /></Admin>} />
@@ -172,6 +178,7 @@ export default function App() {
           <Route path="/admin/ganancias" element={<Admin><ProfitsAdmin /></Admin>} />
           <Route path="/admin/reposicion" element={<Admin><RestockAdmin /></Admin>} />
           <Route path="/admin/ventas" element={<Admin><SalesAdmin /></Admin>} />
+          <Route path="/admin/logistica" element={<Admin><Dispatch /></Admin>} />
           <Route path="/admin/operacion" element={<Admin><DailyOperations /></Admin>} />
           <Route path="/admin/ventas/nueva" element={<Admin><SaleForm /></Admin>} />
           <Route path="/admin/ventas/:id" element={<Admin><SaleDetail /></Admin>} />

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useManagedDelivery } from '../../logistics/useManagedDelivery'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowUpRight, CheckCircle2, CircleX, MessageCircle, Store, Truck } from 'lucide-react'
 import { canCollectPickup } from '../../lib/businessOperations'
@@ -109,6 +110,7 @@ function OrderCharges({ sale, account }) {
 }
 
 export function DailyOrderDetail({ sale, back, act, disabled, saving }) {
+  const managed = useManagedDelivery(sale)
   const [panel, setPanel] = useState('')
   const contact = customerWhatsApp(customerPhone(sale))
   const pickup = sale.fulfillment_type === 'pickup'
@@ -130,7 +132,7 @@ export function DailyOrderDetail({ sale, back, act, disabled, saving }) {
     </div>
     <div className="day-client">
       <div><strong>{customerName(sale)}</strong><small>{customerPhone(sale) || 'Sin celular'}</small></div>
-      {!cancelled && contact && <button className="day-wa" aria-expanded={panel === 'chat'} onClick={() => setPanel(panel === 'chat' ? '' : 'chat')} disabled={saving}>
+      {!managed && !cancelled && contact && <button className="day-wa" aria-expanded={panel === 'chat'} onClick={() => setPanel(panel === 'chat' ? '' : 'chat')} disabled={saving}>
         <MessageCircle /> WhatsApp
       </button>}
     </div>
@@ -157,11 +159,12 @@ export function DailyOrderDetail({ sale, back, act, disabled, saving }) {
         </button>
       </div>
     </section> : panel !== 'chat' && <div className="day-actions">
-      {sale.status === 'confirmed' && <label className="op-contact">
+      {!pickup && !done && !cancelled && <Link className="day-link day-primary" to={'/admin/logistica?pedido='+sale.id}><Truck/> Gestionar en Logística</Link>}
+      {!managed && sale.status === 'confirmed' && <label className="op-contact">
         <input type="checkbox" checked={Boolean(sale.customer_contacted_at)} disabled={disabled}
           onChange={e => act({ p_contacted: e.target.checked })} /> Cliente contactado
       </label>}
-      {done ? <>
+      {managed ? null : done ? <>
         <div className="day-completed"><CheckCircle2 /> Entregado y cobrado</div>
         <Link className="day-link day-text-link" to={to} state={{ fromOperations: true }}>Gestionar devolución en Ventas <ArrowUpRight /></Link>
       </> : cancelled ? <CancellationSummary sale={sale}/> : canCollectPickup(sale) ?
@@ -172,7 +175,7 @@ export function DailyOrderDetail({ sale, back, act, disabled, saving }) {
             <Truck /> {saving ? 'Guardando…' : 'Enviar a reparto'}
           </button>
           : <Link className="day-link day-primary" to={to} state={{ fromOperations: true }}>Gestionar en el pedido <ArrowUpRight /></Link>}
-      {matchesGroup(sale, 'pending') && <button className="day-cancel" aria-haspopup="dialog"
+      {!managed && matchesGroup(sale, 'pending') && <button className="day-cancel" aria-haspopup="dialog"
         disabled={disabled} onClick={()=>setPanel('cancel')}><CircleX/> Cancelar pedido</button>}
     </div>}
     {panel === 'cancel' && <CancelOrderDialog sale={sale} act={act} close={close} saving={saving}/>}

@@ -1,0 +1,269 @@
+import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { ArrowLeft, CheckCircle2, LogOut } from 'lucide-react'
+import { signOut } from '../lib/roles'
+import { businessDate } from '../lib/operationDates'
+import { byRoute, cashDue, clock, code, dayLabel, done, money, range, reconcile, total } from './model'
+import { Feedback, Refresh, Scan, useBoard } from './ui'
+import { MapLinks, Row, Totals } from './Routes'
+import { Stop } from './Stop'
+
+function Trip({ b, r, open }) {
+  const jobs = byRoute(b.data.jobs, r)
+  const ready = jobs.filter((j) => j.packaged)
+  const loaded = ready.filter((j) => j.loaded)
+  const left = jobs.filter((j) => !done(j) && !j.failed)
+  const failed = jobs.filter((j) => j.failed)
+  const t = reconcile(r, jobs)
+  const now = Date.parse(b.data.now)
+  const inTime = now >= Date.parse(r.departure) && now < Date.parse(r.finish)
+  function read(s) {
+    const j = jobs.find((a) => String(a.number) === s.toUpperCase().replace(/^(PED-)?0*/, ''))
+    if (!j || !j.packaged || j.loaded)
+      return b.setError(
+        j?.loaded
+          ? 'Ya verificaste este paquete.'
+          : 'Revisá el código. El paquete debe estar preparado y asignado a tu ruta.',
+      )
+    b.act('load', { id: j.id, updated: j.updated, scan: s }, code(j.number) + ' verificado')
+  }
+  return (
+    <>
+      <section className="lg-box lg-stack">
+        <div>
+          <small>
+            Ruta {r.code} · {dayLabel(businessDate(r.departure))} · {range(r)}
+          </small>
+          <h2>{r.label}</h2>
+        </div>
+        {r.closed ? (
+          <p className="lg-alert green">Rendición confirmada · {t.paid} entregados</p>
+        ) : r.started ? (
+          <>
+            <progress value={t.paid + failed.length} max={jobs.length || 1} />
+            <p>
+              {t.paid} entregados · {left.length} pendientes · {r.returned_count + failed.length} devoluciones
+            </p>
+          </>
+        ) : (
+          <>
+            <p>
+              Salida {clock(r.departure)} · {jobs.length} paradas
+            </p>
+            <p>
+              Fondo para vuelto <strong>{r.funded ? money(r.funds) : 'Por confirmar'}</strong>
+            </p>
+            <p>
+              Efectivo previsto {money(total(jobs, cashDue))} · Transferencias acreditadas {money(t.bank)}
+            </p>
+          </>
+        )}
+        {!r.closed && <MapLinks jobs={jobs} />}
+      </section>
+      {!r.closed && !r.started && (
+        <section className="lg-box lg-stack">
+          <h2>Revisar paquetes</h2>
+          <p>
+            {loaded.length} de {ready.length} preparados verificados
+          </p>
+          {ready.length > loaded.length && <Scan label="Escaneá la etiqueta" onScan={read} />}
+          {jobs.length > ready.length && (
+            <p className="lg-alert amber">
+              {jobs.length - ready.length} sin preparar. Quedarán en el local al salir.
+            </p>
+          )}
+          <form
+            className="lg-stack"
+            onSubmit={(e) => {
+              e.preventDefault()
+              b.act('start', { route: r.id, updated: r.updated, received: true }, 'Recorrido iniciado')
+            }}
+          >
+            <label className="lg-check">
+              <input required type="checkbox" />
+              Revisé la carga y recibí el fondo {r.funded && 'de ' + money(r.funds)}.
+            </label>
+            <button
+              className="primary"
+              disabled={!inTime || !r.funded || !ready.length || ready.length !== loaded.length}
+            >
+              Iniciar recorrido
+            </button>
+            {!inTime && <small>Horario de salida {range(r)}. Si venció, avisá al local.</small>}
+          </form>
+        </section>
+      )}
+      {r.started && left.length > 0 && (
+        <button className="primary" onClick={() => open(left[0].id)}>
+          Siguiente parada · {left[0].name}
+        </button>
+      )}
+      {r.started && !left.length && !r.closed && (
+        <div className="lg-box lg-stack">
+          <h2>Regresá al local</h2>
+          <p>Entregá el efectivo y los paquetes pendientes a administración.</p>
+          {failed.map((j) => (
+            <strong key={j.id}>
+              {code(j.number)} · {j.name}
+            </strong>
+          ))}
+          <ExternalLocal />
+        </div>
+      )}
+      {(r.started || r.closed) && <Totals {...{ r, jobs }} />}
+      {!!jobs.length && (
+        <section className="lg-box">
+          <h2>Orden de entrega</h2>
+          <div className="lg-list">
+            {jobs.map((j, i) => (
+              <Row key={j.id} j={j} b={b} index={i + 1} open={open} />
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  )
+}
+function ExternalLocal() {
+  return (
+    <a
+      className="lg-btn"
+      href="https://www.google.com/maps/dir/?api=1&destination=-25.3430061,-57.5174325"
+      target="_blank"
+      rel="noreferrer"
+    >
+      Volver a Camaraza
+    </a>
+  )
+}
+export function Driver({ profile }) {
+  const [params, setParams] = useSearchParams()
+  const [day, setDay] = useState(businessDate())
+  const b = useBoard(day)
+  const [receipt, save] = useState(null)
+  const id = params.get('ruta')
+  const r = b.data?.routes.find((a) => a.id === id) || (!id && b.data?.routes[0])
+  const jobs = r ? byRoute(b.data.jobs, r) : []
+  const j = jobs.find((a) => a.id === params.get('pedido'))
+  const next = jobs.find((a) => !done(a) && !a.failed)
+  function open(target) {
+    save(null)
+    b.setError('')
+    setParams({ ruta: r.id, ...(target ? { pedido: target } : {}) }, { replace: !!params.get('pedido') })
+    window.scrollTo({ top: 0 })
+  }
+  return (
+    <main className="lg lg-driver">
+      <header className="lg-between">
+        <strong>Camaraza.</strong>
+        <div className="lg-row">
+          <small>{profile.full_name}</small>
+          <Refresh b={b} />
+          <button
+            aria-label="Cerrar sesión"
+            className="lg-icon"
+            onClick={async () => {
+              await signOut()
+              location.replace('/login')
+            }}
+          >
+            <LogOut size={17} />
+          </button>
+        </div>
+      </header>
+      <Feedback b={b} />
+      {b.data && (
+        <fieldset disabled={b.busy} className="lg-stack">
+          {j ? (
+            <>
+              <div className="lg-between">
+                <button onClick={() => open()}>
+                  <ArrowLeft size={16} />
+                  Mi ruta
+                </button>
+                <strong>
+                  {code(j.number)} · {j.position}/{jobs.length}
+                </strong>
+              </div>
+              {receipt?.id === j.id && done(j) ? (
+                <div className="lg-box lg-stack">
+                  <CheckCircle2 color="#087455" size={38} />
+                  <h2>Entrega completada</h2>
+                  <p>
+                    {j.name} · {clock(j.delivered)}
+                  </p>
+                  {!!receipt.cash && (
+                    <>
+                      <p>
+                        Recibido {money(receipt.amount)} · Vuelto {money(receipt.amount - receipt.cash)}
+                      </p>
+                      <strong>Cobro en efectivo {money(receipt.cash)}</strong>
+                    </>
+                  )}
+                  {next && (
+                    <button className="primary" onClick={() => open(next.id)}>
+                      Siguiente parada · {next.name}
+                    </button>
+                  )}
+                  <button onClick={() => open()}>Ver resumen de ruta</button>
+                </div>
+              ) : (
+                <div className="lg-box">
+                  <Stop
+                    key={j.id}
+                    {...{ b, j, r }}
+                    onComplete={(job, amount) => {
+                      save({ id: job.id, cash: cashDue(job), amount })
+                      window.scrollTo({ top: 0 })
+                    }}
+                  />
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="lg-between">
+                <h1>Mi ruta</h1>
+                <input
+                  type="date"
+                  aria-label="Fecha del recorrido"
+                  value={day}
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      setDay(e.target.value)
+                      setParams({})
+                    }
+                  }}
+                />
+              </div>
+              {b.data.routes.length > 1 && (
+                <select
+                  aria-label="Elegir ruta"
+                  value={r?.id || ''}
+                  onChange={(e) => setParams({ ruta: e.target.value })}
+                >
+                  <option value="">Elegí una ruta</option>
+                  {b.data.routes.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.code} · {a.label} · {range(a)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {r ? (
+                <Trip key={r.id} {...{ b, r, open }} />
+              ) : (
+                <div className="lg-empty">
+                  {id
+                    ? 'La ruta no está disponible para tu cuenta en esta fecha.'
+                    : 'Todavía no tenés rutas asignadas.'}
+                  {id && <button onClick={() => setParams({})}>Ver mis rutas</button>}
+                </div>
+              )}
+            </>
+          )}
+        </fieldset>
+      )}
+    </main>
+  )
+}

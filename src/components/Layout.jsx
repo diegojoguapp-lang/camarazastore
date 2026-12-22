@@ -4,7 +4,7 @@ import {
   ArrowUpRight, Banknote, BookOpen, Boxes, Building2, ChartNoAxesColumnIncreasing,
   ChevronRight, CircleDollarSign, ClipboardList, CreditCard, GalleryHorizontal,
   LayoutDashboard, LockKeyhole, LogOut, Menu, PackageSearch, ReceiptText, Search,
-  PackagePlus, Share2, ShoppingBag, Store, Tags, TrendingUp, Truck, UserRound, Users, Video, X
+  PackagePlus, Share2, ShoppingBag, Store, Tags, TrendingUp, Route, Truck, UserRound, Users, Video, X
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { ApplicationDot, ApplicationNoticeProvider } from './ApplicationNotice'
@@ -22,6 +22,7 @@ const groups = [
   ['Operación', [
     ['/admin', 'Resumen', LayoutDashboard],
     ['/admin/operacion', 'Operación de hoy', Truck],
+    ['/admin/logistica', 'Logística', Route],
     ['/admin/ventas', 'Ventas', ReceiptText],
     ['/admin/clientes', 'Clientes', Users],
     ['/admin/revendedores', 'Revendedores', UserRound]

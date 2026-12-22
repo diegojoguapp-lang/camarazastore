@@ -5,12 +5,15 @@ import { ResellerPanelLayout } from '../../components/ResellerPanelLayout'
 import { CompactPageHeader, OrderListItem } from '../../components/ResellerUX'
 import { getMyOperationSales } from '../../lib/operationApi'
 import { operationRange } from '../../lib/operationDates'
+import { useBoard } from '../../logistics/ui'
+import { SellerDispatch } from '../../logistics/SellerDispatch'
 import { StoreRequests } from './PersonalStore'
 
 const periods = [['today','Hoy'],['this_week','Esta semana'],['last_week','Semana anterior'],['month','Este mes'],['custom','Elegir fechas'],['all','Todas']]
-const states = [['','Todos'],['confirmed','Coordinado'],['out_for_delivery','En camino'],['delivered_paid','Entregado'],['pending_contact','Pendiente'],['preparing','Preparando'],['cancelled','Cancelado'],['failed_delivery','Entrega fallida'],['returned','Devuelto']]
+const states = [['','Todos'],['confirmed','En coordinación'],['out_for_delivery','En camino'],['delivered_paid','Entregado'],['pending_contact','Pendiente'],['preparing','Preparando'],['cancelled','Cancelado'],['failed_delivery','Entrega fallida'],['returned','Devuelto']]
 
 export function PanelSales() {
+  const board=useBoard()
   const [params,setParams] = useSearchParams()
   const period = params.get('periodo') || 'this_week'
   const status = params.get('estado') || ''
@@ -49,6 +52,7 @@ export function PanelSales() {
   const clear = () => setParams({periodo:'all'},{replace:true})
   return <ResellerPanelLayout><div className="rx-page">
     <CompactPageHeader title="Mis ventas" />
+    <SellerDispatch b={board}/>
     <StoreRequests/>
     <div className="ov-sale-filters">
       <label>Buscar pedido<input type="search" placeholder="N.º, producto o cliente" value={search} onChange={e=>setFilter('buscar',e.target.value)}/></label>
@@ -73,7 +77,7 @@ export function PanelSales() {
           const group=result.rows.filter(match)
           return group.length>0 && <section key={title} className="rx-order-list" aria-label={title}>
             <h2>{title}</h2>
-            {group.map(sale=><OrderListItem key={sale.id} sale={sale}/>)}
+            {group.map(sale=><OrderListItem key={sale.id} sale={sale} tracking={board.data?.jobs.find(j=>j.id===sale.id)}/>)}
           </section>
         })}
         {!result.rows.length && <p className="rx-empty">No encontramos pedidos con estos filtros.</p>}

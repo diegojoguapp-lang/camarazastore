@@ -292,10 +292,10 @@ function Request({order,reload}) {
 }
 export function StoreRequests() {
   const orders=useResource(seller,'orders')
-  const week=useResource(seller,'week')
+
   return <section className="rs-page rs-inline">
-    <div className="rs-list"><Row icon={Store} title="Ganancias de la semana" hint={week.data && formatGs(week.data.confirmed)+' confirmados'} to="/panel/ganancias"/></div>
-    <div className="rs-heading"><h2>Desde mi tienda</h2><button onClick={()=>{orders.reload();week.reload()}}>Actualizar</button></div>
+
+    <div className="rs-heading"><h2>Desde mi tienda</h2><button onClick={orders.reload}>Actualizar</button></div>
     <Load resource={orders}>{rows=>rows.length?rows.map(r=><Request key={r.ref} order={r} reload={orders.reload}/>):<p>Sin solicitudes por confirmar.</p>}</Load>
     <h2>Mis pedidos</h2>
   </section>
