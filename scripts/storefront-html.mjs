@@ -1,4 +1,4 @@
-import { STORE_NAME, STORE_ORIGIN, getPublicCategoryUrl, getPublicProductUrl } from '../src/storefront/config.js'
+import { STORE_NAME, STORE_ORIGIN, STORE_IDENTITY, STORE_PROFILES, getPublicCategoryUrl, getPublicProductUrl } from '../src/storefront/config.js'
 import { homeSeo, catalogSeo, categoryLabel, escapeHtml, productSeo, renderHead, unavailableSeo } from '../src/storefront/metadata.js'
 
 const catalogUrl = STORE_ORIGIN + '/productos'
@@ -26,9 +26,12 @@ function documentHtml(template, seo, content) {
 
 export function homeHtml(template, categories = []) {
   const links = categories.filter(isCategory).map(c => link(getPublicCategoryUrl(c.slug), categoryLabel(c.name)))
+  const profiles = Object.entries(STORE_PROFILES).map(([name, url]) => link(url, name))
   return documentHtml(template, homeSeo,
-    '<h1>' + escapeHtml(homeSeo.title) + '</h1><p>' + escapeHtml(homeSeo.description) + '</p>' +
-    '<nav class="sf-subcategories">' + [link(catalogUrl, 'Ver todos los productos'), ...links].join(' ') + '</nav>')
+    '<h1>' + escapeHtml(STORE_NAME) + '</h1><p>' + escapeHtml(homeSeo.description) + '</p>' +
+    '<nav class="sf-subcategories">' + [link(catalogUrl, 'Ver todos los productos'), ...links].join(' ') + '</nav>' +
+    '<div class="sf-official"><details><summary>' + escapeHtml(STORE_IDENTITY.question) + '</summary><p>' +
+    escapeHtml(STORE_IDENTITY.answer) + '</p></details><nav aria-label="Redes oficiales">' + profiles.join(' ') + '</nav></div>')
 }
 
 export function catalogHtml(template, category, products, filtered) {

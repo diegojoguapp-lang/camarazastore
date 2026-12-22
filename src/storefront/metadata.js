@@ -1,9 +1,10 @@
-import { STORE_NAME, STORE_ORIGIN, getPublicProductUrl, getPublicCategoryUrl } from './config.js'
+import { STORE_NAME, STORE_ORIGIN, STORE_SHORT_NAME, STORE_PROFILES, getPublicProductUrl, getPublicCategoryUrl } from './config.js'
 
 const root = STORE_ORIGIN + '/'
 const catalog = STORE_ORIGIN + '/productos'
-const store = { '@type': 'OnlineStore', '@id': root + '#tienda', name: STORE_NAME, url: root }
-const site = { '@type': 'WebSite', '@id': root + '#sitio', name: STORE_NAME, url: root, inLanguage: 'es-PY', publisher: { '@id': store['@id'] } }
+const identity = { name: STORE_NAME, alternateName: STORE_SHORT_NAME, url: root }
+const store = { '@type': 'OnlineStore', '@id': root + '#tienda', ...identity }
+const site = { '@type': 'WebSite', '@id': root + '#sitio', ...identity, inLanguage: 'es-PY', publisher: { '@id': store['@id'] } }
 const logo = root + 'favicon.png'
 const categoryLabels = {
   'AUDIFONOS': 'Audífonos', 'AUTOS A CONTROL': 'Autos a control remoto', 'AUTOS A ESCALAS': 'Autos a escala',
@@ -39,11 +40,12 @@ function breadcrumbs(items) {
   }
 }
 
+const homeDescription = 'Comprá en Camaraza Store, tu tienda online en Paraguay. Encontrá drones, juguetes, tecnología y artículos para el hogar con precios en guaraníes.'
 export const homeSeo = {
-  title: 'Camaraza Store | Tecnología, juguetes y hogar en Paraguay',
-  description: 'Encontrá drones, autos a control remoto, auriculares, herramientas y artículos para el hogar. Consultá precios en guaraníes y coordiná tu pedido por WhatsApp.',
+  title: STORE_NAME + ' | Tecnología, juguetes y hogar en Paraguay',
+  description: homeDescription,
   canonical: root, image: logo,
-  graph: [{ ...store, logo, areaServed: 'Paraguay' }, site]
+  graph: [{ ...store, logo, areaServed: 'Paraguay', description: homeDescription, sameAs: Object.values(STORE_PROFILES) }, site]
 }
 
 export function catalogSeo(category = null) {

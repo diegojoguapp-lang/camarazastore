@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MessageCircle, Instagram, Facebook, Music2 } from 'lucide-react'
+import { MessageCircle, Instagram, Facebook, Music2, Store } from 'lucide-react'
+import { STORE_NAME, STORE_ORIGIN } from '../storefront/config'
 import { getSocialLinks } from '../lib/api'
 import { contactLink } from '../lib/resellerContact'
 
@@ -40,6 +41,9 @@ export function Redes() {
                 {label}
               </a>
             ))}
+            <a className="secondary-button big full" href={STORE_ORIGIN + '/'}>
+              <Store size={18} aria-hidden="true" /> Comprar en {STORE_NAME}
+            </a>
           </div>
         </div>
       </section>

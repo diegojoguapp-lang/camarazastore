@@ -32,6 +32,30 @@ test('portada en español de Paraguay con identidad de tienda y enlaces rastreab
   assert.ok(home.includes('href="' + origin + '/productos"'))
 })
 
+test('Camaraza identifica a la tienda y al sitio, y la otra grafía solo se aclara en el contenido de inicio', async () => {
+  const [store, site] = graph(home)
+  for (const entity of [store, site]) {
+    assert.equal(entity.name, 'Camaraza Store')
+    assert.equal(entity.alternateName, 'Camaraza')
+    assert.equal(entity.url, origin + '/')
+  }
+  assert.equal(site.publisher['@id'], store['@id'])
+  assert.match(home, /<h1>Camaraza Store<\/h1>/)
+  assert.match(home, /<title[^>]*>Camaraza Store \|/)
+  assert.match(home, /<details>[\s\S]*Camarasa[\s\S]*Camaraza Store, con z[\s\S]*<\/details>/)
+  assert.doesNotMatch(home.split('</head>')[0], /Camarasa/)
+  assert.equal(store.sameAs.length, 3)
+  for (const url of store.sameAs) {
+    assert.ok(home.includes('href="' + url + '"'))
+    assert.equal(new URL(url).protocol, 'https:')
+  }
+  for (const path of ['/productos', '/categoria/audifonos', '/producto/auriculares']) {
+    const page = await (await get(path)).text()
+    assert.doesNotMatch(page, /Camarasa|class="sf-official"/)
+    assert.equal(page.match(/<h1>/g)?.length, 1)
+  }
+})
+
 test('sitemap incluye publicados, incluso agotados, sin duplicados, vacíos ni datos privados', async () => {
   const res = await get('/sitemap.xml')
   assert.equal(res.status, 200)

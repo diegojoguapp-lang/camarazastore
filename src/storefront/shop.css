@@ -9,6 +9,13 @@
 .sf-shell :is(button,a,summary,input,select):focus-visible{outline:3px solid #358266;outline-offset:2px}
 .sf-header-inner{gap:12px}
 .sf-brand{margin-right:auto;font-size:20px;letter-spacing:-.7px}
+.sf-brand h1{font:inherit;letter-spacing:inherit;margin:0}
+.sf-official{display:flex;align-items:baseline;justify-content:space-between;gap:4px 24px;flex-wrap:wrap;margin-top:20px;font-size:14px}
+.sf-official summary{cursor:pointer;padding:13px 0;font-weight:650}
+.sf-official p{max-width:62ch;margin:0 0 10px;color:var(--sf-muted);line-height:1.55;overflow-wrap:anywhere}
+.sf-official nav{display:flex;flex-wrap:wrap;gap:0 18px}
+.sf-official a{padding:13px 0;color:var(--sf-green);font-weight:650}
+.sf-official a:hover,.sf-official summary:hover{text-decoration:underline;text-underline-offset:3px}
 .sf-favorites,.sf-cart-button,.sf-gifts h2,.sf-see,.sf-gifts a,.sf-return,.sf-limit,.sf-counter,.sf-star,.sf-gift-options,.sf-tracking button,.sf-tracking header,.sf-tracking li,.sf-zoom,.sf-cart-dock button{display:flex;align-items:center;gap:8px}
 .sf-favorites,.sf-cart-button{justify-content:center;font-size:15px;font-weight:600;width:auto;min-width:40px;min-height:44px}
 .sf-cart-button b{font-weight:650}.sf-cart-button span{font-size:12px;color:white;background:var(--sf-green)}
@@ -16,7 +23,7 @@
 .sf-main .sf-search input{background:transparent;font-size:16px}
 .sf-main .sf-hero{background:linear-gradient(115deg,#e2f4ec,#b6e4d2);color:#103f31;border-radius:20px;min-height:160px;padding:20px 6%;display:grid;grid-template-columns:1.4fr 1fr}
 .sf-hero>div>span,.sf-hero p{display:none}
-.sf-main .sf-hero h1{font-size:clamp(23px,4vw,44px);line-height:1.02;letter-spacing:-.045em;margin:0 0 14px;color:inherit}
+.sf-main .sf-hero h2{font-size:clamp(23px,4vw,44px);line-height:1.02;letter-spacing:-.045em;margin:0 0 14px;color:inherit}
 .sf-main .sf-hero img{height:clamp(115px,16vw,190px);max-width:100%;mix-blend-mode:multiply;object-fit:contain}
 .sf-main .sf-hero a{border-radius:24px;color:white;background:#094b38}
 .sf-main .sf-campaign-banner{border-radius:19px;min-height:0}
@@ -128,7 +135,6 @@
  .sf-product-details>.sf-whatsapp-button {display:none}
  .sf-product-page{padding-bottom:72px}
 }
-.sf-campaign-banner h1.sf-silent-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
 .sf-poster>.sf-gifts{display:none}
 .sf-main .sf-poster .sf-campaign-banner>div{padding:14px;background:linear-gradient(transparent 68%,#0005)}
 @media(min-width:900px){

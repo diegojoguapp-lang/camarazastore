@@ -9,14 +9,24 @@ import { getRetailHome, getRetailProducts } from '../../lib/storefrontApi'
 import { getDisplayImageUrl, imageFallback } from '../../lib/utils'
 import { CategoryRail, StoreFooter, StoreSearch, StoreSkeleton } from '../components/StoreChrome'
 import { canAdd, ProductCard, ProductRail } from '../components/ProductCard'
-import { STORE_COPY } from '../config'
+import { STORE_COPY, STORE_PROFILES, STORE_IDENTITY } from '../config'
 import { homeSeo } from '../metadata'
 import { useStoreSeo } from '../seo'
 
 function CampaignBanner({ banner }) {
   if (!banner) return null
   const hasTitle=/[\p{L}\p{N}]/u.test(banner.title || '')
-  const content = <><picture>{banner.desktop_image_url && <source media="(min-width: 768px)" srcSet={banner.desktop_image_url} />}<img src={banner.mobile_image_url} alt="" width="1200" height="800" fetchPriority="high" decoding="async" onError={imageFallback} /></picture><div><h1 className={hasTitle?'':'sf-silent-title'}>{hasTitle?banner.title:homeSeo.title}</h1>{banner.subtitle && <p>{banner.subtitle}</p>}{banner.button_text && <span>{banner.button_text} <ArrowRight size={18} /></span>}</div></>
+  const content = <>
+    <picture>
+      {banner.desktop_image_url && <source media="(min-width: 768px)" srcSet={banner.desktop_image_url} />}
+      <img src={banner.mobile_image_url} alt={hasTitle ? '' : 'Destacados de Camaraza Store'} width="1200" height="800" fetchPriority="high" decoding="async" onError={imageFallback} />
+    </picture>
+    <div>
+      {hasTitle && <h2>{banner.title}</h2>}
+      {banner.subtitle && <p>{banner.subtitle}</p>}
+      {banner.button_text && <span>{banner.button_text} <ArrowRight size={18} /></span>}
+    </div>
+  </>
   if (!banner.target_url) return <div className="sf-campaign-banner">{content}</div>
   if (banner.target_url.startsWith('/')) return <Link className="sf-campaign-banner" to={banner.target_url}>{content}</Link>
   return <a className="sf-campaign-banner" href={banner.target_url} target="_blank" rel="noreferrer">{content}</a>
@@ -75,13 +85,13 @@ export function HomePage({ onAdd }) {
     <main className="sf-main">
       <StoreSearch value={query} onChange={setQuery} onClear={() => setDebounced('')} onSubmit={(event) => { event.preventDefault(); if (query.trim()) navigate(`/productos?buscar=${encodeURIComponent(query.trim())}`) }} />
       {debounced ? <section className="sf-search-results">
-        <div className="sf-section-heading"><h1>Resultados</h1><Link to={`/productos?buscar=${encodeURIComponent(query.trim())}`}>Ver todos <span>›</span></Link></div>
+        <div className="sf-section-heading"><h2>Resultados</h2><Link to={`/productos?buscar=${encodeURIComponent(query.trim())}`}>Ver todos <span>›</span></Link></div>
         {!catalog&&!searchFailed&&<StoreSkeleton />}{searchFailed&&<div className="sf-notice">No se pudo completar la búsqueda. Volvé a intentar.</div>}
         {catalog && !results.length && <div className="sf-empty"><strong>No encontramos productos</strong><p>Probá con otro nombre, marca o categoría.</p></div>}
         <div className="sf-grid">{results.map((product) => <ProductCard key={product.id} product={product} onAdd={onAdd} />)}</div>
       </section> : <>
         {!loading&&(banner ? (poster?<div className="sf-poster"><CampaignBanner banner={banner}/><GiftLinks/></div>:<CampaignBanner banner={banner}/>) : <section className="sf-hero">
-          <div><span>Tu tienda en Paraguay</span><h1>Tecnología, juguetes y hogar</h1><p>Compará precios en guaraníes y coordiná tu pedido por WhatsApp.</p><Link to="/productos">Ver productos <ArrowRight size={18} /></Link></div>
+          <div><span>Tu tienda en Paraguay</span><h2>Tecnología, juguetes y hogar</h2><p>Compará precios en guaraníes y coordiná tu pedido por WhatsApp.</p><Link to="/productos">Ver productos <ArrowRight size={18} /></Link></div>
           {heroProduct && <img src={getDisplayImageUrl(heroProduct.main_image_url, { width: 480, height: 400, resize: 'contain' })} alt={heroProduct.name} width="360" height="300" decoding="async" onError={imageFallback} />}
         </section>)}
         {loading && <StoreSkeleton cards={6} />}
@@ -99,6 +109,15 @@ export function HomePage({ onAdd }) {
           <Link className="sf-see" to="/productos">Ver todo el catálogo <ArrowRight size={18}/></Link>
           <section className="sf-confidence"><h2>Compra con confianza</h2><div>{STORE_COPY.trust.map((item) => { const Icon = item.key === 'delivery' ? Truck : item.key === 'warranty' ? ShieldCheck : MessageCircle; return <article key={item.key}><Icon size={21} /><span><strong>{item.title}</strong><small>{item.text}</small></span></article> })}</div></section>
         </>}
+        <div className="sf-official">
+          <details>
+            <summary>{STORE_IDENTITY.question}</summary>
+            <p>{STORE_IDENTITY.answer}</p>
+          </details>
+          <nav aria-label="Redes oficiales">
+            {Object.entries(STORE_PROFILES).map(([name, url]) => <a key={name} href={url} target="_blank" rel="noopener noreferrer">{name}</a>)}
+          </nav>
+        </div>
       </>}
     </main>
     <StoreFooter />

@@ -1,16 +1,17 @@
 import { Heart, LayoutGrid, Search, ShoppingBag, X } from 'lucide-react'
 import { useRef } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { getDisplayImageUrl, imageFallback } from '../../lib/utils'
-import { STORE_COPY } from '../config'
+import { STORE_COPY, STORE_SHORT_NAME } from '../config'
 
 export function StoreHeader({ cartCount, onOpenCart }) {
+  const Brand = useLocation().pathname === '/' ? 'h1' : 'span'
   return (
     <header className="sf-header">
       <div className="sf-header-inner">
         <Link className="sf-brand" to="/" aria-label="Camaraza Store, inicio">
           <img src="/favicon.png" alt="" width="36" height="36" />
-          <span>Camaraza <strong>Store</strong></span>
+          <Brand>{STORE_SHORT_NAME} <strong>Store</strong></Brand>
         </Link>
         <Link className="sf-favorites" to="/productos?vista=favoritos" aria-label="Favoritos"><Heart size={22}/> <span>Favoritos</span></Link>
         <button className="sf-cart-button" type="button" onClick={onOpenCart} aria-label={`Abrir carrito, ${cartCount} productos`}>
