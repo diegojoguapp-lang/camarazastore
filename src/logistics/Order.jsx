@@ -7,7 +7,7 @@ import { supabase } from '../lib/supabase'
 import { businessDate } from '../lib/operationDates'
 import { catalogAvailability, resalePrices } from '../lib/resellerCatalog'
 import { contactLink } from '../lib/resellerContact'
-import { atLeast, cityLabel, compact, dayLabel, mapsUrl, money, service, slotTimes, total } from './model'
+import { atLeast, cityLabel, compact, dayLabel, deliverySlotAvailable, mapsUrl, money, service, slotTimes, total } from './model'
 import { External, Feedback, Money, Photo, useBoard } from './ui'
 
 import {City, useOptions, findZone, Schedule, Pickup, Invoice, Recipient} from './DispatchFields'
@@ -132,7 +132,7 @@ export function DeliveryOrder() {
   const bank = f.method === 'transfer' ? due : f.method === 'split' ? Number(f.transfer) : 0
   const cash = due - bank
   const times = express ? [f.start, f.end] : slotTimes[f.slot] || []
-  const summary = service[f.service] + ' · ' + dayLabel(f.day) + (delivery ? ' · ' + times.join(' a ') : '')
+  const summary = service[f.service] + ' · ' + dayLabel(f.day) + (delivery ? ' · ' + (times.length ? times.join(' a ') : 'Horario por coordinar') : '')
   function goto(n) {
     setStep(n)
     warn('')
@@ -146,7 +146,15 @@ export function DeliveryOrder() {
         items.some((i) => i.price < i.base || i.quantity < 1 || (i.stock != null && i.quantity > i.stock)))
     )
       return 'Agregá productos disponibles y revisá que el precio cubra la base.'
-    if(n===0&&delivery&&(!zone||zone.days?.[f.day]?.[express?(f.start<'14:00'?'am':'pm'):f.slot]===0))return 'Revisá la ciudad y el cupo del turno.'
+    if (n === 0) {
+      if (!f.day || f.day < today) return 'Elegí hoy o una fecha posterior.'
+      if (delivery && !zone) return 'Elegí una ciudad habilitada para el delivery.'
+      if (f.service === 'delivery' && !deliverySlotAvailable(zone, f.day, f.slot, opts.now || b.data.now))
+        return 'Ese horario ya no está disponible. Elegí «Coordinar después» para mantener la fecha.'
+      if (express && (zone.days?.[f.day]?.[f.start < '14:00' ? 'am' : 'pm'] === 0 ||
+        !atLeast(f.day, f.start, b.data.now, 90) || !f.end || f.end <= f.start))
+        return 'Revisá el horario de Express y el cupo disponible.'
+    }
     if(n===2&&(f.recipient||f.contact)&&(!f.recipient.trim()||f.contact.replace(/\D/g,'').length<8)) return 'Completá los datos de quien recibe.'
     if(n===3&&(!f.invoice||(bank>0&&f.payer.trim().length<2)))return 'Completá la forma de pago y los datos de factura.'
     if (n === 2) {
@@ -157,15 +165,6 @@ export function DeliveryOrder() {
       if (shipping && (f.city.trim().length < 2 || f.document.trim().length < 3 || f.carrier.trim().length < 2))
         return 'Completá la ciudad, la cédula y la transportadora.'
     }
-    if (
-      n === 0 &&
-      (f.day < today ||
-        (delivery &&
-          (!atLeast(f.day, times[0], b.data.now, !express && f.slot === 'am' ? 60 : 90) ||
-            !times[1] ||
-            times[1] <= times[0])))
-    )
-      return 'Elegí un horario disponible.'
     if (n === 0 && shipping && !atLeast(f.day, '13:00', b.data.now, 0))
       return 'La recepción de encomiendas cerró a las 13:00. Elegí otro día.'
     if (

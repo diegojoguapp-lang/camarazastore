@@ -2,18 +2,20 @@ import { References } from './DispatchFields'
 import { NewRoute } from './Routes'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { businessDate, shiftDate } from '../lib/operationDates'
-import { cityLabel, code, compact, compatible, done, iso, money, range, running, clock, mapsUrl, dayLabel, wa } from './model'
+import { businessDate } from '../lib/operationDates'
+import { cityLabel, code, compact, compatible, done, iso, money, range, running, clock, mapsUrl, dayLabel, suggestedHours, wa } from './model'
 import { External, MapField, Money, Scan } from './ui'
 import { Label } from './Label'
 import { NoteAction, Stop } from './Stop'
 
 function Schedule({ j, b, act }) {
-  const defaultDay = j.departure ? j.day : shiftDate(businessDate(b.data.now), 1)
+  const today = businessDate(b.data.now)
+  const defaultDay = j.day >= today ? j.day : today
+  const [start, end] = suggestedHours(defaultDay, b.data.now)
   const [f, set] = useState({
     day: defaultDay,
-    start: j.departure ? clock(j.departure) : '09:30',
-    end: j.finish ? clock(j.finish) : '13:00',
+    start: j.departure ? clock(j.departure) : start,
+    end: j.finish ? clock(j.finish) : end,
     city: cityLabel(j.city) || '',
     phone: j.phone || '',
     district: j.district || '',
@@ -59,7 +61,7 @@ function Schedule({ j, b, act }) {
           ? 'Completar datos de envío'
           : j.type === 'express'
             ? 'Cotizar Express'
-            : 'Reprogramar o corregir datos'}
+            : !j.departure && j.type === 'delivery' ? 'Definir horario de entrega' : 'Reprogramar o corregir datos'}
       </summary>
       <form className="lg-stack" onSubmit={submit}>
         <label>
@@ -191,6 +193,7 @@ export function Assignment({ j, b, act }) {
   return (
     <div className="lg-stack">
       <h3>Asignar repartidor</h3>
+      {!j.departure && !past && <small>Al asignar el pedido se usará el horario de la ruta. También podés definir la hora por separado.</small>}
       {r && (
         <strong>
           Ruta {r.code} · {r.name} · Parada {j.position}
@@ -220,7 +223,7 @@ export function Assignment({ j, b, act }) {
           <button>Asignar</button>
         </form>
       ) : (
-        !r && <small>{past ? 'El turno ya pasó. Reprogramá la entrega antes de asignarla.' : 'Todavía no hay rutas disponibles para este turno.'}</small>
+        !r && <small>{past ? 'El turno ya pasó. Reprogramá la entrega antes de asignarla.' : 'Todavía no hay rutas compatibles para esta entrega.'}</small>
       )}
       {!past && <NewRoute key={j.departure} b={b} day={j.day} stop={j} select={setCreated} />}
       {r && (

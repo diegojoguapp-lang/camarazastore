@@ -2,7 +2,7 @@ import {dayLabel, range} from '../logistics/model'
 import '../styles/order-flows.css'
 function DispatchInfo({o}){
  if(!o.operation_date)return null
- return <div className="cz-order-info"><strong>{dayLabel(o.operation_date)} {o.departure&&range(o)}</strong>
+ return <div className="cz-order-info"><strong>{dayLabel(o.operation_date)} {(o.departure || o.fulfillment_type==='delivery') && range(o)}</strong>
  {o.fulfillment_type!=='pickup'&&<><span>{o.recipient||o.customer} · {o.driver?o.driver+' · Ruta '+o.route_code:o.fulfillment_type==='shipping'?'Encomienda':'Sin asignar'}</span>
  <span>{o.confirmed?'Coordinado con '+(o.recipient||o.customer)+' por '+o.operator+' · '+formatDateTimePy(o.confirmed)+' · '+o.via:o.sent?'Avisado · Esperando respuesta':'Falta coordinar'}</span></>}</div>
 }

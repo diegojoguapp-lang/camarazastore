@@ -59,7 +59,9 @@ export function Contact({ j, r, b, act }) {
           </button>
           {open && (
             <div className="lg-stack lg-block">
-              {j.confirmed ? (
+              {!time && j.type === 'delivery' ? (
+                <p>Asigná una ruta o definí la hora de entrega antes de registrar el aviso. Podés consultar la disponibilidad del cliente por WhatsApp.</p>
+              ) : j.confirmed ? (
                 <p>
                   Confirmado por {j.via} a las {clock(j.confirmed)}
                   {person ? ' · ' + person : ''}

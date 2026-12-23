@@ -5,7 +5,7 @@ import { code, dayLabel, mapsUrl, money, service, slotTimes, total, wa } from '.
 import { External } from './ui'
 
 const labels={pending:'Pendiente de aprobación',approved:'Aprobada',rejected:'Rechazada',revise:'Corregir solicitud'}
-const when=f=>[f.personal?'Retiro del revendedor':service[f.service],f.city,dayLabel(f.day),f.service==='express'?[f.start,f.end].join(' a '):slotTimes[f.slot]?.join(' a ')].filter(Boolean).join(' · ')
+const when=f=>[f.personal?'Retiro del revendedor':service[f.service],f.city,dayLabel(f.day),f.service==='express'?[f.start,f.end].join(' a '):f.service==='delivery'?(slotTimes[f.slot]?.join(' a ')||'Horario por coordinar'):null].filter(Boolean).join(' · ')
 function details(f){
  const charge=i=>f.personal?i.base:i.price
  const amount=total(f.items,i=>charge(i)*i.quantity),sum=amount+Number(f.fee||0)

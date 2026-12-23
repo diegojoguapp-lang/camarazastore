@@ -222,6 +222,20 @@
 .pos-bank-check input[type=checkbox] { width:1.15rem; height:1.15rem; min-height:0; flex:none; }
 .pos-scan label:only-of-type { flex:1; }
 .register-results button[aria-selected=true] { outline:2px solid #245580; outline-offset:-2px; }
+.register-results button:disabled { opacity:1; background:#f5f6f5; color:#505852; cursor:not-allowed; }
+.register-results button:disabled small { color:#8b401f; }
+.pos-payment #checkout-hint:empty { display:none; }
+.rs-cart .register-product small.rs-error { color:#9e361c; font-weight:600; }
+@media screen and (min-width:821px) and (max-height:940px) {
+  .cashier-workspace .pos-columns form.pos-payment { gap:9px; }
+  .cashier-workspace .pos-payment .register-total { padding:13px 16px; }
+  .cashier-workspace .pos-payment .register-total h2 { margin:5px 0; }
+}
+.pos-payment :is(.register-hint,.register-problem) {
+  margin:0; border-radius:8px; padding:10px 12px; line-height:1.4;
+  font-size:.9rem; overflow-wrap:anywhere; color:#354a3e; background:#eff5f1;
+}
+.pos-payment .register-problem { color:#8b2318; background:#fff0ec; }
 .shift-transfers { padding-block:1rem; }
 .shift-transfers summary { cursor:pointer; font-weight:650; }
 

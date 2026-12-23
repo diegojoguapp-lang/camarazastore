@@ -4,7 +4,7 @@ import { businessDate, shiftDate } from '../lib/operationDates'
 import { contactLink } from '../lib/resellerContact'
 import { supabase } from '../lib/supabase'
 import { External, MapField } from './ui'
-import { atLeast, cityLabel, compact, dayLabel, money, slotTimes } from './model'
+import { atLeast, cityLabel, compact, dayLabel, deliverySlotAvailable, money, slotTimes } from './model'
 import '../styles/order-flows.css'
 
 export function useOptions(){
@@ -35,21 +35,27 @@ export function Schedule({f,opts,change,express=false,refNumber}){
  const zone=findZone(opts,f.city)
  const [request,setRequest]=useState('')
  const now=opts.now||new Date().toISOString(),today=businessDate(now)
- const ok=(day,k)=>!!day&&atLeast(day,slotTimes[k][0],now,k==='am'?60:90)&&zone?.days?.[day]?.[k]!==0
+ const ok=(day,k)=>deliverySlotAvailable(zone,day,k,now)
  const delivery=['delivery','express'].includes(f.service)
- const open=day=>f.service==='shipping'?atLeast(day,'13:00',now,0):['am','pm'].some(k=>ok(day,k))
- const next=!!f.day&&(!open(f.day)&&f.service!=='pickup')&&Array.from({length:30},(_,n)=>shiftDate(f.day,n+1)).find(day=>day<=shiftDate(today,30)&&open(day))
+ const next=f.service==='shipping'&&f.day&&!atLeast(f.day,'13:00',now,0)&&shiftDate(today,1)
+ const available=Object.entries(slotTimes).filter(([key])=>ok(f.day,key))
  const link=contactLink(['Hola, ¿pueden entregar en '+cityLabel(f.city||'mi ciudad')+' el '+dayLabel(f.day)+'?', request||[f.start,f.end].filter(Boolean).join(' a '),refNumber].filter(Boolean).join(' · '))
  return <div className="lg-stack">
  <div className="lg-row">{[0,1].map(n=><button type="button" key={n} aria-pressed={f.day===shiftDate(today,n)} onClick={()=>change({day:shiftDate(today,n),slot:''})}>{n?'Mañana':'Hoy'}</button>)}</div>
  <label>{delivery?'Día de entrega':f.service==='shipping'?'Día de despacho':'Día de retiro'}<input type="date" required min={today} max={shiftDate(today,30)} value={f.day} onChange={e=>change({day:e.target.value,slot:''})}/></label>
  {f.service==='shipping'&&<p>Recibimos encomiendas hasta las 13:00. {next&&'Cerrado para esta fecha.'}</p>}
- {delivery&&zone&&Object.entries(slotTimes).map(([k,t])=>{
- const left=zone.days?.[f.day]?.[k]
- return <button type="button" className="lg-between" key={k} disabled={!ok(f.day,k)} aria-pressed={f.service==='delivery'&&f.slot===k&&ok(f.day,k)} onClick={()=>change({service:'delivery',slot:k})}>
- <strong>{t.join(' a ')}</strong><span>{left===0?'Sin cupo':!ok(f.day,k)?'Cerrado':(left==null?'':left+' cupos · ')+'Hasta '+(k==='am'?'08:30':'12:30')}</span></button>})}
+ {f.service==='delivery'&&zone&&<>
+   <div className="lg-row" role="group" aria-label="Horario de entrega">
+     <button type="button" aria-pressed={!f.slot} onClick={()=>change({slot:''})}>Coordinar después</button>
+     {available.map(([key,times])=><button type="button" key={key} aria-pressed={f.slot===key}
+       onClick={()=>change({slot:key})}>{times.join(' a ')}</button>)}
+   </div>
+   {!f.slot?<small>Horario por coordinar. Podés guardar la venta ahora y acordar la hora con el repartidor después.</small>
+    :!ok(f.day,f.slot)?<p role="alert">Ese turno ya no está disponible. Elegí «Coordinar después» para mantener la fecha.</p>
+    :<small>Horario elegido para este pedido. Podés volver a «Coordinar después».</small>}
+ </>}
  {next&&<button type="button" onClick={()=>change({day:next,slot:''})}>Siguiente fecha disponible · {dayLabel(next)}</button>}
- {delivery&&express&&zone&&<><button type="button" aria-pressed={f.service==='express'} onClick={()=>change({service:f.service==='express'?'delivery':'express',slot:''})}>{f.service==='express'?'Volver a turno normal':'Consultar Express'}</button>
+ {delivery&&express&&zone&&<><button type="button" aria-pressed={f.service==='express'} onClick={()=>change({service:f.service==='express'?'delivery':'express',slot:''})}>{f.service==='express'?'Volver a delivery':'Consultar Express'}</button>
  {f.service==='express'&&<><small>Hasta 5 horas, con 90 minutos de anticipación. Revisá y aceptá la cotización en Mis ventas.</small>
  <div className="lg-two">{['start','end'].map(k=><label key={k}>{k==='start'?'Desde':'Hasta'}<input type="time" required value={f[k]} onChange={e=>change({[k]:e.target.value})}/></label>)}</div></>}</>}
  {delivery&&link&&<details><summary>¿Tu cliente necesita otro horario?</summary>

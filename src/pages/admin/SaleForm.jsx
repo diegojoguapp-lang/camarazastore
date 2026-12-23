@@ -1,5 +1,5 @@
 import { City, findZone, useOptions, Schedule, Recipient, Pickup, Invoice } from '../../logistics/DispatchFields'
-import { atLeast, mapsUrl, slotTimes, staffDeliveryCharge } from '../../logistics/model'
+import { atLeast, deliverySlotAvailable, mapsUrl, staffDeliveryCharge } from '../../logistics/model'
 import { Money } from '../../logistics/ui'
 import { matchesWords } from '../../lib/recordSearch'
 import { readWebInquiry } from '../../lib/webInquiry'
@@ -475,15 +475,19 @@ export function SaleForm({ desk = null }) {
   }
   const validate = () => {
     if(operational){
+      if (customerForm.full_name.trim().length < 3) return 'Ingresá el nombre del cliente con al menos 3 caracteres.'
       if(!/^\d{8,15}$/.test((customerForm.phone||'').replace(/\D/g,'')))return 'Revisá el número de WhatsApp.'
       if(home){
-        if(!zone||!slotTimes[d.slot]||zone.days?.[saleForm.operation_date]?.[d.slot]===0||!atLeast(saleForm.operation_date,slotTimes[d.slot][0],opts.now,d.slot==='am'?60:90))return 'Elegí la ciudad y una franja disponible.'
+        if (!zone) return 'Elegí una ciudad habilitada para el delivery.'
+        if (!saleForm.operation_date) return 'Elegí el día de entrega.'
+        if (!deliverySlotAvailable(zone, saleForm.operation_date, d.slot, opts.now))
+          return 'El horario elegido ya no está disponible. Elegí «Coordinar después» para guardar la venta.'
         if (!charge.valid) return 'Ingresá el costo del delivery entre 0 y 99.999.999 Gs.'
-        if(!mapsUrl(d.map||'')||!d.district?.trim()||d.reference?.trim().length<3||d.reference?.length>350)return 'Completá la dirección, el enlace de Google Maps y las referencias.'
+        if(!mapsUrl(d.map||'')||(d.district||'').trim().length<2||(d.reference||'').trim().length<3||d.reference?.length>350)return 'Completá la dirección, el enlace de Google Maps y las referencias.'
       }
       if(mode==='shipping'&&(saleForm.payment_method!=='transfer'||!atLeast(saleForm.operation_date,'13:00',opts.now||new Date().toISOString(),0)))return 'Para encomiendas, elegí transferencia y una fecha con recepción abierta.'
       if(mixed&&!(split>0&&cashPart>0))return 'La parte por transferencia debe ser mayor a cero y menor al total.'
-      if((saleForm.payment_method==='transfer'||mixed)&&!d.payer?.trim())return 'Ingresá el titular de la transferencia.'
+      if((saleForm.payment_method==='transfer'||mixed)&&(d.payer||'').trim().length<2)return 'Ingresá el titular de la transferencia.'
       if(!d.invoice)return 'Indicá si requiere factura.'
     }
     if (importing) return 'Esperá a que termine la importación.'

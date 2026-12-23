@@ -21,7 +21,7 @@ export const clock = (t) =>
         hourCycle: 'h23',
       })
     : '—'
-export const range = (j) => (j.departure ? clock(j.departure) + ' a ' + clock(j.finish) : 'Sin horario')
+export const range = (j) => (j.departure ? clock(j.departure) + ' a ' + clock(j.finish) : 'Horario por coordinar')
 export const service = {
   delivery: 'Delivery',
   express: 'Express',
@@ -46,12 +46,28 @@ export const slotTimes = { am: ['09:30', '13:00'], pm: ['14:00', '18:00'] }
 export function atLeast(day, time, now, minutes = 90) {
   return Date.parse(iso(day, time)) - Date.parse(now) >= minutes * 60000
 }
+// La fecha se puede guardar sola. Los cupos y el aviso se aplican al fijar la hora.
+export function deliverySlotAvailable(zone, day, slot, now) {
+  if (!zone || !day) return false
+  if (!slot) return true
+  return (slot === 'am' || slot === 'pm') && zone.days?.[day]?.[slot] !== 0 &&
+    atLeast(day, slotTimes[slot][0], now, slot === 'am' ? 60 : 90)
+}
+
+export function suggestedHours(day, now) {
+  // Solo para el formulario de planificación. Nunca se guardan automáticamente.
+  const start = Math.max(Date.parse(iso(day, '09:30')), Math.ceil((Date.parse(now) + 75 * 60000) / 900000) * 900000)
+  const end = Math.min(start + 3 * 3600000, Date.parse(iso(day, '23:59')))
+  return start < end ? [clock(start), clock(end)] : ['', '']
+}
+
 export function contactState(j, r, now) {
   if (j.hold) return ['red', 'Reprogramar']
   if (j.confirmed) return ['green', 'Cliente confirmado']
   if (j.type === 'express' && !j.accepted) return ['amber', j.quote ? 'Esperando aceptación' : 'Cotizar envío']
   if (!j.managed) return ['gray', 'Faltan datos']
   const start = r?.departure || j.departure
+  if (!start && j.type === 'delivery') return ['gray', 'Horario por coordinar']
   const minutes = start && j.type !== 'shipping' ? (Date.parse(start) - Date.parse(now)) / 60000 : Infinity
   if (!j.sent && minutes < 60) return ['red', 'Aviso fuera de plazo']
   if (j.sent && minutes <= 15) return ['red', 'Llamar ahora']
@@ -102,8 +118,10 @@ export function compatible(j, r, now) {
     !done(j) &&
     j.type !== 'shipping' &&
     businessDate(r.departure) === j.day &&
-    Date.parse(r.departure) < Date.parse(j.finish) &&
-    Date.parse(j.departure) < Date.parse(r.finish) &&
+    Date.parse(r.finish) > Date.parse(r.departure) &&
+    Date.parse(r.finish) > Date.parse(now) &&
+    ((!j.departure && !j.finish && j.type === 'delivery' && !j.sent && !j.confirmed) ||
+      (Date.parse(r.departure) < Date.parse(j.finish) && Date.parse(j.departure) < Date.parse(r.finish))) &&
     Date.parse(r.departure) - Date.parse(j.sent || now) >= 3600000
   )
 }
@@ -116,7 +134,7 @@ export function message(j) {
   const when =
     j.type === 'shipping'
       ? 'el despacho por encomienda del ' + dayLabel(j.day)
-      : 'la entrega del ' + dayLabel(j.day) + ' entre las ' + range(j) + ' en ' + cityLabel(j.city)
+      : 'la entrega del ' + dayLabel(j.day) + (j.departure ? ' entre las ' + range(j) : '') + ' en ' + cityLabel(j.city)
   const due = cashDue(j)
   return (
     '¡Hola, ' +
@@ -134,7 +152,7 @@ export function message(j) {
       : '') +
     (j.type === 'shipping'
       ? '¿Nos confirmás los datos para enviar?'
-      : '¿Podés recibir en ese horario? ¿Es correcta esta ubicación?\n' + j.map)
+      : (j.departure ? '¿Podés recibir en ese horario?' : '¿En qué horario podrías recibir?') + ' ¿Es correcta esta ubicación?\n' + j.map)
   )
 }
 
@@ -214,6 +232,7 @@ export function arrivalMessage(j){
  ...j.items.map(i=>i.qty+' × '+i.name+' — '+money(i.qty*i.price)),
  'Envío '+money(j.fee),'Total '+money(j.total), ...payment,
  running(j)?'Estoy en camino. ¿Me confirmás si puedo pasar enseguida por tu ubicación, por favor?':
+ !j.departure?'Estamos coordinando las entregas del '+dayLabel(j.day)+'. ¿En qué horario podrías recibir? ¿Me confirmás la ubicación?':
  'Tenemos previsto el '+dayLabel(j.day)+' de '+range(j)+'. ¿Podés confirmar el horario y la ubicación?',
  mapsUrl(j.map)].filter(Boolean).join('\n')
 }

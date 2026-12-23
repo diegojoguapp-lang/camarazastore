@@ -7,6 +7,7 @@ import { formatGs } from '../lib/utils'
 import { saleCode } from '../lib/businessOperations'
 import { formatDateTimePy } from '../lib/dateUtils'
 import { findRegisterProducts, registerRpc as rpc } from '../lib/register'
+import { checkoutProblem, stockMessage } from '../lib/registerCheckout'
 import { PickupQueue, RegisterSeller } from './RegisterOrders'
 import { Banknote, Barcode, Image as PhotoIcon, Package, ShoppingBag, Trash2 } from 'lucide-react'
 import { GuaraniInput } from '../components/GuaraniInput'
@@ -145,14 +146,15 @@ function UnitPrice({line, resale, disabled, onChange, scanner}) {
   const invalid = !(Number(line.price) > 0) || (resale && Number(line.price) < line.base)
   return <div className="rs-price">
     <label>{resale ? 'Precio acordado por unidad' : 'Precio por unidad'} (Gs.)
-      <GuaraniInput disabled={disabled} value={line.price} aria-invalid={invalid}
+      <GuaraniInput disabled={disabled} value={String(line.price ?? '').replace(/\.0+$/, '')} aria-invalid={invalid}
         aria-label={(resale ? 'Precio acordado de ' : 'Precio por unidad de ')+line.name}
         onFocus={e=>e.currentTarget.select()} onAmount={onChange}
         onKeyUp={e=>{if(e.key==='Enter' && !invalid) scanner.current?.focus()}}/>
     </label>
     {resale && <small className={invalid?'rs-error':''}>Precio mínimo {formatGs(line.base)}</small>}
     {!resale && invalid && <small className="rs-error">Ingresá un precio mayor a cero.</small>}
-    {changed && <button className="rs-restore" type="button" disabled={disabled}
+    {!resale && Number(original) === 0 && <small>Precio manual solo para esta venta.</small>}
+    {changed && original > 0 && <button className="rs-restore" type="button" disabled={disabled}
       onClick={()=>onChange(original)}>Restablecer {formatGs(original)}</button>}
   </div>
 }
@@ -175,6 +177,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
   const [busy, setBusy] = useState(false),
     [reading, setReading] = useState(0),
     [notice, setNotice] = useState('')
+  const [paymentError, setPaymentError] = useState(null)
   const [ticket, setTicket] = useState(null)
   const [billingNumber, showBilling] = useState(null)
   const input = useRef(null),
@@ -184,7 +187,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     draft.channel === 'pickup'
       ? Number(draft.pickup?.amount || 0)
       : draft.items.reduce((sum, l) => sum + l.qty * l.price, 0)
-  const units = (draft.pickup?.lines || draft.items).reduce((sum,item)=>sum + Number(item.qty),0)
+  const units = (draft.pickup?.lines || draft.items).reduce((sum,item)=>sum + Number(item.qty || 0),0)
   const bank = draft.method === 'transfer' ? total : draft.method === 'mixed' ? Number(draft.bank) : 0
   const confirmed = Boolean(draft.confirmedAt && draft.confirmedAmount === bank)
   const cash = total - bank
@@ -229,7 +232,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
         const rows = await findRegisterProducts({p_session:turn.id,p_channel:draft.channel,p_term:query,p_scan:false})
         if (!active || version !== lookupVersion.current) return
         setResults(rows)
-        setSearchState(rows.length ? '' : 'Sin coincidencias.')
+        setSearchState(rows.length ? '' : 'Sin coincidencias para este tipo de venta. Revisá el código o buscá por nombre.')
       } catch (error) {
         if (active && version === lookupVersion.current) setSearchState(error.message)
       }
@@ -302,14 +305,19 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       ? {...line, catalogPrice:line.catalogPrice ?? line.price, price} : line)}))
   }
   function add(product) {
+    if (product.available != null && product.available <= 0) {
+      setNotice(product.name + ' · Sin stock disponible. Revisá las reservas en Inventario.')
+      return
+    }
+    setNotice('')
     setDraft((d) => {
       const found = d.items.find((i) => i.product_id === product.product_id)
       return {
         ...d,
         confirmedAt: '',
         items: found
-          ? d.items.map((i) => (i === found ? { ...i, qty: i.qty + 1 } : i))
-          : [...d.items, { ...product, qty: 1 }],
+          ? d.items.map((i) => (i === found ? { ...i, available: product.available, qty: Number(i.qty) + 1 } : i))
+          : [...d.items, { ...product, qty: 1, ...(d.channel === 'counter' && Number(product.price) === 0 ? { price: '', catalogPrice: 0 } : {}) }],
       }
     })
     setLastAdded(product.product_id)
@@ -368,6 +376,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
   async function send(request) {
     if (running.current) return
     running.current = true
+    setPaymentError(null)
     setBusy(true)
     setNotice('')
     try {
@@ -402,7 +411,8 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
         localStorage.setItem(storageKey, JSON.stringify({ draft }))
         setPending(null)
       }
-      setNotice(e.message || 'Reintentá este mismo cobro para recuperar el resultado.')
+      const message = e.message || 'Reintentá este mismo cobro para recuperar el resultado.'
+      setPaymentError({ draft, message: /stock insuficiente/i.test(message) ? message + ' Revisá la cantidad o volvé a agregar el producto.' : message })
     } finally {
       running.current = false
       setBusy(false)
@@ -429,17 +439,8 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     }
     send({ p_session: turn.id, p_key: crypto.randomUUID(), p_body: body })
   }
-  const valid =
-    total > 0 && total <= 999999999999 &&
-    draft.items.every(l=>Number.isInteger(Number(l.price)) && Number(l.price)>0) &&
-    (!resale || (draft.seller?.id && draft.customer.trim() && draft.items.every(l=>l.base>0 && Number(l.price)>=l.base))) &&
-    (draft.channel !== 'pickup' || Boolean(draft.pickup?.lines?.length)) &&
-    !draft.pickup?.waiting&&(!draft.pickup?.personal||verifiedSeller===draft.pickup.revision)&&
-    cash >= 0 &&
-    tender >= cash &&
-    (draft.method !== 'mixed' || (cash > 0 && bank > 0)) &&
-    (!bank || Boolean(draft.payer.trim() && confirmed)) &&
-    (draft.channel !== 'wholesale' || Boolean(draft.buyer.trim()))
+  const problem = checkoutProblem(draft, { total, cash, bank, tender, confirmed, verifiedSeller })
+  const valid = !problem
   return (
     <div className="pos-sale">
       <div className="pos-heading">
@@ -453,11 +454,6 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
         <p role="status" className="pos-notice">
           {notice}
         </p>
-      )}
-      {pending && (
-        <button disabled={busy} type="button" className="primary-button" onClick={() => send(pending)}>
-          Verificar o reintentar el mismo cobro
-        </button>
       )}
       <div className={'pos-columns'+(browsing?' pos-browse':'')}>
         <section>
@@ -521,8 +517,10 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
               {searchState && <p role="status">{searchState}</p>}
               <div id="pos-products" role="listbox" className="register-results" aria-label="Productos encontrados">
                 {results.map((product, index) => <button type="button" role="option" id={'pos-match-' + index} aria-selected={highlight === index}
-                  disabled={frozen} key={product.product_id} onClick={() => selectResult(product)}>
-                  <ProductPhoto item={product}/><span><strong>{product.name}</strong><small>{product.code}</small></span><b>{formatGs(product.price)}</b>
+                  disabled={frozen || (product.available != null && product.available <= 0)} key={product.product_id} onClick={() => selectResult(product)}>
+                  <ProductPhoto item={product}/>
+                  <span><strong>{product.name}</strong><small>{[product.code, stockMessage(product)].filter(Boolean).join(' · ')}</small></span>
+                  <b>{product.price > 0 ? formatGs(product.price) : 'Ingresar precio'}</b>
                 </button>)}
               </div>
               <table className="rs-cart">
@@ -538,6 +536,9 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                   {draft.items.map((l) => (
                     <tr key={l.product_id} className={lastAdded === l.product_id ? 'register-last-added' : undefined}>
                       <td><div className="register-product"><ProductPhoto item={l} /><div><b>{l.name}</b>
+                        {l.available != null && <small className={l.qty > l.available ? 'rs-error' : ''}>
+                          {stockMessage(l)} al agregar
+                        </small>}
                         <UnitPrice line={l} resale={resale} disabled={frozen} scanner={input}
                           onChange={price=>setPrice(l.product_id,price)}/></div></div>
                       </td>
@@ -547,11 +548,13 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                           type="number"
                           min="1"
                           max="9999"
+                          aria-invalid={l.qty === '' || (l.available != null && l.qty > l.available)}
+                          onFocus={e => e.currentTarget.select()}
                           disabled={frozen}
                           value={l.qty}
                           onChange={(e) => {
-                            const qty = Number(e.target.value)
-                            if (Number.isInteger(qty) && qty > 0 && qty <= 9999)
+                            const qty = e.target.value === '' ? '' : Number(e.target.value)
+                            if (qty === '' || (Number.isInteger(qty) && qty > 0 && qty <= 9999))
                               setDraft((d) => ({
                                 ...d,
                                 confirmedAt: '',
@@ -655,9 +658,24 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
             )}
             <label className="bill-check"><input type="checkbox" checked={Boolean(draft.openBilling)} disabled={frozen}
               onChange={e=>field('openBilling',e.target.checked)}/>Preparar factura de prueba después de cobrar</label>
-            <button className="primary-button" disabled={!valid || frozen || reading > 0}>
-              {busy ? 'Procesando…' : (draft.channel === 'pickup' ? 'Cobrar y entregar · ' : 'Cobrar ') + formatGs(total)}
-            </button>
+            {paymentError?.draft === draft && <p className="register-problem" role="alert">{paymentError.message}</p>}
+            {pending && !busy ? <>
+              <p className="register-problem" role="status">El cobro quedó sin verificar. Comprobá el resultado antes de seguir.</p>
+              <button type="button" className="primary-button" onClick={() => send(pending)}>
+                Verificar o reintentar el mismo cobro
+              </button>
+            </> : <>
+              <div id="checkout-hint" aria-live="polite">
+                {!busy && (problem || reading > 0 || restoring) && <p className="register-hint">
+                  {restoring ? 'Verificando el pedido…' : reading > 0 ? 'Buscando producto…' : problem}
+                </p>}
+              </div>
+              {draft.pickup?.waiting && <button type="button" disabled={frozen}
+                onClick={() => lookup(draft.pickup.number)}>Actualizar pedido</button>}
+              <button className="primary-button" aria-describedby="checkout-hint" disabled={!valid || frozen || reading > 0}>
+                {busy ? 'Procesando…' : (draft.channel === 'pickup' ? 'Cobrar y entregar · ' : 'Cobrar ') + formatGs(total)}
+              </button>
+            </>}
           </form>
         </section>}
       </div>

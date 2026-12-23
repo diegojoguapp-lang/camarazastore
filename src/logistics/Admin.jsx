@@ -259,6 +259,7 @@ function Desk({ tab, b, open, go, day }) {
       compact(s).includes(compact(search.trim())),
     )
   const dates = jobs.filter((j) => j.day === day)
+  const toSchedule = j => j.day === day && j.managed && j.type === 'delivery' && !j.departure && !done(j)
   const waiting=active.filter(j=>j.managed&&j.accepted&&!j.hold&&!j.route&&!running(j)&&j.type!=='shipping'&&match(j))
   const requests=b.data.proposals.filter(q=>q.state==='pending')
   const main = tab === 'Entregas'
@@ -267,7 +268,8 @@ function Desk({ tab, b, open, go, day }) {
       (j) =>
         match(j) &&
         (!city || city === j.city) &&
-        (!shift || (j.departure && (new Date(j.departure).getUTCHours() < 16 ? 'am' : 'pm') === shift)),
+        (!shift || (shift === 'later' ? toSchedule(j) :
+          j.departure && (clock(j.departure) < '14:00' ? 'am' : 'pm') === shift)),
     )
     .filter((j) =>
       main
@@ -287,7 +289,7 @@ function Desk({ tab, b, open, go, day }) {
     <div className="lg-stack">
       {main&&requests.length>0&&<button className="primary" onClick={()=>go('Solicitudes')}>Revisar solicitudes de venta · {requests.length}</button>}
       {main&&waiting.length>0&&<details className="lg-box"><summary>Sin asignar · {waiting.length}</summary>
-      {waiting.map(j=><div key={j.id} className="lg-between lg-block"><span>{code(j.number)} · {j.name} · {dayLabel(j.day)} · {clock(j.departure)}</span><button onClick={()=>open(j.id)}>Asignar repartidor</button></div>)}
+      {waiting.map(j=><div key={j.id} className="lg-between lg-block"><span>{code(j.number)} · {j.name} · {dayLabel(j.day)} · {j.departure ? clock(j.departure) : 'Horario por coordinar'}</span><button onClick={()=>open(j.id)}>Asignar repartidor</button></div>)}
       <button onClick={()=>go('Planificar rutas')}>Crear ruta</button></details>}
       {tab==='Preparación'&&b.data.pickupQueue.filter(p=>!p.ready&&compact(p.name+code(p.number)).includes(compact(search))).map(p=><div key={p.id} className="lg-box lg-stack"><strong>{code(p.number)} · {p.name} · {dayLabel(p.day)}</strong><small>{p.personal?'Retiro del revendedor':'Retiro en Caja'}</small>
       {p.lines?.map((l,i)=><span key={i}>{l}</span>)}<button onClick={()=>window.confirm('¿Paquete listo para retirar en Caja?')&&b.act('ready_pickup',{id:p.id},'Preparado para Caja')}>Marcar preparado</button></div>)}
@@ -321,7 +323,8 @@ function Desk({ tab, b, open, go, day }) {
           ))}
         </select>
         <select aria-label="Turno" value={shift} onChange={(e) => changeShift(e.target.value)}>
-          <option value="">Ambos turnos</option>
+          <option value="">Todos los horarios</option>
+          <option value="later">Por coordinar · {dayLabel(day)}</option>
           <option value="am">Mañana</option>
           <option value="pm">Tarde</option>
         </select>
@@ -364,7 +367,10 @@ function Desk({ tab, b, open, go, day }) {
             </div>
           </section>
           <section className="lg-box lg-stack">
-            <h2>Turnos del {dayLabel(day)}</h2>
+            <h2>Entregas del {dayLabel(day)}</h2>
+            <button className="lg-between" aria-pressed={shift === 'later'} onClick={() => changeShift(shift === 'later' ? '' : 'later')}>
+              <strong>Horario por coordinar</strong><span>{dates.filter(toSchedule).length}</span>
+            </button>
             {Object.entries(slotTimes).map(([k, [a, z]]) => (
               <div className="lg-block" key={k}>
                 <div className="lg-between">
@@ -380,13 +386,13 @@ function Desk({ tab, b, open, go, day }) {
                         j.departure &&
                         !done(j) &&
                         j.type !== 'shipping' &&
-                        (new Date(j.departure).getUTCHours() < 16 ? 'am' : 'pm') === k,
+                        (clock(j.departure) < '14:00' ? 'am' : 'pm') === k,
                     ).length
                   }{' '}
                   pendientes ·{' '}
                   {atLeast(day, a, now, k === 'am' ? 60 : 90)
                     ? 'Cierre ' + (k === 'am' ? '08:30' : '12:30')
-                    : 'Cerrado para pedidos nuevos'}
+                    : 'Franja cerrada · Podés cargar sin horario'}
                 </small>
               </div>
             ))}

@@ -7,12 +7,15 @@ import {
   compatible,
   contactState,
   coordinates,
+  deliverySlotAvailable,
   iso,
   mapLegs,
   mapsUrl,
   message,
   nearest,
+  range,
   reconcile,
+  suggestedHours,
   staffDeliveryCharge,
   wa,
 } from '../src/logistics/model.js'
@@ -34,6 +37,31 @@ const job = {
   total: 170000,
   map: 'https://maps.app.goo.gl/ejemplo',
 }
+
+test('Hoy se puede guardar sin franja aunque ambos turnos estén cerrados o completos', () => {
+  const zone = { days: { [day]: { am: 0, pm: 0 } } }
+  assert.equal(deliverySlotAvailable(zone, day, '', at('23:59')), true)
+  assert.equal(deliverySlotAvailable(zone, day, 'am', at('07:20')), false)
+  assert.equal(deliverySlotAvailable({}, day, 'pm', at('12:31')), false)
+  assert.equal(deliverySlotAvailable({}, day, 'pm', at('12:30')), true)
+  assert.equal(deliverySlotAvailable(null, day, '', at('16:00')), false)
+  assert.equal(deliverySlotAvailable(zone, day, 'otro', at('07:20')), false)
+  assert.deepEqual(suggestedHours(day, at('16:58')), ['18:15', '21:15'])
+  assert.deepEqual(suggestedHours(day, at('23:00')), ['', ''])
+})
+
+test('Una entrega pendiente toma una ruta de su día sin prometer una hora al cliente antes de asignar', () => {
+  const later = { ...job, departure: null, finish: null, items: [] }
+  assert.equal(range(later), 'Horario por coordinar')
+  assert.equal(contactState(later, null, at('12:20'))[1], 'Horario por coordinar')
+  assert.equal(compatible(later, route, at('13:00')), true)
+  assert.equal(compatible(later, route, at('13:01')), false)
+  assert.equal(compatible({ ...later, day: '2026-12-22' }, route, at('13:00')), false)
+  assert.equal(compatible({ ...later, type: 'express' }, route, at('13:00')), false)
+  assert.match(message(later), /En qué horario/)
+  assert.match(arrivalMessage(later), /En qué horario/)
+  assert.doesNotMatch(arrivalMessage(later), /14:00|18:00|undefined/)
+})
 
 test('La hora del aviso se calcula sobre la salida del repartidor, incluso con un turno distinto', () => {
   assert.equal(atLeast(day, '14:00', at('12:30')), true)

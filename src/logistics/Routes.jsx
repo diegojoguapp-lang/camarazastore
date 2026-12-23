@@ -19,6 +19,7 @@ import {
   origin,
   range,
   reconcile,
+  suggestedHours,
   status,
   total,
   wa,
@@ -228,7 +229,7 @@ function CloseRoute({ r, jobs, act, b }) {
 export function NewRoute({ b, day, select, stop }) {
   const [date, setDay] = useState(day)
   const [times, setTimes] = useState(() =>
-    stop ? [clock(stop.departure), clock(stop.finish)] : ['14:00', '18:00'],
+    stop?.departure ? [clock(stop.departure), clock(stop.finish)] : suggestedHours(day, b.data.now),
   )
   const today = businessDate(b.data.now)
   const drivers = b.data.drivers.filter((d) => d.active)
@@ -291,7 +292,10 @@ export function NewRoute({ b, day, select, stop }) {
               max={shiftDate(today, 30)}
               value={date}
               readOnly={!!stop}
-              onChange={(e) => setDay(e.target.value)}
+              onChange={(e) => {
+                setDay(e.target.value)
+                setTimes(suggestedHours(e.target.value, b.data.now))
+              }}
             />
           </label>
           <label>
