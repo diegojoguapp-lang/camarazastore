@@ -45,6 +45,8 @@ export function Row({ j, b, open, index }) {
           {code(j.number)} · {cityLabel(j.city) || 'Falta ciudad'}
           {j.eta ? ' · ' + clock(j.eta) : ''}
         </small>
+        <small>{dayLabel(j.day)} · {range(j)} · {r?r.name+' · Ruta '+r.code:j.type==='shipping'?'Encomienda':'Sin asignar'}</small>
+        <small>{j.confirmed?'Coordinado con '+(j.recipient||j.name)+' por '+(j.operator||'el equipo')+' · '+clock(j.confirmed)+' · '+j.via:j.sent?'Esperando respuesta':'Falta coordinar'}</small>
       </span>
       <span className={'lg-pill ' + color}>{text}</span>
       <ChevronRight size={16} />
@@ -115,6 +117,7 @@ export function Totals({ r, jobs }) {
       <div className="lg-between">
         <strong>{r.closed ? 'Efectivo rendido' : 'Efectivo para rendir'}</strong>
         <h2>{money(r.closed ? r.counted : t.expected)}</h2>
+        {r.submitted&&<p>Declaró {money(r.declared)} · Diferencia {money(r.declared-t.expected)} · {r.difference_note}</p>}
       </div>
       <div className="lg-between">
         Fondo inicial<strong>{money(r.funds)}</strong>
@@ -198,10 +201,11 @@ function CloseRoute({ r, jobs, act, b }) {
               className="lg-stack"
               onSubmit={(e) => {
                 e.preventDefault()
-                act('settle', { counted: count, km: e.currentTarget.elements.km.value || 0 })
+                act('settle', { counted: count, note:e.currentTarget.elements.review?.value||null, km: e.currentTarget.elements.km.value || 0 })
               }}
             >
-              <Money label="Efectivo contado en el local (Gs.)" value={count} onChange={setCount} required />
+              {r.submitted&&r.declared!==t.expected&&<label>¿Cómo se resolvió la diferencia?<input required name="review" maxLength={300}/></label>}
+                  <Money label="Efectivo contado en el local (Gs.)" value={count} onChange={setCount} required />
               <label>
                 Kilómetros recorridos (opcional)
                 <input name="km" type="number" min="0" step="0.1" />

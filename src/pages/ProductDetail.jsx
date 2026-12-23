@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { ArrowLeft, Bookmark, Copy, ChevronLeft, ChevronRight, MessageCircle, ShoppingBag } from 'lucide-react'
+import { ArrowLeft, Bookmark, Copy, ChevronLeft, ChevronRight, MessageCircle } from 'lucide-react'
 import { getProductBySlug } from '../lib/api'
 import { productFaqs, catalogAvailability, resalePrices } from '../lib/resellerCatalog'
 import { contactLink } from '../lib/resellerContact'
@@ -9,7 +9,7 @@ import { copyToClipboard, formatGs, getDisplayImageUrl, imageFallback } from '..
 import '../styles/reseller-catalog.css'
 import '../styles/reseller-shop.css'
 
-import { AddToShop } from './panel/PersonalStore'
+import { seller } from '../lib/storefront'
 import { PhotoDownload } from '../components/PhotoDownload'
 
 export function ProductDetail({reseller=false}) {
@@ -23,6 +23,14 @@ export function ProductDetail({reseller=false}) {
   const [attempt, setAttempt] = useState(0)
   const [photo, setPhoto] = useState(0)
   const [notice, setNotice] = useState('')
+  useEffect(()=>{
+    if(!reseller || !data?.product?.id) return
+    let active=true
+    seller('item',{id:data.product.id}).then(({price})=>{
+      if(active && price && price>=resalePrices(data.product).base)setOwn(price)
+    }).catch(()=>{})
+    return ()=>{active=false}
+  },[reseller,data])
   const saved = useSavedProducts()
   const back = { pathname: ['/panel','/panel/ideas','/'].includes(location.state?.from) ? location.state.from : '/catalogo', search: location.state?.catalogSearch || '' }
   useEffect(() => {
@@ -133,17 +141,12 @@ export function ProductDetail({reseller=false}) {
             <dd>{profit == null ? 'A consultar' : formatGs(profit)}</dd>
           </div>
         </dl>
-        <Link className="cz-load-order" to={'/producto/' + slug + '/cargar-venta'}
-          state={{ catalogSearch: back.pathname === '/catalogo' ? back.search : '', own }}>
-          <ShoppingBag size={19} aria-hidden="true" /> Cargar venta
-        </Link>
         <PhotoDownload key={slug+photo} gallery={gallery} photo={photo} name={product.name}/>
         {own != null && own !== suggested && <p>Tu precio al cliente · <strong>{formatGs(own)}</strong></p>}
         {clientAmount != null && <button className="cz-button cz-copy-price" type="button"
           onClick={() => copy(product.name + ' · ' + formatGs(clientAmount), 'Nombre y precio copiados.')}>
           <Copy size={18} aria-hidden="true" /> Copiar precio para el cliente
         </button>}
-        {reseller && <AddToShop key={product.id} product={product} base={base} suggested={suggested} onPrice={setOwn}/>}
         <div className="cz-copy-actions">
           {materialUrl && <a className="cz-button cz-secondary" href={materialUrl} target="_blank" rel="noreferrer">Más material en Drive</a>}
           {contact && <a className="cz-button cz-secondary" href={contact} target="_blank" rel="noreferrer"><MessageCircle size={18} aria-hidden="true" /> Consultar por WhatsApp</a>}

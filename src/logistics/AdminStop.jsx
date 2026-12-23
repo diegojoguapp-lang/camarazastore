@@ -1,7 +1,8 @@
+import {References} from './DispatchFields'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { businessDate, shiftDate } from '../lib/operationDates'
-import { cityLabel, compatible, done, iso, money, range, running, clock, mapsUrl, dayLabel, wa } from './model'
+import { cityLabel, code, compatible, done, iso, money, range, running, clock, mapsUrl, dayLabel, wa } from './model'
 import { External, MapField, Money, Scan } from './ui'
 import { Label } from './Label'
 import { NoteAction, Stop } from './Stop'
@@ -74,7 +75,7 @@ function Schedule({ j, b, act }) {
         {!shipping && (
           <>
             {field('district', 'Barrio', false)}
-            {field('reference', 'Referencia')}
+            <References value={f.reference} change={reference=>set({...f,reference})}/>
             <MapField value={f.map} onChange={(v) => change('map', v)} />
           </>
         )}
@@ -285,7 +286,7 @@ export function AdminStop({ j, b }) {
               {j.managed && !j.hold && j.accepted && j.type !== 'shipping' && !j.loaded && (
                 <Assignment {...{ j, b, act }} />
               )}
-              {j.confirmed && !j.hold && !j.packaged && <Pack {...{ j, act }} />}
+              {j.managed && j.accepted && !j.hold && !j.packaged && <Pack {...{ j, act }} />}
               {j.packaged && <Label {...{ j, r }} />}
               {j.type === 'shipping' && j.packaged && j.credited && (
                 <form
@@ -311,13 +312,14 @@ export function AdminStop({ j, b }) {
                 </form>
               )}
               {!j.loaded && <Schedule key={j.updated} {...{ j, b, act }} />}
-              {j.managed && !j.loaded && !j.credited && (
-                <NoteAction
-                  title="Cancelar pedido"
-                  act={act}
-                  action="cancel"
-                  description="El paquete está en el local. Se liberarán las reservas."
-                />
+              {!j.loaded&&!j.credited&&!j.income&&(
+                <details><summary>Cancelar pedido</summary>
+                  <form className="lg-stack" onSubmit={e=>{e.preventDefault();const fields=new FormData(e.currentTarget)
+                   if(fields.get('number').trim().toUpperCase()!==code(j.number))return b.setError('El número de pedido no coincide.')
+                   if(window.confirm('¿Cancelar '+code(j.number)+' y liberar sus reservas?'))act('cancel',{note:fields.get('why')})}}>
+                  <label>Escribí {code(j.number)} para confirmar<input name="number" required/></label>
+                  <label>Motivo<input name="why" required maxLength={300} placeholder="Ej. Prueba antigua"/></label>
+                  <button>Cancelar pedido y liberar reservas</button></form></details>
               )}
               {j.credited && j.hold && (
                 <NoteAction

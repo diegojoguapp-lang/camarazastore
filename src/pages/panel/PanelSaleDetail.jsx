@@ -18,6 +18,7 @@ export function PanelSaleDetail() {
   const { id } = useParams()
   const board=useBoard(null,null,id)
   const tracking=board.data?.jobs[0]
+  const personal=board.data?.ownPickups?.find(p=>p.id===id)
   const request = useResource(reference,id)
   const from = useLocation().state?.from
   const back = /^\/panel(?:\/ventas|\/pagos(?:\/[\w-]+)?)?(?:\?|$)/.test(from) ? from : '/panel/ventas'
@@ -61,8 +62,8 @@ export function PanelSaleDetail() {
 
             <section className="rx-section">
               <div className="rx-finance-row"><span>Monto total</span><strong>{formatGs(tracking?.total ?? sale.total_collected ?? sale.product_sale_price)}</strong></div>
-              <div className="rx-finance-row"><span>Tu comisión</span><strong>{formatGs(sale.reseller_commission)}</strong></div>
-              <div className="rx-finance-row"><span>Estado de la comisión</span><strong>{commissionState(sale)}</strong></div>
+              {personal?<><div className="rx-finance-row"><span>Ganancia por cuenta propia</span><strong>{personal.margin==null?'A tu cargo':formatGs(personal.margin)}</strong></div><p>Cobrás la diferencia a tu cliente. Camaraza no la liquida el lunes.</p></>:<><div className="rx-finance-row"><span>Tu comisión</span><strong>{formatGs(sale.reseller_commission)}</strong></div>
+              <div className="rx-finance-row"><span>Estado de la comisión</span><strong>{commissionState(sale)}</strong></div></>}
               {sale.delivered_at || sale.created_at ? <div className="rx-finance-row"><span>{sale.delivered_at ? 'Entregado el' : 'Creado el'}</span><strong>{formatDatePy(sale.delivered_at || sale.created_at)}</strong></div> : null}
             </section>
 
@@ -73,7 +74,7 @@ export function PanelSaleDetail() {
                   {sale.items.map((item, index) => (
                     <div key={`${item.product_name}-${index}`} className="rx-finance-row">
                       <span>{item.quantity} × {item.product_name}{item.product_model ? ` ${item.product_model}` : ''}</span>
-                      <strong>{formatGs(item.line_subtotal)}{item.line_commission_total != null && <small>Comisión · {formatGs(item.line_commission_total)}</small>}</strong>
+                      <strong>{formatGs(item.line_subtotal)}{!personal && item.line_commission_total != null && <small>Comisión · {formatGs(item.line_commission_total)}</small>}</strong>
                     </div>
                   ))}
                 </div>

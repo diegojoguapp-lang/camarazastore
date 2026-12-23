@@ -1,8 +1,9 @@
+import {businessDate} from '../lib/operationDates'
 import { useState } from 'react'
 import { Phone, MapPin, MessageCircle, CheckCircle2 } from 'lucide-react'
 import { contactLink } from '../lib/resellerContact'
 import {
-  cashDue,
+  arrivalMessage, cashDue,
   cityLabel,
   clock,
   code,
@@ -27,19 +28,17 @@ export function Contact({ j, r, b, act }) {
   const [tone, label] = contactState(j, r, b.data.now)
   const time = r?.departure || j.departure
   const limit = j.type !== 'shipping' && time && new Date(Date.parse(time) - 3600000)
-  const person = last(j, 'confirm')?.name
+  const person = j.operator||last(j, 'confirm')?.name
+  const phone=j.recipientPhone||j.phone
   return (
     <div className="lg-stack">
       <div className="lg-contacts">
-        <a className="lg-btn" href={j.phone ? 'tel:' + j.phone.replace(/[^\d+]/g, '') : undefined}>
+        <a className="lg-btn" href={phone ? 'tel:' + phone.replace(/[^\d+]/g, '') : undefined}>
           <Phone size={20} />
           Llamar por normal
         </a>
         <External
-          href={wa(
-            j.phone,
-            'Hola, ' + j.name + '. Te escribo de Camaraza Store por tu pedido ' + code(j.number) + '.',
-          )}
+          href={wa(phone,arrivalMessage(j))}
         >
           <MessageCircle size={20} />
           Escribir por WhatsApp
@@ -79,10 +78,10 @@ export function Contact({ j, r, b, act }) {
                           : 'Verificá con el cliente los datos de la encomienda.'}
                       </p>
                       <div className="lg-message">{message(j)}</div>
-                      <External href={wa(j.phone, message(j))}>Escribir por WhatsApp para coordinar</External>
+                      <External href={wa(phone, message(j))}>Escribir por WhatsApp para coordinar</External>
                       <small>Después de enviar el mensaje, volvé acá para registrarlo.</small>
                       <button
-                        disabled={!wa(j.phone, '') || (!!limit && limit.getTime() < Date.parse(b.data.now))}
+                        disabled={!wa(phone, '') || (!!limit && limit.getTime() < Date.parse(b.data.now))}
                         className="primary"
                         onClick={() => act('sent')}
                       >
@@ -300,7 +299,10 @@ export function Stop({ j, r, b, admin = false, onComplete, children }) {
         <h2>{j.name}</h2>
         <p>{[j.district, cityLabel(j.city), j.phone].filter(Boolean).join(' · ')}</p>
         {j.recipient && <p>Recibe {j.recipient}</p>}
-        <p>{j.reference}</p>
+        {j.reference?.split('\n').map((line,index)=><label key={index} className="cz-check"><input type="checkbox" disabled={admin||done(j)||!!r?.closed} checked={!!j.referenceChecks?.[index]} onChange={e=>act('check_ref',{index,done:e.target.checked},'Referencia actualizada')}/>{line}</label>)}
+        {admin&&<div className="cz-order-info"><strong>{j.driverName?j.driverName+' · Ruta '+r?.code:j.type==='shipping'?'Encomienda':'Sin asignar'}</strong>
+        {j.confirmed?<span>Coordinado con {j.recipient||j.name} por {j.operator} · {dayLabel(businessDate(j.confirmed))} {clock(j.confirmed)} · {j.via}</span>:<span>{j.sent?'Esperando confirmación':'Falta coordinar'}</span>}
+        {j.payer&&<span>Transferencia de {j.payer}</span>}</div>}
         {admin && j.seller && <small>Revendedor · {j.seller}</small>}
         {j.note && <p>{j.note}</p>}
         {j.carrier && (

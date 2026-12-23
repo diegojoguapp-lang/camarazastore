@@ -8,8 +8,9 @@ import { useSavedProducts } from '../lib/useSavedProducts'
 import { isSupabaseConfigured } from '../lib/supabase'
 import '../styles/reseller-catalog.css'
 import '../styles/reseller-shop.css'
+import '../styles/order-flows.css'
 
-export function Catalogo() {
+export function Catalogo({reseller=false}) {
   const [params, setParams] = useSearchParams()
   const search = params.get('q') || ''
   const category = params.get('categoria') || ''
@@ -72,7 +73,7 @@ export function Catalogo() {
           {savedOnly ? 'Ver todos' : 'Guardados' + (savedCount ? ' (' + savedCount + ')' : '')}
         </button>
       </div>
-      <div className="cz-heading"><h1>{savedOnly ? 'Productos guardados' : 'Catálogo de reventa'}</h1></div>
+      <div className="cz-heading"><h1>{savedOnly ? 'Productos guardados' : 'Catálogo de reventa'}</h1>{reseller && <Link to="/panel/pedidos/nuevo" className="cz-start">+ Cargar venta</Link>}</div>
       <label className="cz-search-title" htmlFor="cz-catalog-search">Buscar un producto</label>
       <div className="cz-toolbar" role="search" aria-label="Catálogo">
         <div className="cz-search"><Search size={19} aria-hidden="true" />

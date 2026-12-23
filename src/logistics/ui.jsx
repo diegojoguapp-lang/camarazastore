@@ -19,7 +19,7 @@ export function useBoard(day = null, end = null, sale = null) {
     try {
       const { data, error } = await supabase.rpc('delivery_board', { p_day: day, p_end: end, p_sale: sale })
       if (error) throw error
-      for (const k of ['routes', 'drivers', 'banks', 'categories', 'jobs', 'zones']) data[k] ??= []
+      for (const k of ['routes', 'drivers', 'banks', 'categories', 'jobs', 'zones','proposals','pickupQueue','accounts','rates','earnings']) data[k] ??= []
       for (const j of data.jobs) {
         j.items ??= []
         j.history ??= []

@@ -80,7 +80,7 @@ export function RoleRoute({ role, children }) {
   if (!session) return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />
   if (error) return <div className="page"><div className="container"><div className="error-box">{error}</div></div></div>
   if (role === ROLES.admin && profile?.role === 'cashier') {
-    return <Navigate to="/login" replace state={{ from: location.pathname, requireAdmin: true, message: 'Para abrir esta sección, ingresá con una cuenta administrativa.' }} />
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search, requireAdmin: true, message: 'Para abrir esta sección, ingresá con una cuenta administrativa.' }} />
   }
   if(profile?.role==='cashier' && !['/admin/caja','/ventas-web'].includes(location.pathname)) return <Navigate to="/admin/caja" replace/>
   if(profile?.role==='driver' && location.pathname!=='/delivery') return <Navigate to="/delivery" replace/>

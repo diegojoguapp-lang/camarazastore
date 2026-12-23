@@ -1,3 +1,5 @@
+import { City, findZone, useOptions, Schedule, Recipient, Pickup, Invoice } from '../../logistics/DispatchFields'
+import { atLeast, mapsUrl, slotTimes } from '../../logistics/model'
 import { matchesWords } from '../../lib/recordSearch'
 import { readWebInquiry } from '../../lib/webInquiry'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -185,6 +187,17 @@ export function SaleForm({ desk = null }) {
   const [resellers, setResellers] = useState([])
   const [customerForm, setCustomerForm] = useState(emptyCustomer)
   const [saleForm, setSaleForm] = useState(() => ({ ...emptySale, sale_type: desk?.initialType || emptySale.sale_type, operation_date: businessDate(), financial_account_id: '', cash_tendered_amount: null }))
+  const opts=useOptions()
+  const [d,dispatch]=useState({slot:'',reference:'',invoice:'',personal:false,split:0})
+  const patch=delta=>dispatch(old=>({...old,...delta}))
+  const mode=saleForm.fulfillment_type
+  const operational=saleForm.sale_type!=='wholesale'&&saleForm.status!=='cancelled'
+  const home=mode==='delivery'
+  const zone=home&&findZone(opts,customerForm.city)
+  const personal=mode==='pickup'&&saleForm.sale_type==='reseller'&&d.personal
+  const mixed=operational&&home&&saleForm.payment_method==='cash'&&d.mixed
+  const split=mixed?Number(d.split||0):0
+  const dispatchForm={...d,personal,split,day:saleForm.operation_date,service:mode,city:customerForm.city}
   const [resellerQuery, setResellerQuery] = useState('')
   const [productQuery, setProductQuery] = useState('')
   const [selectedProductId, setSelectedProductId] = useState('')
@@ -251,14 +264,17 @@ export function SaleForm({ desk = null }) {
     if (query.length < 2 || searching) return []
     return products.filter(item => saleForm.sale_type !== 'wholesale' || Number(item.trade_price)>0).slice(0,20)
   }, [productQuery, products, searching, saleForm.sale_type])
-  const totals = useMemo(() => saleForm.items.reduce((acc, item) => {
+  const lines=useMemo(()=>personal?saleForm.items.map(i=>({...i,unit_sale_price:i.wholesale_price_snapshot})):saleForm.items,[personal,saleForm.items])
+  const totals = useMemo(() => lines.reduce((acc, item) => {
     const line = itemTotals(item, saleForm.sale_type)
     acc.subtotal += line.subtotal
     acc.cost += line.cost
     acc.commission += line.commission
     return acc
-  }, { subtotal: 0, cost: 0, commission: 0 }), [saleForm.items, saleForm.sale_type])
-  const totalCollected = totals.subtotal + (saleForm.fulfillment_type === 'pickup' ? 0 : numberValue(saleForm.delivery_charged))
+  }, { subtotal: 0, cost: 0, commission: 0 }), [lines, saleForm.sale_type])
+  const fee = home?Number(zone?.price||0):mode==='shipping'?numberValue(saleForm.delivery_charged):0
+  const totalCollected=totals.subtotal+fee
+  const cashPart=totalCollected-split
   const netProfit = totals.subtotal - totals.cost - totals.commission
   const totalUnits = saleForm.items.reduce((sum, item) => sum + numberValue(item.quantity), 0)
 
@@ -297,6 +313,8 @@ export function SaleForm({ desk = null }) {
         setResellers(resellerRows.filter((item) => item.is_active))
         if (editing) {
           const sale = await getAdminSaleById(id)
+          const saved = await operationRpc('dispatch_for_edit',{sid:id})
+          if(saved) dispatch({...saved,mixed:saved.split>0})
           const saleItems = (sale.items || []).map((item) => ({
             product_id: item.product_id || '',
             product_code_snapshot: item.product_sku_snapshot || '',
@@ -330,7 +348,7 @@ export function SaleForm({ desk = null }) {
               ...(sale.customer || {}),
               full_name: sale.customer?.full_name || sale.customer_name_snapshot || '',
               phone: sale.customer?.phone || sale.customer_phone_snapshot || '',
-              city: sale.customer?.city || sale.delivery_city || '',
+              city: sale.delivery_city || sale.customer?.city || '',
               customer_document: sale.customer_document || '',
               shipping_carrier_name: sale.shipping_carrier_name || ''
             })
@@ -420,7 +438,7 @@ export function SaleForm({ desk = null }) {
     try {
       const existing = await getCustomerByPhone(phone)
       if (existing?.id) {
-        setCustomerForm((prev) => ({ ...prev, ...existing }))
+        setCustomerForm((prev) => ({ ...prev,...existing,city:prev.city||existing.city||'' }))
         setSale('customer_id', existing.id)
         setCustomerStatus('Cliente existente reutilizado.')
         return
@@ -451,6 +469,17 @@ export function SaleForm({ desk = null }) {
     setSaleForm((prev) => ({ ...prev, items: prev.items.filter((_, itemIndex) => itemIndex !== index) }))
   }
   const validate = () => {
+    if(operational){
+      if(!/^\d{8,15}$/.test((customerForm.phone||'').replace(/\D/g,'')))return 'Revisá el número de WhatsApp.'
+      if(home){
+        if(!zone||!slotTimes[d.slot]||zone.days?.[saleForm.operation_date]?.[d.slot]===0||!atLeast(saleForm.operation_date,slotTimes[d.slot][0],opts.now,d.slot==='am'?60:90))return 'Elegí la ciudad y una franja disponible.'
+        if(!mapsUrl(d.map||'')||!d.district?.trim()||d.reference?.trim().length<3||d.reference?.length>350)return 'Completá la dirección, el enlace de Google Maps y las referencias.'
+      }
+      if(mode==='shipping'&&(saleForm.payment_method!=='transfer'||!atLeast(saleForm.operation_date,'13:00',opts.now||new Date().toISOString(),0)))return 'Para encomiendas, elegí transferencia y una fecha con recepción abierta.'
+      if(mixed&&!(split>0&&cashPart>0))return 'La parte por transferencia debe ser mayor a cero y menor al total.'
+      if((saleForm.payment_method==='transfer'||mixed)&&!d.payer?.trim())return 'Ingresá el titular de la transferencia.'
+      if(!d.invoice)return 'Indicá si requiere factura.'
+    }
     if (importing) return 'Esperá a que termine la importación.'
     if (commercialLocked) return 'Esta venta ya esta finalizada o tiene comision pagada. No se pueden editar datos comerciales.'
     if (saleForm.sale_type === 'reseller' && !saleForm.reseller_id) return 'Selecciona un revendedor.'
@@ -458,7 +487,7 @@ export function SaleForm({ desk = null }) {
     if (staff && !customerForm.phone.trim()) return 'Ingresá el celular del cliente.'
     if (staff && saleForm.status === 'cancelled' && !saleForm.cancellation_reason) return 'Elegí el motivo de cancelación.'
     if (saleForm.fulfillment_type === 'delivery' && !customerForm.phone.trim()) return 'WhatsApp del cliente es obligatorio para delivery.'
-    if (saleForm.fulfillment_type === 'delivery' && !customerForm.city.trim()) return 'Ciudad es obligatoria para delivery.'
+    if (saleForm.fulfillment_type === 'delivery' && !customerForm.city?.trim()) return 'Ciudad es obligatoria para delivery.'
     if (saleForm.fulfillment_type === 'shipping') {
       if (!customerForm.phone.trim()) return 'WhatsApp del cliente es obligatorio para encomienda.'
       if (!customerForm.customer_document.trim()) return 'Cedula es obligatoria para encomienda.'
@@ -470,10 +499,10 @@ export function SaleForm({ desk = null }) {
     if (!saleForm.operation_date) return 'Selecciona la fecha de operacion.'
     if (!saleForm.financial_account_id) return 'Selecciona una cuenta de cobro.'
     if (saleForm.payment_method === 'cash') {
-      try { changeDue(totalCollected, saleForm.cash_tendered_amount) } catch (err) { return err.message }
+      try { changeDue(cashPart, saleForm.cash_tendered_amount) } catch (err) { return err.message }
     }
     if (numberValue(saleForm.delivery_charged) < 0) return 'El envio no puede ser negativo.'
-    for (const item of saleForm.items) {
+    for (const item of lines) {
       if (!item.product_id) return 'Todas las filas deben tener producto.'
       const quantity = Number(item.quantity)
       if (!Number.isInteger(quantity) || quantity <= 0) return 'La cantidad debe ser un numero entero mayor a cero.'
@@ -489,6 +518,8 @@ export function SaleForm({ desk = null }) {
     const validation = validate()
     if (validation) {
       setSaveError(validation)
+      const focus=event.currentTarget.querySelector('input:invalid,select:invalid,.cz-dispatch button[aria-pressed="false"],.cz-dispatch input')
+      focus?.focus()
       return
     }
     setSaveError('')
@@ -530,11 +561,12 @@ export function SaleForm({ desk = null }) {
         customer_document: fulfillmentType === 'shipping' ? customerForm.customer_document : null,
         shipping_carrier_name: fulfillmentType === 'shipping' ? customerForm.shipping_carrier_name : null,
         delivery_city: fulfillmentType === 'pickup' ? null : customerForm.city || saleForm.delivery_city,
-        delivery_reference: fulfillmentType === 'pickup' ? null : saleForm.delivery_reference,
+        dispatch: {...dispatchForm,payer:mixed||saleForm.payment_method==='transfer'?d.payer:'',buyer:d.invoice==='yes'?d.buyer:null},
+        delivery_reference: home?d.reference:null,
         delivery_schedule: fulfillmentType === 'pickup' ? null : saleForm.delivery_schedule,
-        delivery_charged: fulfillmentType === 'pickup' ? 0 : saleForm.delivery_charged,
+        delivery_charged:fee,
         fulfillment_type: fulfillmentType,
-        items: saleForm.items.map((item) => ({ product_id: item.product_id, quantity: Number(item.quantity), unit_sale_price: Number(item.unit_sale_price || 0) }))
+        items: lines.map((item) => ({ product_id: item.product_id, quantity: Number(item.quantity), unit_sale_price: Number(item.unit_sale_price || 0) }))
       }
       if (staff) {
         payload.web_request_id = webReference || null
@@ -609,25 +641,23 @@ export function SaleForm({ desk = null }) {
             <h2>Cliente y entrega</h2>
             <div className="ax-fulfillment-tabs">
               {[['delivery', 'Delivery'], ['shipping', 'Encomienda'], ['pickup', 'Pasa a buscar']].map(([value, label]) => (
-                <button key={value} type="button" disabled={commercialLocked || (saleForm.sale_type === 'wholesale' && value !== 'pickup')} className={saleForm.fulfillment_type === value ? 'active' : ''} onClick={() => setSaleForm(prev => ({
-                  ...prev, fulfillment_type: value, delivery_charged: value === 'pickup' ? 0 : prev.delivery_charged,
+                <button key={value} type="button" disabled={commercialLocked || (saleForm.sale_type === 'wholesale' && value !== 'pickup')} className={saleForm.fulfillment_type === value ? 'active' : ''} onClick={() => {if(value===mode)return
+                  patch({personal:false,mixed:false,slot:'',split:0})
+                  setSaleForm(prev => ({
+                  ...prev, fulfillment_type: value, delivery_charged:0,cash_tendered_amount:null,
+                  ...(value==='shipping'?{payment_method:'transfer',financial_account_id:defaults.default_transfer_account_id||''}:{}),
                   status: value === 'pickup' && prev.status === 'out_for_delivery' ? 'confirmed' : prev.status
-                }))}>{label}</button>
+                }))}}>{label}</button>
               ))}
             </div>
           </div>
           <div className="form-grid ax-dense-grid">
             <label>Nombre del cliente *<input value={customerForm.full_name || ''} onChange={(event) => setCustomer('full_name', event.target.value)} disabled={commercialLocked} required /></label>
-            {saleForm.fulfillment_type === 'pickup' && <label>Celular para retirar{staff && " *"}<input required={staff} type="tel" autoComplete="tel" placeholder="09XX XXX XXX" value={customerForm.phone || ''} onBlur={findCustomer} onChange={event => setCustomer('phone', event.target.value)} disabled={commercialLocked} /><small>Caja puede buscar este pedido por celular o por número de pedido.</small></label>}
+            {saleForm.fulfillment_type === 'pickup' && <label>Celular para retirar *<input required={staff||operational} type="tel" autoComplete="tel" placeholder="09XX XXX XXX" value={customerForm.phone || ''} onBlur={findCustomer} onChange={event => setCustomer('phone', event.target.value)} disabled={commercialLocked} /><small>Caja puede buscar este pedido por celular o por número de pedido.</small></label>}
             {saleForm.fulfillment_type !== 'pickup' && (
               <>
                 <label>WhatsApp *<input type="tel" value={customerForm.phone || ''} onBlur={findCustomer} onChange={(event) => setCustomer('phone', event.target.value)} disabled={commercialLocked} required /></label>
-                <label>Ciudad *<input value={customerForm.city || ''} onChange={(event) => setCustomer('city', event.target.value)} disabled={commercialLocked} required /></label>
-              </>
-            )}
-            {saleForm.fulfillment_type === 'delivery' && (
-              <>
-                <MoneyInput label="Precio del delivery" value={saleForm.delivery_charged} onChange={(value) => setSale('delivery_charged', value)} />
+                {home?<City opts={opts} city={customerForm.city} choose={city=>{setCustomer('city',city);patch({slot:''})}}/>:<label>Ciudad *<input value={customerForm.city || ''} onChange={(event) => setCustomer('city', event.target.value)} disabled={commercialLocked} required /></label>}
               </>
             )}
             {saleForm.fulfillment_type === 'shipping' && (
@@ -638,6 +668,12 @@ export function SaleForm({ desk = null }) {
               </>
             )}
           </div>
+          {operational&&<fieldset disabled={commercialLocked} className="lg cz-dispatch lg-two">
+            <section className="lg-stack">
+            {mode==='pickup'&&saleForm.sale_type==='reseller'&&<Pickup personal={personal} change={personal=>patch({personal,contact:'',recipient:''})}/>}
+            <Schedule f={dispatchForm} opts={opts} refNumber={saleForm.sale_number} change={delta=>{if(delta.day)setSale('operation_date',delta.day);patch(delta)}}/>
+            </section><Recipient f={dispatchForm} change={patch}/>
+          </fieldset>}
           {customerStatus && <p className="ax-help-text">{customerStatus}</p>}
         </section>
 
@@ -691,14 +727,14 @@ export function SaleForm({ desk = null }) {
           </div>
           <div className="ax-sale-items-table ax-sale-items-table-pro">
             <div className="ax-sale-items-head"><span>Producto</span><span>Código</span><span>Cant.</span><span>Precio unit.</span><span>Precio base</span><span>Comisión</span><span>Subtotal</span><span /></div>
-            {saleForm.items.map((item, index) => {
+            {lines.map((item, index) => {
               const line = itemTotals(item, saleForm.sale_type)
               return (
                 <div className="ax-sale-item-line" key={`${item.product_id}-${index}`}>
                   <div><strong>{item.product_name_snapshot}</strong><small>{item.product_model_snapshot}</small></div>
                   <span>{item.product_code_snapshot || '-'}</span>
                   <label>{staff && <span className="web-item-label">Cantidad</span>}<input type="number" min="1" step="1" value={item.quantity} onChange={(event) => updateItem(index, 'quantity', event.target.value)} disabled={commercialLocked} /></label>
-                  <MoneyInput label={staff ? <span className="web-item-label">Precio unitario</span> : null} value={item.unit_sale_price} onChange={(value) => updateItem(index, 'unit_sale_price', value)} disabled={commercialLocked || saleForm.sale_type === 'wholesale' || (staff && saleForm.sale_type === 'direct')} />
+                  <MoneyInput label={staff ? <span className="web-item-label">Precio unitario</span> : null} value={item.unit_sale_price} onChange={(value) => updateItem(index, 'unit_sale_price', value)} disabled={commercialLocked || personal || saleForm.sale_type === 'wholesale' || (staff && saleForm.sale_type === 'direct')} />
                   <strong>{staff && <span className="web-item-label">Precio base</span>}{formatGs(item.wholesale_price_snapshot)}</strong>
                   <strong>{staff && <span className="web-item-label">Comisión</span>}{formatGs(line.commission)}</strong>
                   <strong>{staff && <span className="web-item-label">Subtotal</span>}{formatGs(line.subtotal)}</strong>
@@ -713,10 +749,10 @@ export function SaleForm({ desk = null }) {
         <section className="form-section ax-erp-section">
           <h2>Estado y notas</h2>
           <div className="form-grid ax-dense-grid">
-            <label>Estado inicial<select value={saleForm.status} onChange={(event) => setSale('status', event.target.value)}>{visibleStatuses.filter(status => !staff || saleForm.fulfillment_type !== 'pickup' || status !== 'out_for_delivery').map((status) => <option key={status} value={status}>{saleStatusLabel(status)}</option>)}</select></label>
+            <label>Estado inicial<select value={saleForm.status} onChange={(event) => setSale('status', event.target.value)}>{visibleStatuses.filter(status => status!=='out_for_delivery'||commercialLocked).map((status) => <option key={status} value={status}>{saleStatusLabel(status)}</option>)}</select></label>
             {saleForm.status === 'cancelled' && <><CancellationFields reason={saleForm.cancellation_reason} onChange={(value) => setSale('cancellation_reason', value)} /><label>Nota de cancelacion<textarea value={saleForm.cancellation_note} onChange={(event) => setSale('cancellation_note', event.target.value)} /></label></>}
-            <label>Fecha de operación<input type="date" value={saleForm.operation_date || ''} disabled={commercialLocked} onChange={(event) => setSale('operation_date', event.target.value)} required /></label>
-            <div className="ax-quick-filters">{[[businessDate(), 'Hoy'], [shiftDate(businessDate(), 1), 'Mañana']].map(([date, label]) => <button key={date} type="button" disabled={commercialLocked} className={saleForm.operation_date === date ? 'active' : ''} onClick={() => setSale('operation_date', date)}>{label}</button>)}</div>
+            {!operational&&<><label>Fecha de operación<input type="date" value={saleForm.operation_date || ''} disabled={commercialLocked} onChange={(event) => setSale('operation_date', event.target.value)} required /></label>
+            <div className="ax-quick-filters">{[[businessDate(), 'Hoy'], [shiftDate(businessDate(), 1), 'Mañana']].map(([date, label]) => <button key={date} type="button" disabled={commercialLocked} className={saleForm.operation_date === date ? 'active' : ''} onClick={() => setSale('operation_date', date)}>{label}</button>)}</div></>}
           </div>
           <details className="desk-disclosure"><summary>Notas del pedido</summary><label>Notas internas<textarea value={saleForm.admin_notes || ''} onChange={(event) => setSale('admin_notes', event.target.value)} /></label><label>Notas para el revendedor<textarea value={saleForm.reseller_visible_notes || ''} onChange={(event) => setSale('reseller_visible_notes', event.target.value)} /></label></details>
         </section>
@@ -725,14 +761,18 @@ export function SaleForm({ desk = null }) {
           <h2>Cobro</h2>
           {staff && <p className="ax-help-text">Guardar el pedido no registra un cobro.</p>}
           <div className="form-grid ax-dense-grid">
-            <label>Forma de pago<select value={saleForm.payment_method} disabled={commercialLocked} onChange={(event) => {
-              const method = event.target.value
+            <label>Forma de pago<select value={mixed?'split':saleForm.payment_method} disabled={commercialLocked} onChange={(event) => {
+              const method = event.target.value==='split'?'cash':event.target.value
+              patch({mixed:event.target.value==='split',split:0})
               setSaleForm((prev) => ({ ...prev, payment_method: method, financial_account_id: (method === 'cash' ? defaults.default_cash_account_id : defaults.default_transfer_account_id) || '', cash_tendered_amount: null }))
-            }}><option value="cash">Efectivo</option><option value="transfer">Transferencia</option></select></label>
+            }}>{mode!=='shipping'&&<option value="cash">Efectivo</option>}<option value="transfer">Transferencia</option>{home&&<option value="split">Efectivo y transferencia</option>}</select></label>
+            {mixed&&<MoneyInput label="Parte por transferencia" value={d.split} onChange={split=>patch({split})}/>}
+            {operational&&(mixed||saleForm.payment_method==='transfer')&&<label>Nombre del titular de la transferencia<input required minLength={2} maxLength={120} value={d.payer||''} onChange={e=>patch({payer:e.target.value})}/></label>}
+            {operational&&<div className="lg"><Invoice f={d} change={patch}/></div>}
             <label>Cuenta de cobro<select value={saleForm.financial_account_id || ''} disabled={commercialLocked} onChange={(event) => setSale('financial_account_id', event.target.value)} required><option value="">Seleccionar cuenta</option>{accounts.filter((account) => account.account_type === (saleForm.payment_method === 'cash' ? 'cash' : 'bank')).map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
             {saleForm.payment_method === 'cash' && <>
-              <label className="checkbox-label"><input type="checkbox" disabled={commercialLocked} checked={saleForm.cash_tendered_amount !== null && saleForm.cash_tendered_amount !== undefined} onChange={(event) => setSale('cash_tendered_amount', event.target.checked ? totalCollected : null)} /> Necesita vuelto</label>
-              {saleForm.cash_tendered_amount !== null && saleForm.cash_tendered_amount !== undefined && <><MoneyInput label="Paga con" value={saleForm.cash_tendered_amount} disabled={commercialLocked} onChange={(value) => setSale('cash_tendered_amount', value)} /><p>Vuelto: {Number(saleForm.cash_tendered_amount) >= totalCollected ? formatGs(Number(saleForm.cash_tendered_amount) - totalCollected) : 'El monto no cubre el total'}</p></>}
+              <label className="checkbox-label"><input type="checkbox" disabled={commercialLocked} checked={saleForm.cash_tendered_amount !== null && saleForm.cash_tendered_amount !== undefined} onChange={(event) => setSale('cash_tendered_amount', event.target.checked ? cashPart : null)} /> Necesita vuelto</label>
+              {saleForm.cash_tendered_amount !== null && saleForm.cash_tendered_amount !== undefined && <><MoneyInput label="Paga con" value={saleForm.cash_tendered_amount} disabled={commercialLocked} onChange={(value) => setSale('cash_tendered_amount', value)} /><p>Vuelto: {Number(saleForm.cash_tendered_amount) >= cashPart ? formatGs(Number(saleForm.cash_tendered_amount) - cashPart) : 'El monto no cubre el total'}</p></>}
             </>}
           </div>
         </section>
@@ -760,7 +800,7 @@ export function SaleForm({ desk = null }) {
           <div><span>Tipo</span><strong>{saleForm.sale_type === 'wholesale' ? 'Mayorista' : saleForm.sale_type === 'direct' ? 'Cliente final' : 'Revendedor'}</strong></div>
           {saleForm.sale_type === 'reseller' && <div><span>Revendedor</span><strong>{selectedReseller ? `${selectedReseller.reseller_code || 'REV'} - ${selectedReseller.full_name}` : '-'}</strong></div>}
           <div><span>Cliente</span><strong>{customerForm.full_name || '-'}</strong></div>
-          <div><span>Tipo de entrega</span><strong>{saleForm.fulfillment_type === 'shipping' ? 'Encomienda' : saleForm.fulfillment_type === 'pickup' ? 'Pasa a buscar' : 'Delivery'}</strong></div>
+          {personal&&<strong>Retira el revendedor · Solo base, sin comisión</strong>}{mixed&&<p>Transferencia {formatGs(split)} · Efectivo {formatGs(cashPart)}</p>}<div><span>Tipo de entrega</span><strong>{saleForm.fulfillment_type === 'shipping' ? 'Encomienda' : saleForm.fulfillment_type === 'pickup' ? 'Pasa a buscar' : 'Delivery'}</strong></div>
           {staff && <><div><span>Celular</span><strong>{customerForm.phone}</strong></div>
           {saleForm.fulfillment_type !== 'pickup' && <div><span>Ciudad</span><strong>{customerForm.city}</strong></div>}
           {saleForm.fulfillment_type === 'shipping' && <div><span>Transportadora</span><strong>{customerForm.shipping_carrier_name}</strong></div>}
@@ -769,7 +809,7 @@ export function SaleForm({ desk = null }) {
         </div>
         <div className="ax-confirm-table">
           <div className="ax-confirm-head"><span>Producto</span><span>Cant.</span><span>Unitario</span><span>Subtotal</span><span>Comision</span></div>
-          {saleForm.items.map((item, index) => {
+          {lines.map((item, index) => {
             const line = itemTotals(item, saleForm.sale_type)
             return (
               <div key={`${item.product_id}-${index}`}>
@@ -784,7 +824,7 @@ export function SaleForm({ desk = null }) {
         </div>
         <div className="ax-confirm-totals">
           <div><span>Subtotal productos</span><strong>{formatGs(totals.subtotal)}</strong></div>
-          <div><span>Envío</span><strong>{formatGs(saleForm.delivery_charged)}</strong></div>
+          <div><span>Envío</span><strong>{formatGs(fee)}</strong></div>
           <div><span>Total a cobrar</span><strong>{formatGs(totalCollected)}</strong></div>
           {saleForm.sale_type === 'reseller' && <div><span>Comisión total</span><strong>{formatGs(totals.commission)}</strong></div>}
           {staff ? <div><span>Forma de pago</span><strong>{saleForm.payment_method === 'cash' ? 'Efectivo' : 'Transferencia'} · {accounts.find(a => a.id === saleForm.financial_account_id)?.name}</strong></div> : <div><span>Ganancia operativa</span><strong className={netProfit < 0 ? 'ax-negative' : ''}>{formatGs(netProfit)}</strong></div>}

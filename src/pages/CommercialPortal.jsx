@@ -1,3 +1,4 @@
+import '../styles/order-flows.css'
 import { getSocialLinks } from '../lib/api'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -5,7 +6,7 @@ import { BookOpen, CirclePlay, Instagram, MessageCircle, ReceiptText, ShoppingBa
 import { contactLink } from '../lib/resellerContact'
 import '../styles/reseller-catalog.css'
 
-export function PortalHome({profile}) {
+export function PortalLinks({profile}) {
   const [whatsapp, setWhatsapp] = useState(() => contactLink())
   useEffect(() => {
     let active = true
@@ -14,9 +15,7 @@ export function PortalHome({profile}) {
     }).catch(() => {})
     return () => { active = false }
   }, [])
-  return <main className="reventa-links">
-    <div><h1>RE-VENTA<br/>CAMARAZA<br/>STORE</h1>
-      <nav aria-label="Reventa Camaraza">
+  return <nav aria-label="Reventa Camaraza">
         <Link className="featured" to="/catalogo"><ShoppingBag/>Ver catálogo</Link>
         <Link to="/precio-mayorista"><Tag/>Precio mayorista</Link>
         {profile.role === 'reseller' && <Link to="/panel/ventas"><ReceiptText/>Mis ventas</Link>}
@@ -25,6 +24,9 @@ export function PortalHome({profile}) {
         <Link to="/redes"><Instagram/>Redes sociales</Link>
         <Link to="/reglas"><BookOpen/>Reglas para revendedores</Link>
       </nav>
-    </div>
+}
+export function PortalHome({profile}) {
+  return <main className="reventa-links">
+    <div><h1>RE-VENTA<br/>CAMARAZA<br/>STORE</h1><PortalLinks profile={profile}/></div>
   </main>
 }

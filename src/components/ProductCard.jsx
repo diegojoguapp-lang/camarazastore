@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
-import { Bookmark, ChevronRight, ShoppingBag } from 'lucide-react'
+import { Bookmark, ChevronRight } from 'lucide-react'
 import { formatGs, getDisplayImageUrl, imageFallback } from '../lib/utils'
 import { catalogAvailability, resalePrices } from '../lib/resellerCatalog'
 import { toggleSavedProduct } from '../lib/useSavedProducts'
@@ -25,11 +25,6 @@ export function ProductCard({ product, saved, priority }) {
       <ChevronRight size={17} aria-hidden="true" />
     </Link>
     <dl className="cz-card-prices"><div><dt>Precio base:</dt><dd>{base == null ? 'A consultar' : formatGs(base)}</dd></div></dl>
-    <Link className="cz-load-order" to={path + '/cargar-venta'} onClick={remember}
-      state={{ catalogSearch: pathname === '/catalogo' ? search : '', own: product.own }}
-      aria-label={'Cargar venta de ' + product.name}>
-      <ShoppingBag size={17} aria-hidden="true" /> Cargar venta
-    </Link>
     <button type="button" className="cz-save" aria-label={'Guardar ' + product.name} aria-pressed={saved} onClick={() => toggleSavedProduct(product.id)}>
       <Bookmark size={19} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
     </button>

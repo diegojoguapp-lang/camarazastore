@@ -128,7 +128,7 @@ export default function App() {
           <Route path="/registro" element={<Public><ResellerSignup /></Public>} />
           <Route path="/reventa" element={<Public><Reventa /></Public>} />
           <Route path="/precio-mayorista" element={<RoleRoute role={catalogRoles}>{profile => <TradeCatalog profile={profile}/>}</RoleRoute>} />
-          <Route path="/catalogo" element={<RoleRoute role={catalogRoles}>{profile => profile.role === 'wholesaler' ? <TradeCatalog profile={profile}/> : profile.role === 'reseller' ? <SellerShell catalog><Catalogo /></SellerShell> : <Public><Catalogo /></Public>}</RoleRoute>} />
+          <Route path="/catalogo" element={<RoleRoute role={catalogRoles}>{profile => profile.role === 'wholesaler' ? <TradeCatalog profile={profile}/> : profile.role === 'reseller' ? <SellerShell catalog><Catalogo reseller /></SellerShell> : <Public><Catalogo /></Public>}</RoleRoute>} />
           <Route path="/producto/:slug" element={<RoleRoute role={resellerRoles}>{profile => profile.role === 'reseller' ? <SellerShell catalog><ProductDetail reseller /></SellerShell> : <Public><ProductDetail /></Public>}</RoleRoute>} />
           <Route path="/producto/:slug/cargar-venta" element={<RoleRoute role={resellerRoles}>{profile => profile.role === 'reseller' ? <DeliveryOrder key={profile.id}/> : <ResellerOrder key={profile.id} account={profile.id} />}</RoleRoute>} />
           <Route path="/materiales" element={<RoleRoute role={resellerRoles}><Public><Materiales /></Public></RoleRoute>} />

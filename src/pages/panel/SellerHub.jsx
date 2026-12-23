@@ -1,3 +1,4 @@
+import { PortalLinks } from '../CommercialPortal'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowUp, Banknote, Bookmark, BookOpen, CheckCircle2, ChevronRight, CircleHelp, CirclePlay, Download, Gift, GraduationCap, Landmark, LogOut, MessageCircle, Phone, ReceiptText, Store, Tag, TrendingUp, UserRound, Wallet } from 'lucide-react'
@@ -82,12 +83,14 @@ export function SellerHome() {
   const current=summary.data?.lessons.find(x=>!x.done)
   return <SellerShell><div className="rs-page rs-home">
     <h1>Hola{summary.data?.name?', '+summary.data.name.trim().split(' ')[0]:''}</h1>
+    <Link className="rs-btn cz-start" to="/panel/pedidos/nuevo">+ Cargar venta</Link>
     {summary.data?.requests>0 && <Link className="rs-notice" to="/panel/ventas">Por confirmar en tu tienda · {summary.data.requests} →</Link>}
     <Load resource={week}>{w=><Link to="/panel/ganancias" className="rs-hero">
       <div className="rs-heading"><span>Ganancia confirmada</span><b>Ver detalle <ChevronRight size={16}/></b></div>
       <strong>{formatGs(w.confirmed)}</strong>
       <Goal week={w}/>
     </Link>}</Load>
+    <div className="cz-shortcuts"><PortalLinks profile={{role:"reseller"}}/></div>
     <Ideas compact/>
     <div className="rs-list"><Row title="Academia Camaraza" hint={current?'Continuar la última lección':'Aprendé a hacer tu primera venta'} icon={GraduationCap} to={'/panel/academia'+(current?'?clase='+encodeURIComponent(current.id):'')}/></div>
   </div></SellerShell>

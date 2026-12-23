@@ -1,3 +1,11 @@
+import {dayLabel, range} from '../logistics/model'
+import '../styles/order-flows.css'
+function DispatchInfo({o}){
+ if(!o.operation_date)return null
+ return <div className="cz-order-info"><strong>{dayLabel(o.operation_date)} {o.departure&&range(o)}</strong>
+ {o.fulfillment_type!=='pickup'&&<><span>{o.recipient||o.customer} · {o.driver?o.driver+' · Ruta '+o.route_code:o.fulfillment_type==='shipping'?'Encomienda':'Sin asignar'}</span>
+ <span>{o.confirmed?'Coordinado con '+(o.recipient||o.customer)+' por '+o.operator+' · '+formatDateTimePy(o.confirmed)+' · '+o.via:o.sent?'Avisado · Esperando respuesta':'Falta coordinar'}</span></>}</div>
+}
 import { BillingButton } from '../components/Billing'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -52,6 +60,12 @@ export function WebSales({profile}) {
     return () => { active=false; clearTimeout(timer) }
   },[search,offset,refresh,creating])
 
+  useEffect(()=>{
+    const update=()=>{if(!document.hidden&&!creating)setRefresh(n=>n+1)}
+    const timer=setInterval(update,45000)
+    window.addEventListener('focus',update)
+    return ()=>{window.removeEventListener('focus',update);clearInterval(timer)}
+  },[creating])
   function start(isResale) {
     setInitialType(isResale ? 'reseller' : 'direct')
     setError(''); setNotice(''); setSaved(null); setCreating(true)
@@ -120,13 +134,13 @@ export function WebSales({profile}) {
         {!cashier && <button className="secondary-button" onClick={()=>start(true)}>Venta de revendedor</button>}
       </div></div>
       <label>Buscar pedido<input type="search" placeholder="Número, nombre o celular" value={search} onChange={e=>{setOffset(0);setSearch(e.target.value)}}/></label>
-      {loading ? <p>Cargando pedidos…</p> : !orders.length ? <p>Sin pedidos para esta búsqueda.</p> :
+      {loading&&!orders.length ? <p>Cargando pedidos…</p> : !orders.length ? <p>Sin pedidos para esta búsqueda.</p> :
       <div className="web-table"><table><thead><tr>{['Pedido','Creado','Cliente','Celular','Total','Entrega','Estado'].map(label=><th key={label}>{label}</th>)}</tr></thead>
       <tbody>{orders.map(o=><tr key={o.sale_number}><td><details><summary>{saleCode(o)}</summary><strong>{o.customer}</strong><small>{o.phone}</small><small>{formatGs(o.total)} · {saleStatusLabel(o.status)}</small>
           <button type="button" onClick={async()=>{try {await navigator.clipboard.writeText(saleCode(o));setNotice('Número copiado.')} catch {setNotice(saleCode(o))}}}>Copiar número</button>
-          {o.reseller && <small>Revendedor · {o.reseller}</small>}
+          <DispatchInfo o={o}/>{o.reseller && <small>Revendedor · {o.reseller}</small>}
           {!cashier && o.status==='confirmed' && <BillingButton number={o.sale_number} label="Datos de facturación"/>}
-          {canCharge && collectible(o) && <Link to={'/admin/caja?pedido='+o.sale_number}>Abrir en Caja</Link>}</details></td><td>{formatDateTimePy(o.created_at)}</td><td>{o.customer}</td><td>{o.phone}</td><td>{formatGs(o.total)}</td><td>{deliveryLabels[o.fulfillment_type]}</td><td>{saleStatusLabel(o.status)}</td></tr>)}</tbody></table></div>}
+          {canCharge && collectible(o) && <Link to={'/admin/caja?pedido='+o.sale_number}>Abrir en Caja</Link>}</details></td><td>{formatDateTimePy(o.created_at)}</td><td>{o.customer}</td><td>{o.phone}</td><td>{formatGs(o.total)}</td><td>{deliveryLabels[o.fulfillment_type]}<DispatchInfo o={o}/></td><td>{saleStatusLabel(o.status)}</td></tr>)}</tbody></table></div>}
       {(offset>0 || orders.length===50) && <div className="row-actions"><button disabled={!offset || loading} onClick={()=>setOffset(n=>n-50)}>Anterior</button><button disabled={orders.length<50 || loading} onClick={()=>setOffset(n=>n+50)}>Siguiente</button></div>}
     </section>}
   </main>

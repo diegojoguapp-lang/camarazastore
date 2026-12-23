@@ -1,6 +1,10 @@
+import { getProducts } from '../../lib/api'
+import { catalogAvailability, resalePrices } from '../../lib/resellerCatalog'
+import { compact } from '../../logistics/model'
+import '../../styles/order-flows.css'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Eye, Minus, Plus, Share2, ShoppingBag, Store } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, Eye, Minus, Plus, Share2, ShoppingBag } from 'lucide-react'
 import { SellerShell, Load, Row } from '../../components/SellerShell'
 import { callStore, seller, useResource } from '../../lib/storefront'
 import { digits, moneyInput, phone, reconcile, shopSlug } from '../../lib/sellerTools'
@@ -72,7 +76,7 @@ function Manage({ data, replace }) {
       replace(await seller(action,payload))
       choose('')
       go('')
-      say(action==='publish' ? payload.live ? 'Tu tienda ya está publicada.' : 'Tienda pausada.' : 'Cambios guardados.')
+      say(action==='add_many' ? 'Selección guardada. Los precios anteriores se conservaron.' : action==='publish' ? payload.live ? 'Tu tienda ya está publicada.' : 'Tienda pausada.' : 'Cambios guardados.')
     } catch(e){ say(e.message) }
     finally { setBusy(false) }
   }
@@ -86,6 +90,7 @@ function Manage({ data, replace }) {
     <button className="rs-back" onClick={()=>go('')}><ArrowLeft/> Salir de la vista previa</button>
     <Shopfront data={{...shop,products:visible}} preview/>
   </div>
+  if(screen==='add')return <ShopPicker {...{products,save,busy,message}} close={()=>go('')}/>
   return <div className="rs-page">
     <h1>Mi tienda</h1>
     {(!shop||screen==='edit') ? <Profile shop={shop} busy={busy} save={save} cancel={()=>go('')}/> :
@@ -102,16 +107,17 @@ function Manage({ data, replace }) {
         </div>}
       </>}
     {message && <p className="rs-notice" role="status">{message}</p>}
-    <div className="rs-heading"><h2>Mis productos</h2><Link to="/catalogo">＋ Agregar</Link></div>
-    <p>{products.length?'Tocá un producto para cambiar su precio.':'Abrí un producto del catálogo y tocá “Agregar a mi tienda”.'}</p>
+    <div className="rs-heading"><h2>Mis productos</h2>{shop&&<button className="rs-btn" onClick={()=>{say("");go("add")}}>+ Agregar producto</button>}</div>
+    <p>{products.length?'Tocá un producto para cambiar su precio.':shop?'Elegí varios productos para empezar.':'Guardá los datos de tu tienda para agregar productos.'}</p>
     <div className="rs-list">{products.map(p=><div key={p.id}>
       <Row title={p.name} photo={p.photo} amount={formatGs(p.price)}
-        hint={p.available ? 'Precio al cliente' : p.price<p.base?'En pausa · Subió la base':'En pausa · Sin disponibilidad'}
+        hint={p.paused?'En pausa':p.available ? 'Precio al cliente' : p.price<p.base?'En pausa · Subió la base':'En pausa · Sin disponibilidad'}
         onClick={()=>{choose(edit===p.id?'':p.id);setPrice(p.price);say('')}}/>
       {edit===p.id && <form className="rs-form" onSubmit={e=>{e.preventDefault();save('price',{id:p.id,price})}}>
         <label>Tu precio en Gs.<input inputMode="numeric" maxLength={11} value={moneyInput(price)} onChange={e=>setPrice(digits(e.target.value))}/></label>
         <small>Base {formatGs(p.base)} {price>=p.base && p.base>0 && '· Ganancia '+formatGs(price-p.base)}</small>
         <button className="rs-btn" disabled={busy||!p.base||price<p.base}>Guardar precio</button>
+        <button type="button" disabled={busy} onClick={()=>save('pause_item',{id:p.id,paused:!p.paused})}>{p.paused?'Reactivar':'Pausar producto'}</button>
         <button type="button" disabled={busy} onClick={()=>save('remove',{id:p.id})}>Quitar de mi tienda</button>
       </form>}
     </div>)}</div>
@@ -218,59 +224,66 @@ function Shopfront({data,preview=false,reload}) {
   </>
 }
 
-export function AddToShop({ product, base, suggested, onPrice }) {
-  const [price,setPrice]=useState(0)
-  const [owned,setOwned]=useState(null)
-  const [busy,setBusy]=useState(false)
-  const [notice,say]=useState('')
-  useEffect(()=>{
-    let active=true
-    seller('item',{id:product.id}).then(({price})=>{
-      if(!active)return
-      setOwned(price)
-      onPrice(price>=base && base ? price : null)
-      setPrice(price || suggested || 0)
-    }).catch(()=>{ if(active)say('No se pudo leer tu precio.') })
-    return ()=>{active=false}
-  },[base,product.id,suggested,onPrice])
-  async function add(e){
+function ShopPicker({products,save,busy,message,close}){
+  const [rows,put]=useState(null)
+  const [term,query]=useState('')
+  const [cat,filter]=useState('')
+  const [prices,set]=useState({})
+  const [review,check]=useState(false)
+  const [error,warn]=useState('')
+  useEffect(()=>{let ok=true
+    getProducts().then(data=>{if(ok)put(data)}).catch(()=>{if(ok)warn('No pudimos abrir el catálogo. Volvé a intentar.')})
+    return ()=>{ok=false}
+  },[])
+  const has=new Set(products.map(p=>p.id))
+  const chosen=Object.keys(prices)
+  const change=(id,value)=>set(prev=>{const next={...prev}; if(value===null)delete next[id];else next[id]=value; return next})
+  const selected=p=>Object.hasOwn(prices,p.id)
+  const visible=rows?.filter(p=>review?selected(p):(!cat||p.category===cat)&&compact([p.name,p.model,p.sku,p.brand,p.barcode].join(' ')).includes(compact(term.trim())))
+  function submit(e){
     e.preventDefault()
-    if(busy)return
-    setBusy(true)
-    try {
-      await seller('price',{id:product.id,price})
-      setOwned(price)
-      onPrice(price)
-      say('Guardado en tu tienda.')
-    }catch(err){say(err.message)}
-    finally{setBusy(false)}
+    if(!review){check(true);window.scrollTo(0,0);return}
+    save('add_many',{lines:chosen.map(id=>({id,price:Number(prices[id])}))})
   }
-  if(!base)return <p>Falta la base para agregar a tu tienda.</p>
-  return <details className="rs-add">
-    <summary><Store size={19}/> {owned?'En mi tienda · '+formatGs(owned):'Agregar a mi tienda'}</summary>
-    <form className="rs-form" onSubmit={add}>
-      <label>Precio para tu cliente en Gs.<input inputMode="numeric" maxLength={11} value={moneyInput(price)} onChange={e=>setPrice(digits(e.target.value))}/></label>
-      {price<base && <small>El mínimo es {formatGs(base)}.</small>}
-      <button className="rs-btn" disabled={busy||price<base}>{owned?'Guardar precio':'Agregar producto'}</button>
-      {notice && <p role="status">{notice}</p>}
-      <Link to="/panel/tienda">Ver mi tienda</Link>
-    </form>
-  </details>
+  return <form className="rs-page rs-form picker-batch" onSubmit={submit}>
+    <button type="button" onClick={review?()=>check(false):close}>← {review?'Seguir eligiendo':'Mi tienda'}</button>
+    <h1>{review?'Revisá tus precios':'Agregar productos'}</h1>
+    {!review&&<><input type="search" value={term} placeholder="Nombre, código o modelo" aria-label="Buscar productos" onChange={e=>query(e.target.value)}/>
+      <select aria-label="Categoría" value={cat} onChange={e=>filter(e.target.value)}><option value="">Todas las categorías</option>
+        {[...new Set(rows?.map(p=>p.category).filter(Boolean))].sort().map(t=><option key={t}>{t}</option>)}</select></>}
+    {error&&<p role="alert">{error}</p>}
+    {!rows&&!error?'Cargando…':!visible?.length&&'Sin productos para mostrar.'}
+    {visible?.map(p=>{
+      const {base,suggested}=resalePrices(p)
+      const stock=catalogAvailability(p)
+      const disabled=has.has(p.id)||stock.state!=='available'||!base
+      return <div key={p.id} className="pick-item">
+        <label><input type="checkbox" disabled={disabled||busy} checked={has.has(p.id)||selected(p)} onChange={e=>change(p.id,e.target.checked?(suggested>=base?suggested:''):null)}/>
+          <img src={getDisplayImageUrl(p.main_image_url,{width:130,height:130})} alt="" loading="lazy" onError={imageFallback}/>
+          <span><b>{p.name}</b><small>{has.has(p.id)?'Ya está en tu tienda':stock.label}</small>
+          <small>Base {formatGs(base)} · Sugerido {suggested?formatGs(suggested):'—'}</small></span></label>
+        {review&&<label>Tu precio
+          <input inputMode="numeric" required value={moneyInput(prices[p.id])} onChange={e=>change(p.id,digits(e.target.value))}/>
+          {Number(prices[p.id])<base?'Revisá la base':formatGs(prices[p.id]-base)+' de ganancia'}</label>}
+      </div>
+    })}
+    <div className="pick-foot">{message&&<p role="alert">{message}</p>}
+      <button className="rs-btn" disabled={busy||!chosen.length||chosen.length>200||review&&visible?.some(p=>Number(prices[p.id])<resalePrices(p).base)}>
+      {review?'Agregar':'Revisar'} {chosen.length} {chosen.length===1?'producto':'productos'}</button></div>
+  </form>
 }
 
 function Request({order,reload}) {
-  const [mode,choose]=useState('pickup')
-  const [city,setCity]=useState('')
   const [busy,wait]=useState(false)
   const [error,fail]=useState('')
   const navigate=useNavigate()
   async function decide(decision) {
     if(busy)return
-    const message=decision==='accept' ? '¿Pasar este pedido a Camaraza y reservar los productos?' : '¿Descartar esta solicitud?'
+    const message= '¿Descartar esta solicitud?'
     if(!window.confirm(message))return
     wait(true)
     try {
-      const result=await seller('resolve',{decision,ref:order.ref,mode,city})
+      const result=await seller('resolve',{decision,ref:order.ref})
       if(result.sale)navigate('/panel/ventas/'+result.sale)
       else reload()
     }catch(e){fail(e.message)}
@@ -282,9 +295,7 @@ function Request({order,reload}) {
       <small>{new Date(order.created).toLocaleString('es-PY',{timeZone:'America/Asuncion'})}</small>
       {order.lines.map(p=><div key={p.id}><b>{p.qty} × {p.name}</b><small>{formatGs(p.price)} c/u · Ganancia posible {formatGs(p.qty*(p.price-p.base))}</small></div>)}
       <a href={'https://wa.me/'+order.contact+'?text='+encodeURIComponent('Hola, te escribo por tu pedido '+order.ref+'. ¿Coordinamos la entrega?')} target="_blank" rel="noreferrer">Contactar por WhatsApp</a>
-      <label>Entrega<select value={mode} onChange={e=>choose(e.target.value)}><option value="pickup">Retiro en local</option><option value="delivery">Envío a coordinar</option></select></label>
-      {mode==='delivery' && <label>Ciudad<input maxLength={80} value={city} onChange={e=>setCity(e.target.value)}/>El equipo coordina el costo del envío.</label>}
-      <button className="rs-btn" disabled={busy||mode==='delivery'&&!city.trim()} onClick={()=>decide('accept')}>Confirmar y reservar</button>
+      <button className="rs-btn" disabled={busy} onClick={()=>navigate('/panel/pedidos/nuevo',{state:{consultation:order}})}>Completar y enviar a Camaraza</button>
       <button disabled={busy} onClick={()=>decide('decline')}>Descartar solicitud</button>
       {error && <p role="alert">{error}</p>}
     </div>

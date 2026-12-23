@@ -1,3 +1,4 @@
+import { Proposals } from '../../logistics/Proposals'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -52,7 +53,7 @@ export function PanelSales() {
   const clear = () => setParams({periodo:'all'},{replace:true})
   return <ResellerPanelLayout><div className="rx-page">
     <CompactPageHeader title="Mis ventas" />
-    <SellerDispatch b={board}/>
+    <Proposals b={board}/><SellerDispatch b={board}/>
     <StoreRequests/>
     <div className="ov-sale-filters">
       <label>Buscar pedido<input type="search" placeholder="N.º, producto o cliente" value={search} onChange={e=>setFilter('buscar',e.target.value)}/></label>
@@ -77,7 +78,7 @@ export function PanelSales() {
           const group=result.rows.filter(match)
           return group.length>0 && <section key={title} className="rx-order-list" aria-label={title}>
             <h2>{title}</h2>
-            {group.map(sale=><OrderListItem key={sale.id} sale={sale} tracking={board.data?.jobs.find(j=>j.id===sale.id)}/>)}
+            {group.map(sale=><OrderListItem key={sale.id} sale={sale} personal={board.data?.ownPickups?.some(p=>p.id===sale.id)} tracking={board.data?.jobs.find(j=>j.id===sale.id)}/>)}
           </section>
         })}
         {!result.rows.length && <p className="rx-empty">No encontramos pedidos con estos filtros.</p>}

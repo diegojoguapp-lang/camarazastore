@@ -98,7 +98,10 @@ function PickupDetail({ order, units, disabled, remove }) {
       <div>
         <strong>{saleCode({sale_number:order.number})}</strong>
         <span>{order.customer || 'Cliente'} · {formatDateTimePy(order.ordered)}</span>
-        {order.kind==='RE' && <b className="pq-reseller">Reventa · {[order.reseller,order.seller_code].filter(Boolean).join(' · ')}</b>}
+        {order.waiting&&<strong>Sin preparar. Esperá que el local confirme el paquete.</strong>}
+      {order.personal&&<strong>Retira el revendedor · Cobrá solo la base. Sin comisión semanal.</strong>}
+      {order.recipient&&<p>Retira {order.recipient}</p>}
+      {order.kind==='RE' && <b className="pq-reseller">Reventa · {[order.reseller,order.seller_code].filter(Boolean).join(' · ')}</b>}
       </div>
       <button type="button" disabled={disabled} onClick={remove}>Cambiar pedido</button>
     </div>
@@ -344,7 +347,9 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       setNotice(matches.length ? 'Elegí el producto para agregarlo.' : 'Sin coincidencias para «' + value + '».')
     }).catch(error => setNotice(error.message)).finally(() => setReading(n => n - 1))
   }
+  const [verifiedSeller,verifySeller]=useState(null)
   function choosePickup(pickup) {
+    verifySeller(null)
     setDraft({...blank,channel:'pickup',pickup})
   }
   async function lookup(number) {
@@ -411,6 +416,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       customer: draft.customer,
       buyer: draft.buyer,
       order: draft.pickup?.number,
+      ...(draft.pickup?.personal?{sellerVerified:verifiedSeller===draft.pickup.revision}:{}),
       ...(draft.pickup?.revision ? {pickupRevision:draft.pickup.revision} : {}),
       ...(resale ? {reseller:draft.seller.id} : {}),
       expected: total,
@@ -428,6 +434,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     draft.items.every(l=>Number.isInteger(Number(l.price)) && Number(l.price)>0) &&
     (!resale || (draft.seller?.id && draft.customer.trim() && draft.items.every(l=>l.base>0 && Number(l.price)>=l.base))) &&
     (draft.channel !== 'pickup' || Boolean(draft.pickup?.lines?.length)) &&
+    !draft.pickup?.waiting&&(!draft.pickup?.personal||verifiedSeller===draft.pickup.revision)&&
     cash >= 0 &&
     tender >= cash &&
     (draft.method !== 'mixed' || (cash > 0 && bank > 0)) &&
@@ -482,8 +489,8 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
           {draft.channel === 'pickup' ? (
             <>
               {restoring ? <p role="status">Verificando productos…</p> :
-                draft.pickup?.lines?.length ? <PickupDetail order={draft.pickup} units={units} disabled={frozen}
-                  remove={()=>{choosePickup(null);setNotice('')}}/> :
+                draft.pickup?.lines?.length ? <><PickupDetail order={draft.pickup} units={units} disabled={frozen}
+                  remove={()=>{choosePickup(null);setNotice('')}}/>{draft.pickup.personal&&<label className="checkbox-label"><input type="checkbox" checked={verifiedSeller===draft.pickup.revision} onChange={e=>verifySeller(e.target.checked?draft.pickup.revision:null)}/>Verifiqué que retira el revendedor indicado</label>}</> :
                 <PickupQueue key={queueVersion} session={turn.id} input={input} disabled={frozen} choose={lookup}/>}
             </>
           ) : (

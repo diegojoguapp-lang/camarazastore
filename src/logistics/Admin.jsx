@@ -1,3 +1,5 @@
+import {Proposals} from './Proposals'
+import {CourierMoney,RateEditor} from './CourierMoney'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowRight, Search } from 'lucide-react'
@@ -25,6 +27,7 @@ import { AdminStop } from './AdminStop'
 
 const tabs = [
   'Entregas',
+  'Solicitudes',
   'Express',
   'Preparación',
   'Planificar rutas',
@@ -68,7 +71,7 @@ function attention(j, b) {
   return ''
 }
 function Zones({ b }) {
-  const blank = { zone: '', city: '', active: true, price: '' }
+  const blank = { zone: '', city: '', active: true, price: '',am_limit:'',pm_limit:'' }
   const [f, set] = useState(blank)
   return (
     <div className="lg-columns">
@@ -76,7 +79,9 @@ function Zones({ b }) {
         className="lg-box lg-stack"
         onSubmit={async (e) => {
           e.preventDefault()
-          if (await b.act('zone', f, 'Tarifa guardada')) set(blank)
+          if(!f.zone.trim())return b.setError('Ingresá la zona.')
+          if(f.city.trim().length<2)return b.setError('Ingresá una ciudad de al menos dos letras.')
+          if (await b.act('zone', {...f,zone:f.zone.trim(),city:f.city.trim()}, 'Tarifa guardada')) set(blank)
         }}
       >
         <h2>{f.edit ? 'Editar tarifa' : 'Agregar ciudad'}</h2>
@@ -98,7 +103,7 @@ function Zones({ b }) {
         <label>
           Ciudad
           <input
-            value={f.city}
+            minLength={2} value={f.city}
             disabled={f.edit}
             required
             maxLength={80}
@@ -111,6 +116,8 @@ function Zones({ b }) {
           value={f.price}
           onChange={(price) => set({ ...f, price })}
         />
+        <div className="lg-two">{['am_limit','pm_limit'].map(k=><label key={k}>Cupo de {k==='am_limit'?'mañana':'tarde'}<input type="number" value={f[k]??''} min="0" max="999" placeholder="Sin límite" onChange={e=>set({...f,[k]:e.target.value})}/></label>)}</div>
+        <small>Dejá el cupo vacío si no hay límite. Con 0 cerrás ese turno.</small>
         <label className="lg-check">
           <input type="checkbox" checked={f.active} onChange={(e) => set({ ...f, active: e.target.checked })} />
           Ofrecer en nuevos pedidos
@@ -134,7 +141,7 @@ function Zones({ b }) {
             <span className="lg-grow">
               <strong>{cityLabel(z.city)}</strong>
               <small>
-                {z.zone} · {z.active ? 'Activa' : 'Pausada'}
+                {z.zone} · {z.active ? 'Activa' : 'Pausada'} · Cupos {z.am_limit??'libres'} / {z.pm_limit??'libres'}
               </small>
             </span>
             <strong>{money(z.price)}</strong>
@@ -167,7 +174,7 @@ function Results({ b }) {
   const attempts = jobs.flatMap((j) =>
     j.history.filter((h) => h.kind === 'issue' && businessDate(h.at) >= day && businessDate(h.at) <= b.end),
   )
-  const cost = total(routes, (r) => r.budget),
+  const cost = total(routes.filter(r=>businessDate(r.departure)>=day&&businessDate(r.departure)<=b.end), (r) => r.budget),
     fees = total(paid, (j) => j.fee)
   const timed = paid.filter((j) => j.finish && j.type !== 'shipping')
   const inTime = timed.filter(
@@ -178,7 +185,10 @@ function Results({ b }) {
     <div className="lg-stack">
       <div className="lg-stats">
         {[
+          ['Programadas',jobs.filter(j=>j.day>=day&&j.day<=b.end&&j.state!=='cancelled').length],
           ['Entregas cobradas', paid.length],
+          ['Ganancias definidas',money(total(b.data.earnings,e=>e.amount))],
+          ['Rendiciones cerradas',routes.filter(r=>r.closed&&businessDate(r.closed)>=day&&businessDate(r.closed)<=b.end).length],
           ['En horario', inTime.length + ' de ' + timed.length],
           ['Intentos fallidos', attempts.length],
           ['Envíos cobrados', money(fees)],
@@ -249,6 +259,8 @@ function Desk({ tab, b, open, go, day }) {
       compact(s).includes(compact(search.trim())),
     )
   const dates = jobs.filter((j) => j.day === day)
+  const waiting=active.filter(j=>j.managed&&j.accepted&&!j.hold&&!j.route&&!running(j)&&j.type!=='shipping'&&match(j))
+  const requests=b.data.proposals.filter(q=>q.state==='pending')
   const main = tab === 'Entregas'
   const rows = jobs
     .filter(
@@ -266,13 +278,19 @@ function Desk({ tab, b, open, go, day }) {
             ? j.type === 'shipping' || j.type === 'transportadora'
             : tab === 'Incidencias'
               ? j.failed || j.hold || j.history.some((h) => h.kind === 'issue')
-              : j.confirmed && !done(j) && !running(j),
+              : j.managed && j.accepted && !j.hold && !j.packaged && !done(j) && !running(j),
     )
   const alerts = rows
     .filter((j) => attention(j, b))
     .sort((a, c) => Number(!!last(c, 'ask_bank')) - Number(!!last(a, 'ask_bank')))
   return (
     <div className="lg-stack">
+      {main&&requests.length>0&&<button className="primary" onClick={()=>go('Solicitudes')}>Revisar solicitudes de venta · {requests.length}</button>}
+      {main&&waiting.length>0&&<details className="lg-box"><summary>Sin asignar · {waiting.length}</summary>
+      {waiting.map(j=><div key={j.id} className="lg-between lg-block"><span>{code(j.number)} · {j.name} · {dayLabel(j.day)} · {clock(j.departure)}</span><button onClick={()=>open(j.id)}>Asignar repartidor</button></div>)}
+      <button onClick={()=>go('Planificar rutas')}>Crear ruta</button></details>}
+      {tab==='Preparación'&&b.data.pickupQueue.filter(p=>!p.ready&&compact(p.name+code(p.number)).includes(compact(search))).map(p=><div key={p.id} className="lg-box lg-stack"><strong>{code(p.number)} · {p.name} · {dayLabel(p.day)}</strong><small>{p.personal?'Retiro del revendedor':'Retiro en Caja'}</small>
+      {p.lines?.map((l,i)=><span key={i}>{l}</span>)}<button onClick={()=>window.confirm('¿Paquete listo para retirar en Caja?')&&b.act('ready_pickup',{id:p.id},'Preparado para Caja')}>Marcar preparado</button></div>)}
       {main && (
         <div className="lg-stats">
           {titles.slice(0, 6).map((name, i) => (
@@ -404,13 +422,14 @@ export function Dispatch() {
   const [params, setParams] = useSearchParams()
   const [day, change] = useState(businessDate())
   const [period, setPeriod] = useState(operationRange('this_week'))
-  const [tab, set] = useState(tabs[0])
+  const [tab, set] = useState(params.get('solicitud')?'Solicitudes':tabs[0])
   const stats = tab === 'Resultados'
   const b = useBoard(stats ? period.from : day, stats ? period.to : null)
   const sale = params.get('pedido')
   const selected = b.data?.jobs.find((j) => j.id === sale)
   const go = (t) => {
     set(t)
+    if(params.has('solicitud')&&t!=='Solicitudes')setParams({}, {replace:true})
     b.setError('')
   }
   const open = (id) => {
@@ -448,6 +467,7 @@ export function Dispatch() {
       </nav>
       {stats && (
         <div className="lg-tools">
+          <button onClick={()=>setPeriod(operationRange('today'))}>Hoy</button>
           <button onClick={() => setPeriod(operationRange('this_week'))}>Esta semana</button>
           <button onClick={() => setPeriod(operationRange('last_week'))}>Semana anterior</button>
           {['from', 'to'].map((k) => (
@@ -488,9 +508,10 @@ export function Dispatch() {
           {stats ? (
             <Results b={{ ...b, end: period.to }} />
           ) : tab === 'Zonas y tarifas' ? (
-            <Zones b={b} />
+            <div className="lg-stack"><Zones b={b}/><RateEditor b={b}/></div>
+          ) : tab==='Solicitudes'?(<Proposals admin selected={params.get('solicitud')} b={b}/>
           ) : ['Planificar rutas', 'Rendiciones', 'Repartidores'].includes(tab) ? (
-            <Routes {...{ b, day, open, tab }} />
+            <div className="lg-stack">{tab==='Rendiciones'&&<CourierMoney admin/>}<Routes {...{ b, day, open, tab }} /></div>
           ) : (
             <Desk key={tab} {...{ tab, b, open, go, day }} />
           )}

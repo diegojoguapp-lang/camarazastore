@@ -112,7 +112,7 @@ export function message(j) {
   const due = cashDue(j)
   return (
     '¡Hola, ' +
-    j.name +
+    (j.recipient || j.name) +
     '! Somos de Camaraza Store. Queremos confirmar ' +
     when +
     ' para tu pedido ' +
@@ -192,4 +192,20 @@ export function mapLegs(jobs) {
     })
   }
   return legs
+}
+
+export function arrivalMessage(j){
+ const cash=cashDue(j)
+ const payment=[]
+ if(j.state==='delivered_paid'||(j.credited&&!cash))payment.push('Tu pedido ya está pagado. No tenés que abonar nada al recibir.')
+ else {
+   if(j.transfer>0)payment.push(j.credited?'Transferencia acreditada de '+money(j.transfer):'El pago es por transferencia de '+money(j.transfer)+' Estamos pendientes de confirmar la acreditación.')
+   if(cash)payment.push('Abonás '+money(cash)+' en efectivo al recibir.')
+ }
+ return ['¡Buenas, '+(j.recipient||j.name)+'! Soy '+(j.driverName||'parte del equipo')+', del delivery de Camaraza Store. Te escribo por tu pedido '+code(j.number)+'.',
+ ...j.items.map(i=>i.qty+' × '+i.name+' — '+money(i.qty*i.price)),
+ 'Envío '+money(j.fee),'Total '+money(j.total), ...payment,
+ running(j)?'Estoy en camino. ¿Me confirmás si puedo pasar enseguida por tu ubicación, por favor?':
+ 'Tenemos previsto el '+dayLabel(j.day)+' de '+range(j)+'. ¿Podés confirmar el horario y la ubicación?',
+ mapsUrl(j.map)].filter(Boolean).join('\n')
 }

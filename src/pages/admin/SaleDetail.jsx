@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useManagedDelivery } from '../../logistics/useManagedDelivery'
+import {useBoard} from '../../logistics/ui'
+import {range} from '../../logistics/model'
 import { PrintableReceipt } from '../RegisterReceipt'
 import { BillingButton } from '../../components/Billing'
 import { supabase } from '../../lib/supabase'
@@ -34,7 +35,10 @@ export function SaleDetail() {
   const navigate = useNavigate()
   const location = useLocation()
   const [sale, setSale] = useState(null)
-  const managed = useManagedDelivery(sale)
+  const board=useBoard(null,null,id)
+  const job=board.data?.jobs.find(j=>j.id===id)
+  const managed=!!job?.managed&&!['cancelled','returned','delivered_paid'].includes(sale?.status)
+  const trip=board.data?.routes.find(r=>r.id===job?.route)
   const [receipt, setReceipt] = useState(null)
   const [showReceipt, setShowReceipt] = useState(false)
   useEffect(() => {
@@ -195,7 +199,11 @@ export function SaleDetail() {
             <div className="ax-info-grid">
               <DetailItem label="Ciudad" value={sale.delivery_city || sale.customer?.city} />
               <DetailItem label="Tipo de envio" value={fulfillmentTypeLabel(sale.fulfillment_type)} />
-              <DetailItem label="Horario" value={sale.delivery_schedule} />
+              <DetailItem label="Horario" value={job?.departure?range(job):sale.delivery_schedule} />
+              {job&&<><DetailItem label="Destinatario" value={job.recipient||job.name}/>
+              <DetailItem label="Repartidor" value={job.driverName?job.driverName+' · Ruta '+(trip?.code||''):'Sin asignar'}/>
+              <DetailItem label="Coordinación" value={job.confirmed?'Con '+(job.recipient||job.name)+' · '+job.operator+' · '+formatDateTimePy(job.confirmed)+' · '+job.via:job.sent?'Esperando confirmación':'Por coordinar'}/>
+              {job.reference?.split('\n').map((line,i)=><DetailItem key={i} label={'Referencia '+(i+1)} value={line}/>)}</>}
               <DetailItem label="Forma de pago" value={sale.payment_method === 'cash' && sale.register_transfer_amount > 0 ? 'Efectivo + transferencia' : paymentMethodLabel(sale.payment_method)} />
               {sale.payment_method === 'cash' && sale.register_transfer_amount > 0 && <>
                 <DetailItem label="Efectivo aplicado" value={formatGs(sale.total_collected - sale.register_transfer_amount)} />

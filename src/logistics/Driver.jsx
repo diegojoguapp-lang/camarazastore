@@ -1,8 +1,9 @@
+import {CourierMoney} from './CourierMoney'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2, LogOut } from 'lucide-react'
 import { signOut } from '../lib/roles'
-import { businessDate } from '../lib/operationDates'
+import { businessDate,shiftDate } from '../lib/operationDates'
 import { byRoute, cashDue, clock, code, dayLabel, done, money, range, reconcile, total } from './model'
 import { Feedback, Refresh, Scan, useBoard } from './ui'
 import { MapLinks, Row, Totals } from './Routes'
@@ -48,7 +49,7 @@ function Trip({ b, r, open }) {
         ) : (
           <>
             <p>
-              Salida {clock(r.departure)} · {jobs.length} paradas
+              Salida {clock(r.departure)} · {jobs.length} {jobs.length===1?'parada':'paradas'}
             </p>
             <p>
               Fondo para vuelto <strong>{r.funded ? money(r.funds) : 'Por confirmar'}</strong>
@@ -138,18 +139,27 @@ function ExternalLocal() {
 }
 export function Driver({ profile }) {
   const [params, setParams] = useSearchParams()
-  const [day, setDay] = useState(businessDate())
+  const [day, setDay] = useState(()=>params.get('fecha')||businessDate())
+  const [view,show]=useState('Mi ruta')
+  const [future,setFuture]=useState(false)
   const b = useBoard(day)
   const [receipt, save] = useState(null)
   const id = params.get('ruta')
-  const r = b.data?.routes.find((a) => a.id === id) || (!id && b.data?.routes[0])
+  const today=businessDate(b.data?.now||new Date()),tomorrow=shiftDate(today,1)
+  const routes=b.data?.routes||[]
+  const selected=routes.find(a=>a.id===id)
+  const date=selected?businessDate(selected.departure):day
+  const visible=routes.filter(a=>future?businessDate(a.departure)>tomorrow:businessDate(a.departure)===date)
+  const r=selected||(!id&&visible[0])
+  function selectDate(d,more=false){setFuture(more);setDay(d);setParams({fecha:d});save(null)}
+  const count=(d,i)=>routes.filter(a=>i===2?businessDate(a.departure)>tomorrow:businessDate(a.departure)===d).reduce((n,a)=>n+byRoute(b.data.jobs,a).length,0)
   const jobs = r ? byRoute(b.data.jobs, r) : []
   const j = jobs.find((a) => a.id === params.get('pedido'))
   const next = jobs.find((a) => !done(a) && !a.failed)
   function open(target) {
     save(null)
     b.setError('')
-    setParams({ ruta: r.id, ...(target ? { pedido: target } : {}) }, { replace: !!params.get('pedido') })
+    setParams({ ruta: r.id, fecha:businessDate(r.departure), ...(target ? { pedido: target } : {}) }, { replace: !!params.get('pedido') })
     window.scrollTo({ top: 0 })
   }
   return (
@@ -171,8 +181,10 @@ export function Driver({ profile }) {
           </button>
         </div>
       </header>
-      <Feedback b={b} />
-      {b.data && (
+      <nav className="lg-tabs">{['Mi ruta','Mis ganancias','Rendición'].map(t=><button key={t} aria-pressed={view===t} onClick={()=>show(t)}>{t}</button>)}</nav>
+      {view!=='Mi ruta'&&<CourierMoney key={view} cash={view==='Rendición'}/>}
+      {view==='Mi ruta'&&<Feedback b={b} />}
+      {view==='Mi ruta'&&b.data && (
         <fieldset disabled={b.busy} className="lg-stack">
           {j ? (
             <>
@@ -227,25 +239,26 @@ export function Driver({ profile }) {
                 <input
                   type="date"
                   aria-label="Fecha del recorrido"
-                  value={day}
+                  value={date}
                   onChange={(e) => {
                     if (e.target.value) {
-                      setDay(e.target.value)
-                      setParams({})
+                      selectDate(e.target.value)
                     }
                   }}
                 />
               </div>
-              {b.data.routes.length > 1 && (
+              <div className="lg-tabs">{['Hoy','Mañana','Próximos'].map((label,i)=>{const d=shiftDate(today,i);return <button key={label} aria-pressed={i===2?future:!future&&d===date} onClick={()=>selectDate(d,i===2)}>{label} · {count(d,i)}</button>})}</div>
+              {future&&visible.map(a=><button key={a.id} onClick={()=>{setFuture(false);setParams({ruta:a.id,fecha:businessDate(a.departure)})}}>{dayLabel(businessDate(a.departure))} · {a.code} · {byRoute(b.data.jobs,a).length} pedidos</button>)}
+              {visible.length > 1 && (
                 <select
                   aria-label="Elegir ruta"
                   value={r?.id || ''}
-                  onChange={(e) => setParams({ ruta: e.target.value })}
+                  onChange={(e) => setParams({ ruta: e.target.value,fecha:date })}
                 >
                   <option value="">Elegí una ruta</option>
-                  {b.data.routes.map((a) => (
+                  {visible.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.code} · {a.label} · {range(a)}
+                      {dayLabel(businessDate(a.departure))} · {a.code} · {a.label} · {range(a)}
                     </option>
                   ))}
                 </select>
@@ -256,7 +269,7 @@ export function Driver({ profile }) {
                 <div className="lg-empty">
                   {id
                     ? 'La ruta no está disponible para tu cuenta en esta fecha.'
-                    : 'Todavía no tenés rutas asignadas.'}
+                    : 'No hay rutas asignadas para este período.'}
                   {id && <button onClick={() => setParams({})}>Ver mis rutas</button>}
                 </div>
               )}

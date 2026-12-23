@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  arrivalMessage,
   atLeast,
   code,
   compatible,
@@ -96,4 +97,33 @@ test('La rendición solo suma el efectivo cobrado, incluso con pagos mixtos y pa
     pending: 2,
     change: 30000,
   })
+})
+
+test('Aviso al llegar con varios artículos y solo el pago que corresponde',()=>{
+ const j={...job,recipient:'Rosa',driverName:'Mario',state:'out_for_delivery',fee:20000,total:200000,items:[{name:'Auto',qty:2,price:70000},{name:'Dron',qty:1,price:40000}],note:'privado',gain:42000}
+ const text=arrivalMessage({...j,transfer:0})
+ assert.match(text,/Rosa.*Mario/)
+ assert.match(text,/2 × Auto — 140\.000/)
+ assert.match(text,/1 × Dron — 40\.000/)
+ assert.match(text,/200\.000 Gs. en efectivo/)
+ assert.doesNotMatch(text,/transferencia|privado|42\.000|comisión|base|cerca de tu zona/i)
+ const pending=arrivalMessage({...j,transfer:200000})
+ assert.match(pending,/pendientes de confirmar/)
+ assert.doesNotMatch(pending,/efectivo|ya está pagado/)
+ const verified=arrivalMessage({...j,transfer:200000,credited:true})
+ assert.match(verified,/No tenés que abonar/)
+ assert.doesNotMatch(verified,/por verificar|en efectivo/)
+ const mixed=arrivalMessage({...j,transfer:80000,credited:true})
+ assert.match(mixed,/acreditada de 80\.000/)
+ assert.match(mixed,/120\.000 Gs. en efectivo/)
+ const later=arrivalMessage({...j,state:'confirmed'})
+ assert.match(later,/21\/12\/2026 de 14:00 a 18:00/)
+ assert.doesNotMatch(later,/enseguida|en camino/)
+})
+test('Rendición neta, sin repetir envío, transferencia ni vuelto',()=>{
+ const payment={...job,fee:20000,total:200000,transfer:80000,credited:true,tender:150000,state:'delivered_paid'}
+ const r=reconcile({...route,budget:10000},[payment,{...job,failed:true,credited:false}])
+ assert.equal(r.expected,210000)
+ assert.equal(r.cash,120000)
+ assert.equal(r.bank,80000)
 })
