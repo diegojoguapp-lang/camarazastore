@@ -1,8 +1,9 @@
-import {References} from './DispatchFields'
+import { References } from './DispatchFields'
+import { NewRoute } from './Routes'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { businessDate, shiftDate } from '../lib/operationDates'
-import { cityLabel, code, compatible, done, iso, money, range, running, clock, mapsUrl, dayLabel, wa } from './model'
+import { cityLabel, code, compact, compatible, done, iso, money, range, running, clock, mapsUrl, dayLabel, wa } from './model'
 import { External, MapField, Money, Scan } from './ui'
 import { Label } from './Label'
 import { NoteAction, Stop } from './Stop'
@@ -31,7 +32,8 @@ function Schedule({ j, b, act }) {
       <input type={type} required={required} value={f[k]} onChange={(e) => change(k, e.target.value)} />
     </label>
   )
-  const zone = b.data.zones.find((z) => z.active && z.city === f.city.toLowerCase().trim())
+  const cityKey = compact(f.city.trim().replace(/\s+/g, ' '))
+  const zone = b.data.zones.find((z) => z.active && compact(z.city) === cityKey)
   const sum = Number(j.total) - Number(j.fee) + Number(f.fee)
   const shipping = f.service === 'shipping'
   const express = f.service === 'express'
@@ -178,10 +180,17 @@ function Pack({ j, act }) {
   )
 }
 export function Assignment({ j, b, act }) {
-  const rows = b.data.routes.filter((r) => compatible(j, r, b.data.now))
+  const [created, setCreated] = useState('')
+  const rows = b.data.routes.filter((r) =>
+    compatible(j, r, b.data.now) &&
+    (j.route === r.id || b.data.jobs.filter((job) => job.route === r.id).length < r.capacity),
+  )
   const r = b.data.routes.find((r) => r.id === j.route)
+  const selected = rows.find((row) => row.id === created) || r
+  const past = j.day < businessDate(b.data.now) || Date.parse(j.finish) <= Date.parse(b.data.now)
   return (
     <div className="lg-stack">
+      <h3>Asignar repartidor</h3>
       {r && (
         <strong>
           Ruta {r.code} · {r.name} · Parada {j.position}
@@ -190,13 +199,17 @@ export function Assignment({ j, b, act }) {
       {rows.length > 0 ? (
         <form
           className="lg-row"
-          key={j.route}
+          key={selected?.id || 'sin-ruta'}
           onSubmit={(e) => {
             e.preventDefault()
-            act('assign', { route: e.currentTarget.elements.route.value })
+            const route = e.currentTarget.elements.route.value
+            if (route === j.route) return b.setError('El pedido ya está asignado a esa ruta.')
+            act('assign', { route }, 'Repartidor asignado').then((ok) => {
+              if (ok) setCreated('')
+            })
           }}
         >
-          <select className="lg-grow" required name="route" aria-label="Ruta" defaultValue={r?.id || ''}>
+          <select className="lg-grow" required name="route" aria-label="Ruta" defaultValue={selected?.id || ''}>
             <option value="">Elegir ruta</option>
             {rows.map((a) => (
               <option key={a.id} value={a.id}>
@@ -207,8 +220,9 @@ export function Assignment({ j, b, act }) {
           <button>Asignar</button>
         </form>
       ) : (
-        !r && <small>Sin rutas compatibles. Revisá el turno y el plazo de aviso en Planificar rutas.</small>
+        !r && <small>{past ? 'El turno ya pasó. Reprogramá la entrega antes de asignarla.' : 'Todavía no hay rutas disponibles para este turno.'}</small>
       )}
+      {!past && <NewRoute key={j.departure} b={b} day={j.day} stop={j} select={setCreated} />}
       {r && (
         <form
           className="lg-row"

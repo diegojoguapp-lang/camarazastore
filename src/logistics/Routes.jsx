@@ -225,26 +225,33 @@ function CloseRoute({ r, jobs, act, b }) {
     </>
   )
 }
-function NewRoute({ b, day, select }) {
+export function NewRoute({ b, day, select, stop }) {
   const [date, setDay] = useState(day)
-  const [times, setTimes] = useState(['14:00', '18:00'])
+  const [times, setTimes] = useState(() =>
+    stop ? [clock(stop.departure), clock(stop.finish)] : ['14:00', '18:00'],
+  )
   const today = businessDate(b.data.now)
   const drivers = b.data.drivers.filter((d) => d.active)
   async function submit(e) {
     e.preventDefault()
     const form = e.currentTarget
+    const details = form.closest('details')
+    const hours = { departure: iso(date, times[0]), finish: iso(date, times[1]) }
+    if (stop && !compatible(stop, hours, b.data.now)) {
+      b.setError('Elegí una ruta que coincida con el turno del pedido y deje tiempo para avisar al cliente.')
+      return
+    }
     const res = await b.act(
       'route',
       {
         ...Object.fromEntries(new FormData(form)),
-        departure: iso(date, times[0]),
-        finish: iso(date, times[1]),
+        ...hours,
       },
-      'Ruta creada',
+      stop ? 'Ruta creada. Revisá el repartidor y tocá Asignar.' : 'Ruta creada',
     )
     if (res) {
       select(res.route)
-      form.closest('details').open = false
+      details.open = false
     }
   }
   if (!drivers.length)
@@ -256,7 +263,7 @@ function NewRoute({ b, day, select }) {
   return (
     <details className="lg-box">
       <summary>
-        <Plus size={16} /> Crear ruta
+        <Plus size={16} /> {stop ? 'Crear ruta para este pedido' : 'Crear ruta'}
       </summary>
       <form className="lg-stack" onSubmit={submit}>
         <div className="lg-two">
@@ -283,6 +290,7 @@ function NewRoute({ b, day, select }) {
               min={today}
               max={shiftDate(today, 30)}
               value={date}
+              readOnly={!!stop}
               onChange={(e) => setDay(e.target.value)}
             />
           </label>
