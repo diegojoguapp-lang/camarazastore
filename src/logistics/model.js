@@ -3,6 +3,14 @@ import { businessDate, customerWhatsApp } from '../lib/operationDates.js'
 export const code = (n) => 'PED-' + String(n).padStart(6, '0')
 export const dayLabel = (day) => (day ? day.slice(0, 10).split('-').reverse().join('/') : 'Sin fecha')
 export const money = (n) => Number(n || 0).toLocaleString('es-PY') + ' Gs.'
+// null follows the city's rate. A deliberate zero is free delivery for this sale.
+export function staffDeliveryCharge(zone, override) {
+  const rate = Number(zone?.price ?? 0)
+  const value = override ?? rate
+  const amount = Number(value)
+  const valid = Boolean(zone) && value !== '' && Number.isSafeInteger(amount) && amount >= 0 && amount <= 99999999
+  return { rate, value, valid, amount: valid ? amount : rate, changed: valid && amount !== rate }
+}
 export const iso = (day, time) => (day && time ? day + 'T' + time + ':00-03:00' : null)
 export const clock = (t) =>
   t

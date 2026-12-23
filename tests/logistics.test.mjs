@@ -13,6 +13,7 @@ import {
   message,
   nearest,
   reconcile,
+  staffDeliveryCharge,
   wa,
 } from '../src/logistics/model.js'
 
@@ -97,6 +98,24 @@ test('La rendición solo suma el efectivo cobrado, incluso con pagos mixtos y pa
     pending: 2,
     change: 30000,
   })
+})
+
+test('El costo de envío sigue la ciudad salvo que el operador ingrese un valor, incluso cero', () => {
+  const zone = { price: '25000.00' }
+  assert.equal(staffDeliveryCharge(zone, null).amount, 25000)
+  assert.equal(staffDeliveryCharge(zone, 25000).changed, false)
+  for (const value of [0, 15000, 36000, 99999999]) {
+    const charge = staffDeliveryCharge(zone, value)
+    assert.equal(charge.amount, value)
+    assert.equal(charge.changed, true)
+    assert.equal(charge.valid, true)
+  }
+  assert.equal(zone.price, '25000.00')
+  assert.equal(staffDeliveryCharge({ price: 18000 }, null).amount, 18000)
+  for (const value of ['', -1, 100000000, 1.5, 'no']) {
+    assert.equal(staffDeliveryCharge(zone, value).valid, false)
+  }
+  assert.equal(staffDeliveryCharge(null, 0).valid, false)
 })
 
 test('Aviso al llegar con varios artículos y solo el pago que corresponde',()=>{

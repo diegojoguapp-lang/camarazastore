@@ -24,11 +24,11 @@ export function useOptions(){
  return data
 }
 export const findZone=(opts,city)=>opts.zones.find(z=>compact(z.city)===compact(city||''))
-export function City({city,opts,choose}){
+export function City({city,opts,choose,showTariff=true,disabled=false}){
  const z=findZone(opts,city)
- return <><label>Ciudad<select required value={z?.city||''} onChange={e=>choose(e.target.value,findZone(opts,e.target.value))}>
+ return <><label>Ciudad<select required disabled={disabled} value={z?.city||''} onChange={e=>choose(e.target.value,findZone(opts,e.target.value))}>
  <option value="">Elegí tu ciudad</option>{opts.zones.map(x=><option key={x.city} value={x.city}>{cityLabel(x.city)}</option>)}</select></label>
- {z&&<strong>Zona {z.zone} · Envío {money(z.price)}</strong>}
+ {showTariff&&z&&<strong>Zona {z.zone} · Envío {money(z.price)}</strong>}
  {opts.error?<p role="alert">{opts.error}</p>:opts.now&&!opts.zones.length?<p>Sin ciudades habilitadas. Consultá al local o elegí otra modalidad.</p>:null}</>
 }
 export function Schedule({f,opts,change,express=false,refNumber}){

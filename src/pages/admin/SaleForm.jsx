@@ -1,5 +1,6 @@
 import { City, findZone, useOptions, Schedule, Recipient, Pickup, Invoice } from '../../logistics/DispatchFields'
-import { atLeast, mapsUrl, slotTimes } from '../../logistics/model'
+import { atLeast, mapsUrl, slotTimes, staffDeliveryCharge } from '../../logistics/model'
+import { Money } from '../../logistics/ui'
 import { matchesWords } from '../../lib/recordSearch'
 import { readWebInquiry } from '../../lib/webInquiry'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -29,7 +30,7 @@ const emptySale = {
   status: 'confirmed',
   cancellation_reason: '',
   cancellation_note: '',
-  delivery_charged: 0,
+  delivery_charged: null,
   payment_method: 'cash',
   payment_timing: 'on_delivery',
   fulfillment_type: 'delivery',
@@ -194,6 +195,7 @@ export function SaleForm({ desk = null }) {
   const operational=saleForm.sale_type!=='wholesale'&&saleForm.status!=='cancelled'
   const home=mode==='delivery'
   const zone=home&&findZone(opts,customerForm.city)
+  const charge = staffDeliveryCharge(zone, saleForm.delivery_charged)
   const personal=mode==='pickup'&&saleForm.sale_type==='reseller'&&d.personal
   const mixed=operational&&home&&saleForm.payment_method==='cash'&&d.mixed
   const split=mixed?Number(d.split||0):0
@@ -240,7 +242,7 @@ export function SaleForm({ desk = null }) {
       const extract = key => webText.split(/\r?\n/).find(line=>line.startsWith(key))?.slice(key.length).trim() || ''
       const method = ({'Retiro en el local':'pickup',Delivery:'delivery',Encomienda:'shipping'})[extract('Entrega: ')]
       setSaleForm(previous=>({...previous,sale_type:'direct',reseller_id:'',customer_id:'',items,
-        fulfillment_type:method || 'delivery',delivery_charged:0,delivery_city:extract('Ciudad/Zona: '),
+        fulfillment_type:method || 'delivery',delivery_charged:null,delivery_city:extract('Ciudad/Zona: '),
         delivery_reference:'',admin_notes:extract('Nota: ')}))
       setCustomerForm({...emptyCustomer,full_name:extract('Nombre: '),phone:extract('WhatsApp: '),city:extract('Ciudad/Zona: ')})
       setSelectedProductId('')
@@ -272,7 +274,7 @@ export function SaleForm({ desk = null }) {
     acc.commission += line.commission
     return acc
   }, { subtotal: 0, cost: 0, commission: 0 }), [lines, saleForm.sale_type])
-  const fee = home?Number(zone?.price||0):mode==='shipping'?numberValue(saleForm.delivery_charged):0
+  const fee = home ? charge.amount : mode === 'shipping' ? numberValue(saleForm.delivery_charged) : 0
   const totalCollected=totals.subtotal+fee
   const cashPart=totalCollected-split
   const netProfit = totals.subtotal - totals.cost - totals.commission
@@ -393,7 +395,10 @@ export function SaleForm({ desk = null }) {
   const setSale = (field, value) => setSaleForm((prev) => ({ ...prev, [field]: value }))
   const setCustomer = (field, value) => {
     setCustomerForm((prev) => ({ ...prev, [field]: value }))
-    if (field === 'city') setSale('delivery_city', value)
+    if (field === 'city') {
+      setSale('delivery_city', value)
+      if (home) setSale('delivery_charged', null)
+    }
     if (field === 'phone') {
       setCustomerStatus('')
       setSale('customer_id', '')
@@ -473,6 +478,7 @@ export function SaleForm({ desk = null }) {
       if(!/^\d{8,15}$/.test((customerForm.phone||'').replace(/\D/g,'')))return 'Revisá el número de WhatsApp.'
       if(home){
         if(!zone||!slotTimes[d.slot]||zone.days?.[saleForm.operation_date]?.[d.slot]===0||!atLeast(saleForm.operation_date,slotTimes[d.slot][0],opts.now,d.slot==='am'?60:90))return 'Elegí la ciudad y una franja disponible.'
+        if (!charge.valid) return 'Ingresá el costo del delivery entre 0 y 99.999.999 Gs.'
         if(!mapsUrl(d.map||'')||!d.district?.trim()||d.reference?.trim().length<3||d.reference?.length>350)return 'Completá la dirección, el enlace de Google Maps y las referencias.'
       }
       if(mode==='shipping'&&(saleForm.payment_method!=='transfer'||!atLeast(saleForm.operation_date,'13:00',opts.now||new Date().toISOString(),0)))return 'Para encomiendas, elegí transferencia y una fecha con recepción abierta.'
@@ -561,7 +567,12 @@ export function SaleForm({ desk = null }) {
         customer_document: fulfillmentType === 'shipping' ? customerForm.customer_document : null,
         shipping_carrier_name: fulfillmentType === 'shipping' ? customerForm.shipping_carrier_name : null,
         delivery_city: fulfillmentType === 'pickup' ? null : customerForm.city || saleForm.delivery_city,
-        dispatch: {...dispatchForm,payer:mixed||saleForm.payment_method==='transfer'?d.payer:'',buyer:d.invoice==='yes'?d.buyer:null},
+        dispatch: {
+          ...dispatchForm,
+          ...(home && charge.changed ? { cityRate: charge.rate } : {}),
+          payer: mixed || saleForm.payment_method === 'transfer' ? d.payer : '',
+          buyer: d.invoice === 'yes' ? d.buyer : null,
+        },
         delivery_reference: home?d.reference:null,
         delivery_schedule: fulfillmentType === 'pickup' ? null : saleForm.delivery_schedule,
         delivery_charged:fee,
@@ -644,7 +655,7 @@ export function SaleForm({ desk = null }) {
                 <button key={value} type="button" disabled={commercialLocked || (saleForm.sale_type === 'wholesale' && value !== 'pickup')} className={saleForm.fulfillment_type === value ? 'active' : ''} onClick={() => {if(value===mode)return
                   patch({personal:false,mixed:false,slot:'',split:0})
                   setSaleForm(prev => ({
-                  ...prev, fulfillment_type: value, delivery_charged:0,cash_tendered_amount:null,
+                  ...prev, fulfillment_type: value, delivery_charged:null,cash_tendered_amount:null,
                   ...(value==='shipping'?{payment_method:'transfer',financial_account_id:defaults.default_transfer_account_id||''}:{}),
                   status: value === 'pickup' && prev.status === 'out_for_delivery' ? 'confirmed' : prev.status
                 }))}}>{label}</button>
@@ -657,8 +668,35 @@ export function SaleForm({ desk = null }) {
             {saleForm.fulfillment_type !== 'pickup' && (
               <>
                 <label>WhatsApp *<input type="tel" value={customerForm.phone || ''} onBlur={findCustomer} onChange={(event) => setCustomer('phone', event.target.value)} disabled={commercialLocked} required /></label>
-                {home?<City opts={opts} city={customerForm.city} choose={city=>{setCustomer('city',city);patch({slot:''})}}/>:<label>Ciudad *<input value={customerForm.city || ''} onChange={(event) => setCustomer('city', event.target.value)} disabled={commercialLocked} required /></label>}
+                {home?<City opts={opts} city={customerForm.city} showTariff={false} disabled={commercialLocked} choose={city=>{setCustomer('city',city);patch({slot:''})}}/>:<label>Ciudad *<input value={customerForm.city || ''} onChange={(event) => setCustomer('city', event.target.value)} disabled={commercialLocked} required /></label>}
               </>
+            )}
+            {home && zone && (
+              <div className="ax-delivery-charge">
+                <Money
+                  label="Costo del delivery (Gs.)"
+                  required
+                  disabled={commercialLocked}
+                  value={charge.value}
+                  onFocus={event => event.target.select()}
+                  onChange={value => setSale('delivery_charged', value)}
+                  aria-describedby="delivery-rate"
+                  aria-invalid={!charge.valid}
+                />
+                <div id="delivery-rate">
+                  <strong>Zona {zone.zone} · Tarifa {formatGs(charge.rate)}</strong>
+                  <small aria-live="polite">
+                    {!charge.valid ? 'Ingresá de 0 a 99.999.999 Gs.' :
+                      charge.changed && fee === 0 ? 'Envío gratis solo para este pedido.' :
+                      'Podés cambiar el importe solo para este pedido.'}
+                  </small>
+                </div>
+                {!commercialLocked && (charge.changed || !charge.valid) && (
+                  <button type="button" className="secondary-button" onClick={() => setSale('delivery_charged', null)}>
+                    Usar tarifa de la ciudad
+                  </button>
+                )}
+              </div>
             )}
             {saleForm.fulfillment_type === 'shipping' && (
               <>
@@ -824,7 +862,7 @@ export function SaleForm({ desk = null }) {
         </div>
         <div className="ax-confirm-totals">
           <div><span>Subtotal productos</span><strong>{formatGs(totals.subtotal)}</strong></div>
-          <div><span>Envío</span><strong>{formatGs(fee)}</strong></div>
+          <div><span>{home && charge.changed ? 'Envío ajustado' : 'Envío'}</span><strong>{formatGs(fee)}</strong></div>
           <div><span>Total a cobrar</span><strong>{formatGs(totalCollected)}</strong></div>
           {saleForm.sale_type === 'reseller' && <div><span>Comisión total</span><strong>{formatGs(totals.commission)}</strong></div>}
           {staff ? <div><span>Forma de pago</span><strong>{saleForm.payment_method === 'cash' ? 'Efectivo' : 'Transferencia'} · {accounts.find(a => a.id === saleForm.financial_account_id)?.name}</strong></div> : <div><span>Ganancia operativa</span><strong className={netProfit < 0 ? 'ax-negative' : ''}>{formatGs(netProfit)}</strong></div>}

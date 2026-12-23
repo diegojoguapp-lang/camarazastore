@@ -1,4 +1,19 @@
 .ax-sale-desktop-page { min-width:0; max-width:100%; }
+.ax-delivery-charge {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+.ax-delivery-charge > label { flex: 0 1 230px; min-width: 0; }
+.ax-delivery-charge input { width: 100%; font-variant-numeric: tabular-nums; }
+.ax-delivery-charge > div { display: grid; gap: 4px; padding-block: 4px; font-size: .9rem; }
+.ax-delivery-charge small { font-size: .85rem; color: var(--admin-muted, #475b52); }
+.ax-delivery-charge button { min-height: 40px; }
+@media (max-width: 600px) {
+  .ax-delivery-charge > label { flex-basis: 100%; }
+}
 .ax-sale-desktop-page .ax-sale-form-full { grid-template-columns:minmax(0,1fr); }
 .ax-sale-desktop-page .form-section { min-width:0; }
 .ax-sale-desktop-page .ax-sale-items-table-pro { overflow-x:auto; max-width:100%; }
