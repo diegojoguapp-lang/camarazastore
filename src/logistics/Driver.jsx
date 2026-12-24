@@ -11,15 +11,16 @@ import { Stop } from './Stop'
 
 function Trip({ b, r, open }) {
   const jobs = byRoute(b.data.jobs, r)
-  const ready = jobs.filter((j) => j.packaged)
-  const loaded = ready.filter((j) => j.loaded)
   const left = jobs.filter((j) => !done(j) && !j.failed)
-  const failed = jobs.filter((j) => j.failed)
+  const ready = left.filter((j) => j.packaged)
+  const loaded = ready.filter((j) => j.loaded)
+  const failed = jobs.filter((j) => j.failed && !done(j))
+  const completed = jobs.length - left.length - failed.length
   const t = reconcile(r, jobs)
   const now = Date.parse(b.data.now)
   const inTime = now >= Date.parse(r.departure) && now < Date.parse(r.finish)
   function read(s) {
-    const j = jobs.find((a) => String(a.number) === s.toUpperCase().replace(/^(PED-)?0*/, ''))
+    const j = left.find((a) => String(a.number) === s.toUpperCase().replace(/^(PED-)?0*/, ''))
     if (!j || !j.packaged || j.loaded)
       return b.setError(
         j?.loaded
@@ -38,12 +39,12 @@ function Trip({ b, r, open }) {
           <h2>{r.label}</h2>
         </div>
         {r.closed ? (
-          <p className="lg-alert green">Rendición confirmada · {t.paid} entregados</p>
+          <p className="lg-alert green">Rendición confirmada · {completed} entregados</p>
         ) : r.started ? (
           <>
-            <progress value={t.paid + failed.length} max={jobs.length || 1} />
+            <progress value={completed + failed.length} max={jobs.length || 1} />
             <p>
-              {t.paid} entregados · {left.length} pendientes · {r.returned_count + failed.length} devoluciones
+              {completed} entregados · {left.length} pendientes · {r.returned_count + failed.length} devoluciones
             </p>
           </>
         ) : (
@@ -55,22 +56,22 @@ function Trip({ b, r, open }) {
               Fondo para vuelto <strong>{r.funded ? money(r.funds) : 'Por confirmar'}</strong>
             </p>
             <p>
-              Efectivo previsto {money(total(jobs, cashDue))} · Transferencias acreditadas {money(t.bank)}
+              Efectivo previsto {money(total(left, cashDue))} · Transferencias acreditadas {money(t.bank)}
             </p>
           </>
         )}
-        {!r.closed && <MapLinks jobs={jobs} />}
+        {!r.closed && <MapLinks jobs={left} />}
       </section>
-      {!r.closed && !r.started && (
+      {!r.closed && !r.started && left.length > 0 && (
         <section className="lg-box lg-stack">
           <h2>Revisar paquetes</h2>
           <p>
             {loaded.length} de {ready.length} preparados verificados
           </p>
           {ready.length > loaded.length && <Scan label="Escaneá la etiqueta" onScan={read} />}
-          {jobs.length > ready.length && (
+          {left.length > ready.length && (
             <p className="lg-alert amber">
-              {jobs.length - ready.length} sin preparar. Quedarán en el local al salir.
+              {left.length - ready.length} sin preparar. Quedarán en el local al salir.
             </p>
           )}
           <form

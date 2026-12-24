@@ -4,16 +4,85 @@ import { filterPickups, registerRpc as rpc } from '../lib/register'
 import { saleCode } from '../lib/businessOperations'
 import { formatDateTimePy } from '../lib/dateUtils'
 import { formatGs } from '../lib/utils'
+import { supabase } from '../lib/supabase'
+import { FlexibleSale } from '../components/FlexibleSale'
 import './registerOrders.css'
 
 const customerTypes={RE:'Reventa', MA:'Mayorista', MI:'Cliente final'}
 
-export function PickupQueue({session, input, disabled, choose}) {
+// Admin-only lookup. The ordinary pickup queue deliberately excludes deliveries,
+// partial payments, expired orders and other states that may need corrections.
+function AdminOrderResults({term, onSaved, skipNumbers, accountId}) {
+  const [result,setResult]=useState(null)
+  const [revision,refresh]=useState(0)
+  useEffect(()=>{
+    let active=true
+    const timer=setTimeout(async()=>{
+      try {
+        let request=supabase.from('sales')
+          .select('id,sale_number,created_at,customer_name_snapshot,product_name_snapshot,total_collected,amount_received,payment_method,status,flex_financial,financial_income_movement_id')
+          .order('created_at',{ascending:false}).limit(8)
+        const number=term.match(/^(?:ped-?|#)?(\d{1,16})$/i)
+        if(number) request=request.eq('sale_number',Number.isSafeInteger(+number[1])?Number(number[1]):number[1])
+        else if(term) request=request.ilike('customer_name_snapshot','%'+term.replace(/[%_]/g,'')+'%')
+        const {data,error}=await request
+        if(error) throw error
+        if(active) setResult({term,rows:data})
+      } catch(e) {
+        if(active) setResult({term,error:e.message || 'No se pudo buscar el pedido.'})
+      }
+    },term ? 230 : 0)
+    return ()=>{active=false;clearTimeout(timer)}
+  },[term,revision])
+  if(result?.term!==term) return <p role="status">Buscando en todas las ventas…</p>
+  if(result.error) return <p role="alert">{result.error}</p>
+  const rows=result.rows.filter(row=>!skipNumbers?.has(String(row.sale_number)))
+  if(!rows.length) return skipNumbers?.size ? null : <p role="status">Sin resultados. Probá con el número PED.</p>
+  function saved(data) {
+    refresh(n=>n+1)
+    onSaved(data)
+  }
+  return <section className="register-any-order">
+    <h4>{term?'Otros pedidos y ventas':'Ventas recientes'}</h4>
+    {rows.map(row=>{
+      const paid=Number(row.amount_received || 0)
+      const closed=['cancelled','returned'].includes(row.status)
+      const settled=row.flex_financial ? ['paid','credit'].includes(row.flex_financial) :
+        row.status==='delivered_paid' || Boolean(row.financial_income_movement_id) || paid>0 && paid>=Number(row.total_collected)
+      return <div key={row.id} className="register-any-row">
+        <div><strong>{saleCode(row)} · {row.customer_name_snapshot || 'Cliente'}</strong>
+          <small>{formatDateTimePy(row.created_at)} · {row.product_name_snapshot}</small>
+          <small>Total {formatGs(row.total_collected)}{closed?' · '+(row.status==='returned'?'Devuelto':'Cancelado'):settled?' · Pagado':paid>0?' · Recibido '+formatGs(paid):''}</small>
+        </div>
+        <div className="register-flex-actions">
+          <FlexibleSale saleId={row.id} label="Editar pedido" onSaved={saved}/>
+          {!closed && row.status!=='delivered_paid' && <FlexibleSale saleId={row.id} label={settled?'Revisar entrega':'Cobrar pedido'} className="primary-button"
+            mode="collect" defaults={{action:settled?'deliver':'collect',financial_account_id:row.payment_method==='cash'?accountId:undefined}}
+            onSaved={saved}/>}
+        </div>
+      </div>
+    })}
+  </section>
+}
+
+export function AdminOrderSearch({initialOrder,onSaved,accountId}) {
+  const [query,search]=useState(initialOrder || '')
+  return <section className="ax-panel register-order-search">
+    <h2>Cobrar pedido</h2>
+    <label>Buscá por número de pedido o nombre del cliente
+      <input type="search" value={query} maxLength={100} autoComplete="off" placeholder="Ej. PED-000288"
+        onChange={e=>search(e.target.value)}/>
+    </label>
+    <AdminOrderResults term={query.trim()} onSaved={onSaved} accountId={accountId}/>
+  </section>
+}
+
+export function PickupQueue({session, input, disabled, choose, admin, initialOrder, onSaved, accountId}) {
   const [orders, setOrders]=useState(null)
   const [error, fail]=useState('')
   const [refresh, reload]=useState(0)
   const [loading, wait]=useState(true)
-  const [query, search]=useState('')
+  const [query, search]=useState(admin ? initialOrder || '' : '')
   const [onlyResale, filter]=useState(false)
   const [matches, match]=useState(null)
   const term=query.trim()
@@ -53,7 +122,8 @@ export function PickupQueue({session, input, disabled, choose}) {
   },[phone,term,session,orders])
 
   const result=phone && matches?.term===term ? matches : null
-  const rows=filterPickups(orders||[],term,result?.numbers,onlyResale)
+  const filtered=filterPickups(orders||[],term,result?.numbers,onlyResale)
+  const rows=admin && term && !phone && !onlyResale ? filtered.filter(row=>row.action==='collect') : filtered
   const resaleCount=orders?.filter(row=>row.kind==='RE').length
   const canChoose=row=>row.action==='collect' && !disabled && !loading
   function submit(e) {
@@ -74,16 +144,18 @@ export function PickupQueue({session, input, disabled, choose}) {
       <label><Search size={17}/>
         <input ref={input} type="search" value={query} disabled={disabled} maxLength={100}
           aria-label="Filtrar por cliente, revendedor, producto, pedido o celular"
-          placeholder="Filtrar pedidos (opcional)" autoComplete="off"
+          placeholder={admin?'Buscar retiro, delivery o venta por número o nombre':'Filtrar pedidos (opcional)'} autoComplete="off"
           onChange={e=>{search(e.target.value);match(null)}}/>
       </label>
       <button type="button" aria-pressed={onlyResale} disabled={disabled}
         onClick={()=>filter(!onlyResale)}>Solo reventa {orders && '· '+resaleCount}</button>
     </form>
+    {admin && term && !phone && !onlyResale && !disabled && <AdminOrderResults term={term} onSaved={onSaved}
+      accountId={accountId} skipNumbers={new Set(rows.map(row=>String(row.number)))}/>}
     {error ? <p role="alert">{error}</p> : !orders ? <p role="status">Cargando pedidos…</p> :
       !orders.length ? <div className="register-empty" role="status"><ShoppingBag size={28}/>
         <strong>No hay pedidos pendientes de retiro.</strong><span>Los pedidos para pasar a buscar van a aparecer acá.</span>
-      </div> : !rows.length ? <p role="status">{phone&&!result?'Buscando por celular…':result?.error||'No hay coincidencias.'}
+      </div> : !rows.length ? <p role="status">{phone&&!result?'Buscando por celular…':result?.error||(admin?'Sin retiros pendientes de cobro.':'No hay coincidencias.')}
         {' '}<button type="button" onClick={()=>{search('');match(null);filter(false)}}>Ver todos</button></p> :
       <ul aria-label="Pedidos pendientes de retiro">
         {rows.map(row=>{
@@ -96,11 +168,13 @@ export function PickupQueue({session, input, disabled, choose}) {
             </span>
             <span className="pq-product">{row.product}</span>
             <span className="pq-action"><b>{formatGs(row.amount)}</b>
-              {blocked ? <small>{row.action==='prepaid'?'Pago anticipado · No cobrar':'Revisar cobro en Ventas'}</small> :
+              {blocked ? <small>{row.action==='prepaid'?'Pago anticipado · No cobrar':admin?'Revisar saldo':'Revisar cobro en Ventas'}</small> :
                 <span>Ver pedido <ChevronRight size={16}/></span>}
             </span>
           </>
-          return <li key={row.number}>{blocked ? <div className="pq-row">{info}</div> :
+          return <li key={row.number}>{blocked && admin ? <button type="button" className="pq-row" disabled={disabled}
+            onClick={()=>{filter(false);search(saleCode({sale_number:row.number}))}}>{info}</button> :
+            blocked ? <div className="pq-row">{info}</div> :
             <button type="button" className="pq-row" disabled={!canChoose(row)} onClick={()=>choose(row.number)}>{info}</button>}</li>
         })}
       </ul>}

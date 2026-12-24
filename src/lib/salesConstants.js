@@ -4,6 +4,7 @@ export const SALE_STATUSES = [
   'preparing',
   'out_for_delivery',
   'delivered_paid',
+  'delivered_pending',
   'cancelled',
   'failed_delivery',
   'returned'
@@ -15,12 +16,24 @@ export const SALE_STATUS_LABELS = {
   preparing: 'Preparando pedido',
   out_for_delivery: 'Pedido en camino',
   delivered_paid: 'Entregado y cobrado',
+  delivered_pending: 'Entregado · saldo pendiente',
   cancelled: 'Cancelado',
   failed_delivery: 'Entrega fallida',
   returned: 'Devuelto'
 }
 
-export const COMMISSION_ESTIMATED_STATUSES = ['confirmed', 'preparing', 'out_for_delivery']
+export function flexStatusLabels(sale) {
+  if (!sale?.flex_commercial) return []
+  return [
+    { pending: 'Pendiente', confirmed: 'Confirmado', sold: 'Vendido', cancelled: 'Cancelado' }[sale.flex_commercial],
+    { unprepared: 'Sin preparar', prepared: 'Preparado', assigned: 'Asignado', in_transit: 'En camino',
+      delivered: 'Entregado', returned: 'Devuelto' }[sale.flex_logistics],
+    { pending: 'Pendiente de pago', partial: 'Pago parcial', paid: 'Pagado', refunded: 'Reembolsado',
+      credit: 'Saldo a favor' }[sale.flex_financial],
+  ].filter(Boolean)
+}
+
+export const COMMISSION_ESTIMATED_STATUSES = ['confirmed', 'preparing', 'out_for_delivery', 'delivered_pending']
 export const COMMISSION_CONFIRMED_STATUS = 'delivered_paid'
 
 export const PAYMENT_METHOD_LABELS = {

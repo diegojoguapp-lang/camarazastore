@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  adminCanAssign,
   arrivalMessage,
+  assignmentNotice,
   atLeast,
+  cashDue,
   code,
   compatible,
   contactState,
   coordinates,
   deliverySlotAvailable,
+  done,
   iso,
   mapLegs,
   mapsUrl,
@@ -17,6 +21,7 @@ import {
   reconcile,
   suggestedHours,
   staffDeliveryCharge,
+  status,
   wa,
 } from '../src/logistics/model.js'
 
@@ -37,6 +42,35 @@ const job = {
   total: 170000,
   map: 'https://maps.app.goo.gl/ejemplo',
 }
+
+test('Administración puede asignar fuera de hora con aviso, sin tocar rutas cerradas ni pedidos finalizados', () => {
+  const expired = { ...job, departure: at('09:00'), finish: at('13:00') }
+  assert.equal(compatible(expired, route, at('17:00')), false)
+  assert.equal(adminCanAssign(expired, route), true)
+  assert.match(assignmentNotice(expired, route, at('17:00')), /horario del pedido ya pasó/)
+  assert.equal(assignmentNotice(job, route, at('11:00')), '')
+  assert.equal(adminCanAssign(job, { ...route, closed: at('17:00') }), false)
+  assert.equal(adminCanAssign(job, { ...route, started: at('14:02') }), false)
+  assert.equal(adminCanAssign({ ...job, day: '2026-12-20' }, route), false)
+  for (const state of ['delivered_paid', 'delivered_pending', 'cancelled', 'returned']) {
+    assert.equal(done({ state }), true)
+    assert.equal(adminCanAssign({ ...job, state }, route), false)
+  }
+})
+
+test('Un pago local y una transferencia se descuentan una sola vez del efectivo de reparto', () => {
+  const paid = { ...job, credited: true, adminCollected: 30000, state: 'delivered_paid' }
+  const pending = { ...job, transfer: 0, state: 'delivered_pending' }
+  assert.equal(cashDue(paid), 90000)
+  assert.equal(reconcile(route, [paid, pending]).expected, 170000)
+  assert.equal(reconcile(route, [paid, pending]).pending, 0)
+  assert.deepEqual(status(pending, route, at('16:00')), ['amber', 'Entregado · Falta cobrar'])
+  const local = { ...job, items: [], transfer: 0, adminCollected: job.total, tender: 200000 }
+  assert.match(arrivalMessage(local), /ya está pagado/)
+  assert.equal(cashDue(local), 0)
+  assert.equal(reconcile(route, [local]).change, 0)
+  assert.equal(reconcile(route, [{ ...local, state: 'delivered_paid' }]).expected, 80000)
+})
 
 test('Hoy se puede guardar sin franja aunque ambos turnos estén cerrados o completos', () => {
   const zone = { days: { [day]: { am: 0, pm: 0 } } }

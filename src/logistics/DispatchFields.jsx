@@ -63,10 +63,10 @@ export function Schedule({f,opts,change,express=false,refNumber}){
  <External href={link}>Consultar horario por WhatsApp</External><small>Consultar no reserva el turno.</small></details>}
  </div>
 }
-export function References({value='',change}){
+export function References({value='',change,required=true}){
  const list=(value||'').split('\n')
  return <fieldset className="lg-stack"><legend>Referencias para llegar</legend>{list.map((line,i)=><div className="cz-ref" key={i}>
- <input aria-label={'Referencia '+(i+1)} required value={line} maxLength={350} placeholder={i?'Enfrente hay un colectivo':'Portón negro'} onChange={e=>{list[i]=e.target.value;change(list.join('\n'))}}/>
+ <input aria-label={'Referencia '+(i+1)} required={required} value={line} maxLength={350} placeholder={i?'Enfrente hay un colectivo':'Portón negro'} onChange={e=>{list[i]=e.target.value;change(list.join('\n'))}}/>
  {i>0&&<button type="button" aria-label="Subir referencia" onClick={()=>{list.splice(i,1);list.splice(i-1,0,line);change(list.join('\n'))}}>↑</button>}
  {list.length>1&&<button type="button" aria-label="Quitar referencia" onClick={()=>change(list.filter((_,n)=>n!==i).join('\n'))}>×</button>}</div>)}
  <button type="button" disabled={!list.at(-1).trim()||value.length>=350} onClick={()=>change(value+'\n')}>+ Otra referencia</button>

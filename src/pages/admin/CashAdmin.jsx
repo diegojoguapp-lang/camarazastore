@@ -8,6 +8,9 @@ import { formatDatePy } from '../../lib/dateUtils'
 import { GuaraniInput } from '../../components/GuaraniInput'
 import { FullscreenButton } from '../../components/FullscreenButton'
 import { RegisterTerminal, ShiftTransfers } from '../RegisterSales'
+import { AdminOrderSearch } from '../RegisterOrders'
+import { FlexibleSale } from '../../components/FlexibleSale'
+import { saleCode } from '../../lib/businessOperations'
 
 const emptyForm = { financial_account_id: '', counted_balance: '', register_difference: false, notes: '' }
 
@@ -74,12 +77,18 @@ export function CashAdmin({ operatorId }) {
     if (ownTurn) {
       setParams({ venta: openSession.id })
     } else if (openSession) {
-      setMessage('Este turno pertenece a otro operador. Para vender, usá un turno abierto con tu usuario.')
+      setMessage('El mostrador usa el turno de otro operador. Podés usar «+ Venta rápida» o «Cobrar pedido» con tu usuario.')
     } else {
       setParams({ venta: 'nueva', ...(params.has('pedido') ? { pedido:params.get('pedido') } : {}) })
       setMessage('Elegí la caja e ingresá el efectivo inicial para empezar la venta.')
       openingAccount.current?.focus()
     }
+  }
+
+  function saved(result) {
+    setError('')
+    setMessage(saleCode({sale_number:result.number}) + ' guardado.' + (result.invoice_warning?' La factura quedó pendiente.':''))
+    return load()
   }
 
   const submitClose = async (event) => {
@@ -107,13 +116,15 @@ export function CashAdmin({ operatorId }) {
     return <Navigate replace to={'?venta=' + openSession.id} />
   }
   if (ownTurn && (params.get('venta') === openSession.id || params.get('pedido'))) {
-    return <RegisterTerminal key={openSession.id} turn={{ id: openSession.id, account: openSession.account?.name, order: params.get('pedido') }}
+    return <RegisterTerminal admin key={openSession.id} turn={{ id: openSession.id, account: openSession.account?.name, accountId:openSession.financial_account_id, order: params.get('pedido') }}
       onRefresh={load} onBack={() => setParams({ caja: openSession.id }, { replace: true })} />
   }
   return (
     <div className="admin-page ax-page register-shift cam-workspace">
       <AdminPageHeader eyebrow="Finanzas" title={`Turnos de caja · ${formatDatePy(businessDate())}`} actions={<>
-        <button type="button" className="primary-button pos-new-sale" disabled={loading} onClick={startSale}>Vender en mostrador</button>
+        <FlexibleSale label="+ Venta rápida" className="primary-button pos-new-sale" onSaved={saved}
+          defaults={ownTurn ? {financial_account_id:openSession.financial_account_id} : {}}/>
+        <button type="button" className="secondary-button" disabled={loading} onClick={startSale}>Vender en mostrador</button>
         <FullscreenButton/><Link className="secondary-button" to="/admin">Volver al panel</Link>
       </>}/>
       {openSessions.length > 1 && <label>Turno de caja
@@ -125,6 +136,9 @@ export function CashAdmin({ operatorId }) {
       </label>}
       {error && <div className="error-box">{error}</div>}
       {message && <div className="toast">{message}</div>}
+      {!ownTurn && <p className="register-admin-warning">Sin turno propio podés registrar ventas y cobros. Los movimientos que necesiten revisión quedarán pendientes de regularización.</p>}
+      <AdminOrderSearch key={params.get('pedido')} initialOrder={params.get('pedido')} onSaved={saved}
+        accountId={ownTurn ? openSession.financial_account_id : undefined}/>
 
       <div className="ax-metric-grid">
         <AdminMetric label="Estado" value={openSession ? 'Abierta' : 'Cerrada'} featured />

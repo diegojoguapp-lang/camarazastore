@@ -36,12 +36,12 @@ export async function getDailyOperations(date) {
   for (let offset = 0; ; offset += 200) {
     const { data, error } = await supabase.from('sales').select(`id,sale_number,operation_date,status,created_at,customer_contacted_at,delivery_schedule,financial_income_movement_id,amount_received,payment_timing,
       customer_name_snapshot,customer_phone_snapshot,delivery_city,fulfillment_type,sale_type,is_wholesale,product_name_snapshot,
-      cancellation_reason,cancellation_note,cancelled_at,
+      cancellation_reason,cancellation_note,cancelled_at,flex_commercial,flex_logistics,flex_financial,flex_warnings,
       product_sale_price,delivery_charged,total_collected,payment_method,financial_account_id,cash_tendered_amount,register_origin,register_transfer_amount,
       customer:customers(full_name,phone),account:financial_accounts(name),reseller:profiles(full_name,reseller_code),
       product:products(main_image_url),
       items:sale_items(id,sort_order,quantity,product_name_snapshot,unit_sale_price,line_subtotal,product:products(main_image_url))`)
-      .eq('operation_date', date).in('status', ['confirmed', 'preparing', 'out_for_delivery', 'delivered_paid', 'cancelled'])
+      .eq('operation_date', date)
       .order('created_at').order('id').range(offset, offset + 199)
     if (error) throw operationError(error)
     for (const sale of data) rows.push({ ...sale, items: [...(sale.items || [])].sort((a, b) => a.sort_order - b.sort_order) })

@@ -6,6 +6,7 @@ export const ORDER_STATUS_META = {
   preparing: { label: 'Preparando pedido', tone: 'preparing' },
   out_for_delivery: { label: 'Entrega en curso', tone: 'delivery' },
   delivered_paid: { label: 'Entregado y cobrado', tone: 'success' },
+  delivered_pending: { label: 'Entregado · saldo pendiente', tone: 'warning' },
   cancelled: { label: 'Cancelado', tone: 'danger' },
   failed_delivery: { label: 'Entrega fallida', tone: 'danger' },
   returned: { label: 'Devuelto', tone: 'returned' }

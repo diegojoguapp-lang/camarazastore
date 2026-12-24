@@ -3,7 +3,9 @@ import { NewRoute } from './Routes'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { businessDate } from '../lib/operationDates'
-import { cityLabel, code, compact, compatible, done, iso, money, range, running, clock, mapsUrl, dayLabel, suggestedHours, wa } from './model'
+import { cityLabel, code, compact, adminCanAssign, assignmentNotice, scheduleNotice, done, iso, money, range, running, clock, mapsUrl, dayLabel, suggestedHours, wa } from './model'
+import { FlexibleSale } from '../components/FlexibleSale'
+import { ActionButton } from './ActionButton'
 import { External, MapField, Money, Scan } from './ui'
 import { Label } from './Label'
 import { NoteAction, Stop } from './Stop'
@@ -39,15 +41,23 @@ function Schedule({ j, b, act }) {
   const sum = Number(j.total) - Number(j.fee) + Number(f.fee)
   const shipping = f.service === 'shipping'
   const express = f.service === 'express'
+  const departure = iso(f.day, f.start)
+  const finish = iso(f.day, f.end)
+  const warning = [
+    scheduleNotice({ departure, finish }, b.data.now),
+    (!f.city.trim() || !f.phone.trim() || (!shipping && (!f.map || !f.reference.trim()))) && 'Quedan datos de entrega por completar.',
+    j.loaded && 'Se liberará el paquete cargado en la ruta anterior.',
+  ].filter(Boolean).join(' ')
   async function submit(e) {
     e.preventDefault()
     const target = e.currentTarget.closest('details')
     if (
       await act(express && j.managed ? 'quote' : 'schedule', {
         ...f,
-        departure: iso(f.day, f.start),
-        finish: iso(f.day, f.end),
-        transfer: shipping ? sum : f.transfer || 0,
+        departure,
+        finish,
+        adminOverride: true,
+        transfer: shipping ? sum - Number(j.adminCollected || 0) : f.transfer || 0,
         tender: shipping ? '' : f.tender,
         map: shipping ? '' : f.map,
       })
@@ -73,14 +83,14 @@ function Schedule({ j, b, act }) {
           </select>
         </label>
         <div className="lg-two">
-          {field('phone', 'WhatsApp', true, 'tel')}
-          {field('city', 'Ciudad')}
+          {field('phone', 'WhatsApp', false, 'tel')}
+          {field('city', 'Ciudad', false)}
         </div>
         {!shipping && (
           <>
             {field('district', 'Barrio', false)}
-            <References value={f.reference} change={reference=>set({...f,reference})}/>
-            <MapField value={f.map} onChange={(v) => change('map', v)} />
+            <References required={false} value={f.reference} change={reference=>set({...f,reference})}/>
+            <MapField required={false} value={f.map} onChange={(v) => change('map', v)} />
           </>
         )}
         {field('day', shipping ? 'Día del despacho' : 'Día de entrega', true, 'date')}
@@ -98,7 +108,7 @@ function Schedule({ j, b, act }) {
             </button>
           </div>
         )}
-        {zone && !shipping && !j.credited && (
+        {zone && !shipping && !j.credited && !j.adminCollected && (
           <button type="button" onClick={() => change('fee', zone.price)}>
             Usar tarifa {zone.zone} · {money(zone.price)}
           </button>
@@ -107,7 +117,7 @@ function Schedule({ j, b, act }) {
           label="Envío final (Gs.)"
           required
           value={f.fee}
-          disabled={j.credited}
+          disabled={j.credited || !!j.adminCollected}
           onChange={(v) => change('fee', v)}
         />
         <strong>Total {money(sum)}</strong>
@@ -115,11 +125,11 @@ function Schedule({ j, b, act }) {
           <>
             <Money
               label="Por transferencia (Gs.)"
-              disabled={j.credited}
+              disabled={j.credited || !!j.adminCollected}
               value={f.transfer}
               onChange={(v) => change('transfer', v)}
             />
-            {!j.credited && (
+            {!j.credited && !j.adminCollected && (
               <div className="lg-row">
                 <button type="button" onClick={() => change('transfer', 0)}>
                   Solo efectivo
@@ -129,7 +139,7 @@ function Schedule({ j, b, act }) {
                 </button>
               </div>
             )}
-            {sum > f.transfer && (
+            {sum > f.transfer && !j.adminCollected && (
               <Money
                 label="Paga en efectivo con (opcional)"
                 value={f.tender}
@@ -143,9 +153,9 @@ function Schedule({ j, b, act }) {
           {shipping ? 'Requiere transferencia por el total. ' : ''}Al guardar se libera la ruta anterior y hay
           que volver a confirmar la entrega.
         </small>
-        <button disabled={!shipping && !mapsUrl(f.map)} className="primary">
+        <ActionButton warning={warning} disabled={!shipping && !!f.map && !mapsUrl(f.map)} className="primary">
           {express ? 'Guardar propuesta' : 'Programar envío'}
-        </button>
+        </ActionButton>
       </form>
     </details>
   )
@@ -175,25 +185,34 @@ function Pack({ j, act }) {
           {checked[i.id] || 0} de {i.qty} · {i.name}
         </label>
       ))}
-      <button disabled={!complete} className="primary" onClick={() => act('pack', { checked })}>
-        Marcar paquete listo
-      </button>
+      <ActionButton
+        warning={[
+          !complete && 'Falta verificar algunas unidades.',
+          (!j.managed || !j.accepted) && 'Falta completar el envío.',
+          j.hold && 'El pedido seguirá en pausa.',
+        ].filter(Boolean).join(' ')}
+        className="primary"
+        onClick={() => act('pack', { checked, adminOverride: true })}
+      >
+        Marcar como preparado
+      </ActionButton>
     </section>
   )
 }
 export function Assignment({ j, b, act }) {
   const [created, setCreated] = useState('')
   const rows = b.data.routes.filter((r) =>
-    compatible(j, r, b.data.now) &&
+    adminCanAssign(j, r) &&
     (j.route === r.id || b.data.jobs.filter((job) => job.route === r.id).length < r.capacity),
   )
   const r = b.data.routes.find((r) => r.id === j.route)
-  const selected = rows.find((row) => row.id === created) || r
+  const selected = rows.find((row) => row.id === (created || j.route))
   const past = j.day < businessDate(b.data.now) || Date.parse(j.finish) <= Date.parse(b.data.now)
   return (
     <div className="lg-stack">
       <h3>Asignar repartidor</h3>
-      {!j.departure && !past && <small>Al asignar el pedido se usará el horario de la ruta. También podés definir la hora por separado.</small>}
+      {past && <small className="lg-alert amber">El turno ya pasó. Podés asignar un repartidor sin reprogramar.</small>}
+      {!j.departure && <small>Al asignar el pedido se usará el horario de la ruta. También podés definir la hora por separado.</small>}
       {r && (
         <strong>
           Ruta {r.code} · {r.name} · Parada {j.position}
@@ -202,17 +221,16 @@ export function Assignment({ j, b, act }) {
       {rows.length > 0 ? (
         <form
           className="lg-row"
-          key={selected?.id || 'sin-ruta'}
           onSubmit={(e) => {
             e.preventDefault()
             const route = e.currentTarget.elements.route.value
             if (route === j.route) return b.setError('El pedido ya está asignado a esa ruta.')
-            act('assign', { route }, 'Repartidor asignado').then((ok) => {
+            act('assign', { route, adminOverride: true }, 'Repartidor asignado').then((ok) => {
               if (ok) setCreated('')
             })
           }}
         >
-          <select className="lg-grow" required name="route" aria-label="Ruta" defaultValue={selected?.id || ''}>
+          <select className="lg-grow" required name="route" aria-label="Ruta" value={selected?.id || ''} onChange={e => setCreated(e.target.value)}>
             <option value="">Elegir ruta</option>
             {rows.map((a) => (
               <option key={a.id} value={a.id}>
@@ -220,18 +238,18 @@ export function Assignment({ j, b, act }) {
               </option>
             ))}
           </select>
-          <button>Asignar</button>
+          <ActionButton disabled={!selected || selected.id === j.route} warning={selected?.id !== j.route && assignmentNotice(j, selected, b.data.now)}>Asignar</ActionButton>
         </form>
       ) : (
-        !r && <small>{past ? 'El turno ya pasó. Reprogramá la entrega antes de asignarla.' : 'Todavía no hay rutas compatibles para esta entrega.'}</small>
+        !r && <small>Todavía no hay rutas disponibles para esta fecha.</small>
       )}
-      {!past && <NewRoute key={j.departure} b={b} day={j.day} stop={j} select={setCreated} />}
+      <NewRoute key={j.day + j.departure} b={b} day={j.day} stop={j} select={setCreated} />
       {r && (
         <form
           className="lg-row"
           onSubmit={(e) => {
             e.preventDefault()
-            act('eta', { eta: iso(j.day, e.currentTarget.elements.eta.value) })
+            act('eta', { eta: iso(j.day, e.currentTarget.elements.eta.value), adminOverride: true })
           }}
         >
           <label className="lg-grow">
@@ -247,8 +265,20 @@ export function Assignment({ j, b, act }) {
 export function AdminStop({ j, b }) {
   const r = b.data.routes.find((a) => a.id === j.route)
   const local = !done(j) && !running(j)
+  const prepaid = Number(j.adminCollected || 0) + (j.credited ? Number(j.transfer) : 0) >= Number(j.total)
   return (
-    <Stop j={j} r={r} b={b} admin>
+    <Stop j={j} r={r} b={b} admin actions={
+      <div className="lg-row">
+        <FlexibleSale saleId={j.id} label="Editar pedido" onSaved={b.refresh} />
+        {!done(j) && (
+          <FlexibleSale saleId={j.id} mode="collect" defaults={{action:'deliver'}} label="Marcar entregado" className="primary" onSaved={b.refresh} />
+        )}
+        {((!done(j) && !prepaid) || j.state === 'delivered_pending') && (
+          <FlexibleSale saleId={j.id} mode="collect" defaults={{action:done(j) ? 'collect' : 'both'}}
+            label={done(j) ? 'Cobrar saldo' : 'Cobrar y entregar'} onSaved={b.refresh} />
+        )}
+      </div>
+    }>
       {(act) => (
         <>
           {j.failed && !j.returned && !done(j) && (
@@ -297,13 +327,13 @@ export function AdminStop({ j, b }) {
                   >
                     Enviar cotización por WhatsApp
                   </External>
-                  <button onClick={() => act('accept')}>El cliente aceptó el horario y el total</button>
+                  <ActionButton warning={scheduleNotice(j, b.data.now)} onClick={() => act('accept', {adminOverride:true})}>El cliente aceptó el horario y el total</ActionButton>
                 </div>
               )}
-              {j.managed && !j.hold && j.accepted && j.type !== 'shipping' && !j.loaded && (
+              {['delivery','express'].includes(j.type) && (
                 <Assignment {...{ j, b, act }} />
               )}
-              {j.managed && j.accepted && !j.hold && !j.packaged && <Pack {...{ j, act }} />}
+              {!j.packaged && <Pack {...{ j, act }} />}
               {j.packaged && <Label {...{ j, r }} />}
               {j.type === 'shipping' && j.packaged && j.credited && (
                 <form
@@ -328,8 +358,8 @@ export function AdminStop({ j, b }) {
                   <button className="primary">Registrar despacho</button>
                 </form>
               )}
-              {!j.loaded && <Schedule key={j.updated} {...{ j, b, act }} />}
-              {!j.loaded&&!j.credited&&!j.income&&(
+              <Schedule key={j.updated} {...{ j, b, act }} />
+              {!j.flex&&!j.loaded&&!j.credited&&!j.income&&!j.adminCollected&&(
                 <details><summary>Cancelar pedido</summary>
                   <form className="lg-stack" onSubmit={e=>{e.preventDefault();const fields=new FormData(e.currentTarget)
                    if(fields.get('number').trim().toUpperCase()!==code(j.number))return b.setError('El número de pedido no coincide.')
@@ -338,7 +368,7 @@ export function AdminStop({ j, b }) {
                   <label>Motivo<input name="why" required maxLength={300} placeholder="Ej. Prueba antigua"/></label>
                   <button>Cancelar pedido y liberar reservas</button></form></details>
               )}
-              {j.credited && j.hold && (
+              {!j.flex && j.credited && j.hold && (
                 <NoteAction
                   title="Registrar reintegro y cancelar"
                   act={act}

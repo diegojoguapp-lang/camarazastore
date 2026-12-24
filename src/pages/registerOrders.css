@@ -1,4 +1,14 @@
 @media screen {
+  .register-admin-warning { padding:10px 12px; margin:6px 0; background:#fff5cd; color:#705117; border-radius:8px; font-size:14px; line-height:1.4; }
+  .register-flex-actions { display:flex; flex-wrap:wrap; gap:8px; }
+  .pos-payment .register-flex-actions > button { flex:1 1 auto; font-size:14px; }
+  .register-order-search label { display:grid; gap:5px; }
+  .register-order-search input { width:100%; max-width:570px; }
+  .register-order-search .register-any-order { max-height:300px; overflow:auto; }
+  .register-any-order h4 { margin:12px 0; }
+  .register-any-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 0; border-top:1px solid var(--cam-line); }
+  .register-any-row > div:first-child { display:grid; gap:4px; flex:1 1 270px; overflow-wrap:anywhere; }
+  .register-any-row small { color:var(--cam-muted); font-size:14px; }
   .cashier-workspace.pos-terminal .pos-columns.pos-browse { grid-template-columns:minmax(0,1fr); }
   .cashier-workspace .pos-browse > section:has(.pickup-queue) { position:static; }
   .pq-heading, .pq-heading button, .pq-tools label, .pq-action span, .rs-person, .rs-reminder {

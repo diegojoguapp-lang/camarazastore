@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useManagedDelivery } from '../../logistics/useManagedDelivery'
+import { FlexibleSale } from '../../components/FlexibleSale'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowUpRight, CheckCircle2, CircleX, MessageCircle, Store, Truck } from 'lucide-react'
 import { canCollectPickup } from '../../lib/businessOperations'
@@ -7,7 +8,7 @@ import { customerName, customerPhone, groups, matchesGroup, orderAmounts, orderC
 import { CancellationSummary, CancelOrderDialog } from './DailyCancellation'
 import { formatDatePy } from '../../lib/dateUtils'
 import { customerWhatsApp, orderCode } from '../../lib/operationDates'
-import { fulfillmentTypeLabel, paymentMethodLabel } from '../../lib/salesConstants'
+import { flexStatusLabels, fulfillmentTypeLabel, paymentMethodLabel } from '../../lib/salesConstants'
 import { formatGs, getDisplayImageUrl, imageFallback } from '../../lib/utils'
 
 export const orderTime = sale => formatDatePy(sale.created_at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -109,19 +110,20 @@ function OrderCharges({ sale, account }) {
   </>
 }
 
-export function DailyOrderDetail({ sale, back, act, disabled, saving }) {
+export function DailyOrderDetail({ sale, back, act, disabled, saving, onSaved }) {
   const managed = useManagedDelivery(sale)
   const [panel, setPanel] = useState('')
   const contact = customerWhatsApp(customerPhone(sale))
   const pickup = sale.fulfillment_type === 'pickup'
   const cancelled = sale.status === 'cancelled'
-  const done = sale.status === 'delivered_paid'
+  const done = sale.flex_commercial ? sale.flex_logistics==='delivered' && ['paid','credit'].includes(sale.flex_financial) : sale.status === 'delivered_paid'
   const route = sale.status === 'out_for_delivery'
   const { due } = orderAmounts(sale)
   const account = sale.account?.name || (sale.payment_method ? paymentMethodLabel(sale.payment_method) : 'Por definir')
   const to = '/admin/ventas/' + sale.id
   const close = () => setPanel('')
-  const confirmLabel = due ? 'Confirmar entrega y cobro' : 'Confirmar entrega'
+  const action = sale.flex_logistics==='delivered' ? 'collect' : due ? 'both' : 'deliver'
+  const confirmLabel = action==='collect'?'Cobrar saldo':due?'Cobrar y entregar':'Registrar entrega'
   return <aside className="day-detail" aria-label="Detalle del pedido" onKeyDown={e => {
     if (e.key === 'Escape' && panel !== 'cancel' && !disabled) { if (panel) close(); else back() }
   }}>
@@ -130,6 +132,14 @@ export function DailyOrderDetail({ sale, back, act, disabled, saving }) {
       <h2><Link to={to} state={{ fromOperations: true }}>{orderCode(sale)} <ArrowUpRight /></Link></h2>
       <OrderBadge sale={sale} />
     </div>
+    {sale.flex_commercial && <small>{flexStatusLabels(sale).join(' · ')}</small>}
+    {!!sale.flex_warnings?.length && <div className="day-notice" role="status">{sale.flex_warnings.join(' · ')}</div>}
+    {!disabled && <div className="day-buttons">
+      <FlexibleSale saleId={sale.id} label="Editar pedido" onSaved={onSaved}/>
+      {!cancelled && !done && sale.flex_logistics!=='returned' &&
+        <FlexibleSale saleId={sale.id} label={confirmLabel} mode="collect" className="day-primary"
+          defaults={{action}} onSaved={onSaved}/>}
+    </div>}
     <div className="day-client">
       <div><strong>{customerName(sale)}</strong><small>{customerPhone(sale) || 'Sin celular'}</small></div>
       {!managed && !cancelled && contact && <button className="day-wa" aria-expanded={panel === 'chat'} onClick={() => setPanel(panel === 'chat' ? '' : 'chat')} disabled={saving}>
@@ -146,21 +156,9 @@ export function DailyOrderDetail({ sale, back, act, disabled, saving }) {
       </div>
     </div>
     <OrderCharges sale={sale} account={account} />
-    {panel === 'confirm' ? <section className="day-block">
-      <h3>{confirmLabel}</h3>
-      {due ? <><ChargeLine label="Saldo">{formatGs(due)}</ChargeLine>
-        <ChargeLine label="Recibido en">{account}</ChargeLine>
-        <Link className="day-text-link" to={to} state={{ fromOperations: true }}>Cambiar medio de cobro en el pedido</Link></>
-        : <p>Este pedido ya está cobrado. Solo falta registrar la entrega.</p>}
-      <div className="day-buttons">
-        <button autoFocus onClick={close} disabled={saving}>Volver</button>
-        <button className="day-primary day-finish" disabled={disabled} onClick={() => act({ p_next_status: 'delivered_paid' })}>
-          {saving ? 'Guardando…' : 'Confirmar y entregar'}
-        </button>
-      </div>
-    </section> : panel !== 'chat' && <div className="day-actions">
+    {panel !== 'chat' && <div className="day-actions">
       {!pickup && !done && !cancelled && <Link className="day-link day-primary" to={'/admin/logistica?pedido='+sale.id}><Truck/> Gestionar en Logística</Link>}
-      {!managed && sale.status === 'confirmed' && <label className="op-contact">
+      {!managed && !sale.flex_commercial && sale.status === 'confirmed' && <label className="op-contact">
         <input type="checkbox" checked={Boolean(sale.customer_contacted_at)} disabled={disabled}
           onChange={e => act({ p_contacted: e.target.checked })} /> Cliente contactado
       </label>}
@@ -169,13 +167,12 @@ export function DailyOrderDetail({ sale, back, act, disabled, saving }) {
         <Link className="day-link day-text-link" to={to} state={{ fromOperations: true }}>Gestionar devolución en Ventas <ArrowUpRight /></Link>
       </> : cancelled ? <CancellationSummary sale={sale}/> : canCollectPickup(sale) ?
         <Link className="day-link day-primary" to={'/admin/caja?pedido=' + sale.sale_number}><Store /> Cobrar en Caja</Link>
-        : route ? <button className="day-primary op-next" disabled={disabled} onClick={() => setPanel('confirm')}><CheckCircle2 /> {confirmLabel}</button>
-        : !pickup && sale.status === 'confirmed' ?
+        : route || sale.flex_commercial ? null : !pickup && sale.status === 'confirmed' ?
           <button className="day-primary op-next" disabled={disabled} onClick={() => act({ p_next_status: 'out_for_delivery' })}>
             <Truck /> {saving ? 'Guardando…' : 'Enviar a reparto'}
           </button>
           : <Link className="day-link day-primary" to={to} state={{ fromOperations: true }}>Gestionar en el pedido <ArrowUpRight /></Link>}
-      {!managed && matchesGroup(sale, 'pending') && <button className="day-cancel" aria-haspopup="dialog"
+      {!managed && !sale.flex_commercial && matchesGroup(sale, 'pending') && <button className="day-cancel" aria-haspopup="dialog"
         disabled={disabled} onClick={()=>setPanel('cancel')}><CircleX/> Cancelar pedido</button>}
     </div>}
     {panel === 'cancel' && <CancelOrderDialog sale={sale} act={act} close={close} saving={saving}/>}

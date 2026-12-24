@@ -82,9 +82,9 @@ function normalizeSale(row) {
   const items = [...(row.items || [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
   return {
     ...row,
-    customer_display_name: row.customer?.full_name || row.customer_name_snapshot || '',
-    customer_display_phone: row.customer?.phone || row.customer_phone_snapshot || '',
-    customer_display_city: row.customer?.city || row.delivery_city || '',
+    customer_display_name: (row.flex_commercial ? row.customer_name_snapshot : row.customer?.full_name || row.customer_name_snapshot) || '',
+    customer_display_phone: (row.flex_commercial ? row.customer_phone_snapshot : row.customer?.phone || row.customer_phone_snapshot) || '',
+    customer_display_city: (row.flex_commercial ? row.delivery_city : row.customer?.city || row.delivery_city) || '',
     items
   }
 }

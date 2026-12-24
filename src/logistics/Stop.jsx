@@ -22,12 +22,16 @@ import {
 } from './model'
 import { Contents, External, History, Money, Scan } from './ui'
 
-export function Contact({ j, r, b, act }) {
+import { ActionButton } from './ActionButton'
+
+// El control de horario sigue vigente para el repartidor.
+export function Contact({ j, r, b, act, admin = false }) {
   const [open, setOpen] = useState(false)
   const [via, setVia] = useState('WhatsApp')
   const [tone, label] = contactState(j, r, b.data.now)
   const time = r?.departure || j.departure
   const limit = j.type !== 'shipping' && time && new Date(Date.parse(time) - 3600000)
+  const late = !!limit && limit.getTime() < Date.parse(b.data.now)
   const person = j.operator||last(j, 'confirm')?.name
   const phone=j.recipientPhone||j.phone
   return (
@@ -82,14 +86,15 @@ export function Contact({ j, r, b, act }) {
                       <div className="lg-message">{message(j)}</div>
                       <External href={wa(phone, message(j))}>Escribir por WhatsApp para coordinar</External>
                       <small>Después de enviar el mensaje, volvé acá para registrarlo.</small>
-                      <button
-                        disabled={!wa(phone, '') || (!!limit && limit.getTime() < Date.parse(b.data.now))}
+                      <ActionButton
+                        warning={admin && late && 'El aviso está fuera de plazo. Podés registrar el mensaje ya enviado.'}
+                        disabled={!admin && (!wa(phone, '') || late)}
                         className="primary"
-                        onClick={() => act('sent')}
+                        onClick={() => act('sent', { adminOverride: admin })}
                       >
                         Ya envié el mensaje
-                      </button>
-                      {tone === 'red' && <p className="lg-alert red">Pedí otro turno antes de salir.</p>}
+                      </ActionButton>
+                      {!admin && tone === 'red' && <p className="lg-alert red">Pedí otro turno antes de salir.</p>}
                     </>
                   ) : (
                     <>
@@ -101,9 +106,9 @@ export function Contact({ j, r, b, act }) {
                           <option>Llamada</option>
                         </select>
                       </label>
-                      <button className="primary" onClick={() => act('confirm', { via })}>
+                      <ActionButton warning={admin && Date.parse(j.finish) <= Date.parse(b.data.now) && 'El horario ya pasó.'} className="primary" onClick={() => act('confirm', { via, adminOverride: admin })}>
                         Confirmar que el cliente puede recibir
-                      </button>
+                      </ActionButton>
                     </>
                   )}
                 </>
@@ -195,7 +200,8 @@ function Deliver({ j, act, b, onComplete }) {
   return (
     <>
       {early && <p className="lg-alert amber">El horario de entrega comienza a las {clock(j.departure)}.</p>}
-      {!needsBank(j) && !early && (
+      {(j.adminCollected > 0 || j.stockReview) && <p className="lg-alert amber">Administración debe completar esta entrega. Avisá al local.</p>}
+      {!j.adminCollected && !j.stockReview && !needsBank(j) && !early && (
         <form className="lg-soft lg-stack" onSubmit={submit}>
           {cash > 0 ? (
             <>
@@ -285,7 +291,7 @@ export function NoteAction({ title, action, act, description, submit }) {
     </details>
   )
 }
-export function Stop({ j, r, b, admin = false, onComplete, children }) {
+export function Stop({ j, r, b, admin = false, actions, onComplete, children }) {
   const act = (action, data = {}, msg) => b.act(action, { id: j.id, updated: j.updated, ...data }, msg)
   const cash = cashDue(j)
   const active = !done(j) && j.managed
@@ -299,6 +305,7 @@ export function Stop({ j, r, b, admin = false, onComplete, children }) {
           {j.eta && ' · Llegada ' + clock(j.eta)}
         </small>
         <h2>{j.name}</h2>
+        {actions}
         <p>{[j.district, cityLabel(j.city), j.phone].filter(Boolean).join(' · ')}</p>
         {j.recipient && <p>Recibe {j.recipient}</p>}
         {j.reference?.split('\n').map((line,index)=><label key={index} className="cz-check"><input type="checkbox" disabled={admin||done(j)||!!r?.closed} checked={!!j.referenceChecks?.[index]} onChange={e=>act('check_ref',{index,done:e.target.checked},'Referencia actualizada')}/>{line}</label>)}
@@ -314,13 +321,15 @@ export function Stop({ j, r, b, admin = false, onComplete, children }) {
         )}
         {j.guide_url && <External href={j.guide_url}>Ver guía</External>}
       </div>
-      {!done(j) && <Contact {...{ j, r, b, act }} />}
+      {!done(j) && <Contact {...{ j, r, b, act, admin }} />}
       {j.issue && !done(j) && (
         <div className="lg-alert red">
           {j.issue} {j.returned ? '· Recibido en el local' : j.failed ? '· Pendiente de devolución' : ''}
         </div>
       )}
       <Contents j={j} />
+      {j.adminCollected > 0 && <p className="lg-alert green">Cobrado en el local · {money(j.adminCollected)}</p>}
+      {j.state === 'delivered_pending' && <p className="lg-alert amber">Entregado · Saldo pendiente en administración</p>}
       {cash > 0 && (!done(j) || j.state === 'delivered_paid') && (
         <div className="lg-between lg-block">
           <strong>{done(j) ? 'Efectivo' : 'A cobrar en efectivo'}</strong>
@@ -332,7 +341,8 @@ export function Stop({ j, r, b, admin = false, onComplete, children }) {
           )}
         </div>
       )}
-      {active && !j.hold && j.accepted && <Payment {...{ j, act, b, admin }} />}
+      {active && admin && j.flex && needsBank(j) && <small className="lg-alert amber">Verificá la transferencia y registrala desde «Editar pedido».</small>}
+      {active && !(admin && j.flex) && !j.adminCollected && !j.hold && j.accepted && <Payment {...{ j, act, b, admin }} />}
       {local && !j.hold && r && j.packaged && !j.loaded && (
         <div className="lg-soft lg-stack">
           <strong>Verificar paquete</strong>

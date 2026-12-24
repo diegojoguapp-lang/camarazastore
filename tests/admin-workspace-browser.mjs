@@ -83,6 +83,16 @@ export const supabase = { ...operations, from(name) {
     return builder
   }}
 }, async rpc(name,args) {
+  if(name==='pos_lookup_order' && Number(args.p_order)===1) return {data:{number:1,customer:'Cliente QA',amount:160000,ordered:new Date().toISOString(),delivery:0,waiting:true,revision:'r1',lines:[{name:'Avion QA',qty:1,price:160000,subtotal:160000}]}}
+  if(name==='admin_flexible_sale') return {data:{today:todayPY,
+    accounts:[{id:'a1',account_type:'cash',name:'Efectivo'},{id:'a2',account_type:'bank',name:'Banco'}],cash_id:'a1',bank_id:'a2',
+    products:[{id:'p1',name:'Avion QA',retail_price:160000,available:0}],
+    sale:args.p_id?{id:args.p_id,sale_number:1,commercial:'confirmed',logistics:'unprepared',financial:'pending',paid:0,payment_method:'cash',
+      items:[{product_id:'p1',quantity:1,unit_sale_price:160000,product_name_snapshot:'Avion QA'}]}:null}}
+  if(name==='admin_save_flexible_sale'){window.savedFlex=args;return {data:args.p_body.override?{id:'s0',number:1,balance:0}:{confirm:['Sin preparar']}}}
+  if(name==='delivery_board')return {data:{}}
+  if(name==='dispatch_options')return {data:{now:todayPY+'T08:00:00-03:00',zones:[{city:'Luque',zone:1,price:15000}]}}
+  if(name==='pos_find_with_photo' && args.p_term==='Avion')return {data:[{product_id:'p1',name:'Avion QA',code:'123',price:160000,available:0}]}
   if(location.pathname==='/admin/finanzas' && name==='get_financial_account_balances'){
     return {data:[
       {id:'a1',name:'Efectivo',account_type:'cash',is_cash_account:true,is_active:true,current_balance:10550000},
@@ -263,7 +273,7 @@ const server = await createServer({configFile:false, envDir:false, cacheDir:'nod
         .replace('financial_movements:[]', 'financial_movements:[],admin_movement_details:'+JSON.stringify(sampleMovements))
         .replace('const tables={sales:rows', "const tables={products:[{id:'bb000000-0000-0000-0000-000000000002',name:'Producto de prueba',internal_status:'active',admin_details:{publish_to_retail:true,retail_price:50000}}],sales:rows")
         .replace("operation_date:day", "operation_date:day,created_at:day+'T14:30:00Z'")
-        .replace('cash_sessions:[]', "cash_sessions:[{id:'turn-qa',status:'open',opened_by:'r1',account:{name:'Efectivo'}}]")
+        .replace('cash_sessions:[]', "cash_sessions:sessionStorage.getItem('qa-noturn')?[]:[{id:'turn-qa',status:'open',opened_by:'r1',account:{name:'Efectivo'}}]")
     if (id==='\0qa-business') return business
   }
 },react()],server:{host:'127.0.0.1',port:0}})
@@ -331,6 +341,104 @@ try {
     await send('Input.dispatchKeyEvent',{type:'keyDown',key,modifiers,windowsVirtualKeyCode:key==='Escape'?27:undefined})
     await send('Input.dispatchKeyEvent',{type:'keyUp',key,modifiers,windowsVirtualKeyCode:key==='Escape'?27:undefined})
   }
+  const btn=text=>evaluate('Array.from(document.querySelectorAll("button")).find(e=>e.innerText.includes('+JSON.stringify(text)+')).click()')
+  const fit=async (label,width)=>{const [actual,windowSize]=await evaluate("[document.documentElement.scrollWidth,innerWidth]");assert.ok(actual<=windowSize+1,label+' at '+width+' scroll width '+actual)}
+  for(const width of [1366,390,320]){
+    await send('Emulation.setDeviceMetricsOverride',{width,height:862,deviceScaleFactor:1,mobile:width<700})
+    await open('/admin/caja?pedido=1')
+    await until("document.querySelector('.pickup-lines') && document.querySelector('.pos-payment button.primary-button')")
+    await fit('Caja',width)
+    await btn('Cobrar sin entregar')
+    await until("document.querySelector('.fxs-submit button')?.innerText.includes('Cobrar sin entregar')")
+    await click('.fxs-head button')
+    await btn('Editar pedido')
+    await until("document.querySelector('.fxs-submit button')?.innerText.includes('Guardar cambios')")
+    await click('.fxs-head button')
+    await btn('Registrar pago parcial')
+    await until("document.querySelector('.fxs-submit b')?.innerText==='0 Gs.'")
+    await click('.fxs-head button')
+    await btn('Entregar sin cobrar')
+    await until("document.querySelector('.fxs-submit button')?.innerText.includes('Entregar sin cobrar')")
+    await click('.fxs-head button')
+    await evaluate("(()=>{const el=document.querySelector('.pos-payment select');el.value='transfer';el.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    await until("document.querySelector('.pos-transfer-fields')")
+    await type('.pos-transfer-fields input[maxlength]','Cliente QA')
+    await click('.pos-payment button.primary-button')
+    await until("document.querySelector('.fxs-submit button')")
+    await click('.fxs-submit button')
+    await until("document.querySelector('.fxs-error')?.innerText.includes('transferencia')")
+    assert.equal(await evaluate('Boolean(window.savedFlex)'),false)
+    await click('.fxs-head button')
+    await click('.pos-bank-check input')
+    await click('.pos-payment button.primary-button')
+    await until("document.querySelector('.fxs-submit button')?.innerText.includes('Cobrar y entregar')")
+    await click('.fxs-submit button')
+    await until("document.querySelector('.fxs-submit button')?.innerText.includes('Continuar igualmente')")
+    const body=await evaluate('window.savedFlex.p_body')
+    assert.equal(body.method,'transfer')
+    assert.equal(body.amount,160000)
+    assert.equal(body.transferConfirmed,true)
+    assert.equal(body.action,'both')
+    assert.equal(body.id,'s0')
+    await click('.fxs-submit button')
+    await until("document.querySelector('.pos-notice')?.innerText.includes('guardado')")
+    await btn('Venta de mostrador')
+    await until("document.querySelector('.pos-scan')")
+    await type('.pos-scan input','Avion')
+    await until("document.querySelector('.register-results button')")
+    await click('.register-results button')
+    await until("document.querySelector('.pos-payment .register-admin-warning')")
+    await click('.pos-payment button.primary-button')
+    await until("document.querySelector('.fxs-submit b')?.innerText.includes('160.000')")
+    await type('.fxs input[type=date]','2026-12-15')
+    await click('.fxs-submit button')
+    await until("document.querySelector('.fxs-submit button')?.innerText.includes('Continuar igualmente')")
+    const earlier=await evaluate('window.savedFlex')
+    assert.equal(earlier.p_body.id,null)
+    assert.equal(earlier.p_body.day,'2026-12-15')
+    assert.equal(earlier.p_body.items[0].product_id,'p1')
+    await click('.fxs-submit button')
+    await until("!document.querySelector('.fxs') && !document.querySelector('.rs-cart tbody tr')")
+    assert.equal(await evaluate('window.savedFlex.p_key'),earlier.p_key)
+    assert.equal(await evaluate('window.savedFlex.p_body.override'),true)
+    await evaluate("sessionStorage.setItem('qa-noturn','x');localStorage.removeItem('camaraza.pos.turn-qa')")
+    await open('/admin/caja?pedido=1')
+    await until("document.querySelector('.register-order-search .register-any-row')")
+    await fit('No turn',width)
+    await btn('+ Venta rápida')
+    await until("document.querySelector('.fxs-search input')")
+    await click('.fxs-head button')
+    await click('.register-order-search .register-any-row button.primary-button')
+    await until("document.querySelector('.fxs-submit button')")
+    await click('.fxs-head button')
+    await evaluate("sessionStorage.removeItem('qa-noturn')")
+    await open('/admin/ventas')
+    await until("document.querySelector('.sales-workspace tbody button[aria-haspopup]')")
+    await fit('Ventas',width)
+    await click('.sales-workspace tbody button[aria-haspopup]')
+    await until("document.querySelector('.fxs-submit button')")
+    await click('.fxs-head button')
+    await open('/admin/operacion')
+    await until("document.querySelector('.op-order') && document.querySelector('.day-heading button[aria-haspopup]')")
+    await fit('Operacion',width)
+    await click('.op-order')
+    await until("document.querySelector('.day-detail button[aria-haspopup]')")
+    await fit('Detalle',width)
+    await click('.day-detail button[aria-haspopup]')
+    await until("document.querySelector('.fxs-submit button')")
+    await click('.fxs-head button')
+    console.log('Caja flexible, transferencia verificada, ventas sin stock ni turno, edición y operación diaria a '+width+'px.')
+  }
+  await send('Emulation.setDeviceMetricsOverride',{width:1366,height:860,deviceScaleFactor:1,mobile:false})
+  await evaluate("sessionStorage.setItem('qa-role','cashier')")
+  await open('/admin/caja?pedido=1')
+  await until("document.querySelector('.pickup-lines') && document.querySelector('.pos-payment button.primary-button')?.disabled")
+  assert.ok(await evaluate("document.querySelector('.register-hint').textContent.includes('preparado')"))
+  assert.equal(await evaluate("document.body.innerText.includes('Editar pedido') || document.body.innerText.includes('+ Venta rápida')"),false)
+  await evaluate("sessionStorage.removeItem('qa-role');localStorage.removeItem('camaraza.pos.turn-qa')")
+  assert.deepEqual(errors,[])
+  console.log('Los cajeros sin rol de administración mantienen sus restricciones.')
+  if (!process.argv.includes('--flex')) {
   for (const width of [320,390,768,1366]) {
     await send('Emulation.setDeviceMetricsOverride',{width,height:860,deviceScaleFactor:1,mobile:width<700})
     await open('/admin/ganancias')
@@ -665,7 +773,7 @@ try {
   await open('/admin/ventas')
   await until("document.querySelectorAll('.sales-workspace tbody tr').length === 3")
   assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.sales-workspace th'), th => th.innerText)"),
-    ['Pedido','Cliente y producto','Entrega','Cobro','Total'])
+    ['Pedido','Cliente y producto','Entrega','Cobro','Total','Acciones'])
   assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"))
   assert.match(await evaluate("document.querySelector('.sales-workspace .desk-cell small').textContent"), /11:30/)
   await type('.desk-search input', 'drone')
@@ -693,7 +801,9 @@ try {
   await click('.web-heading button')
   const customer = '.web-order .ax-sale-form > section:nth-of-type(2)'
   const product = '.web-order .ax-add-product-row input'
+  const noInvoice=()=>evaluate("(()=>{const sel=document.querySelector('.web-order select:has(option[value=no])');sel.value='no';sel.dispatchEvent(new Event('change',{bubbles:true}))})()")
   const confirmOrder = async () => {
+    await noInvoice()
     await click('.web-order .ax-form-footer .primary-button')
     await until("document.querySelector('.web-order dialog[open] .primary-button')")
     assert.ok(await evaluate("!document.querySelector('.web-order dialog').innerText.includes('Ganancia operativa')"))
@@ -749,6 +859,7 @@ try {
     await evaluate("sessionStorage.setItem('qa-role'," + JSON.stringify(role) + ")")
     await open('/admin/caja')
     await until("document.querySelector('.pos-terminal .pos-scan input')")
+    assert.equal(await evaluate("document.body.innerText.includes('+ Venta rápida')"),role==='admin')
     assert.equal(await evaluate("Boolean(document.querySelector('.cz-admin-sidebar,.admin-sidebar'))"), false)
     await click('.register-switch button:nth-child(3)')
     await type('.register-seller input','Andrea')
@@ -813,6 +924,7 @@ try {
       await type(customer+' .form-grid label:nth-child(5) input','Envíos QA')
       await type(customer+' input[inputmode=numeric]','15000')
       await evaluate("(() => { const el=document.querySelector('.web-order .ax-sale-form > section:last-of-type select'); el.value='transfer'; el.dispatchEvent(new Event('change',{bubbles:true})) })()")
+      await type('.web-order .ax-sale-form > section:last-of-type input[maxlength="120"]','Titular de prueba')
       await confirmOrder()
       await until("document.querySelector('.web-confirmation')?.innerText.includes('Encomienda')")
       assert.ok(await evaluate("!document.querySelector('.web-confirmation a.primary-button')"))
@@ -838,10 +950,13 @@ try {
       await chooseSeller()
       await type(customer+' input','Delivery QA')
       await type(customer+' input[type=tel]','0981000000')
-      await type(customer+' .form-grid label:nth-child(3) input','Luque')
+      await evaluate("(()=>{const sel=document.querySelector('.web-order select:has(option[value=Luque])');sel.value='Luque';sel.dispatchEvent(new Event('change',{bubbles:true}))})()")
+      await type(customer+' .cz-dispatch input[maxlength="100"]','Barrio de prueba')
+      await type(customer+' input[type=url]','https://www.google.com/maps?q=-25.26,-57.49')
+      await type(customer+' input[aria-label="Referencia 1"]','Frente al parque')
       await type(customer+' input[inputmode=numeric]','10000')
       await addToy()
-      await click('.web-order .ax-sale-form > section:nth-of-type(5) .ax-quick-filters button:last-child')
+      await click(customer+' .cz-dispatch .lg-row button:nth-child(2)')
       await click('.web-order .desk-disclosure summary')
       await evaluate("(() => {const el=document.querySelector('.web-order .desk-disclosure textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(el,'Portón azul');el.dispatchEvent(new Event('input',{bubbles:true}))})()")
       await click('.web-order .checkbox-label input')
@@ -865,6 +980,7 @@ try {
       await press('Enter')
       await until("document.querySelector('.ax-sale-item-line input[type=number]')?.value==='2'")
       await type('.ax-sale-item-line input[inputmode=numeric]','40000')
+      await noInvoice()
       await click('.ax-form-footer .primary-button')
       await until("document.querySelector('.web-order [role=alert]')?.innerText.includes('menor a la base')")
       await type('.ax-sale-item-line input[inputmode=numeric]','60000')
@@ -918,6 +1034,7 @@ try {
   console.log('Retiro por celular, ticket, movimiento y navegación de Ventas verificados.')
   console.log('Caja para cajero y administrador, acceso restringido, foto, efectivo y consulta web verificados.');
   console.log('Admin: dashboard, datos, teclado, menú móvil y filtro verificados a 320/390/768/1366 px. Capturas: '+profile)
+  }
 } finally {
   ws?.close()
   browser.kill()

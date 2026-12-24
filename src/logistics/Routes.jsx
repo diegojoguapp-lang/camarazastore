@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUp, ArrowDown, ChevronRight, MapPin, Plus } from 'lucide-react'
-import { businessDate, shiftDate } from '../lib/operationDates'
+import { businessDate } from '../lib/operationDates'
+import { ActionButton } from './ActionButton'
 import {
   byRoute,
   cashDue,
   cityLabel,
   clock,
   code,
-  compatible,
+  adminCanAssign,
+  assignmentNotice,
+  scheduleNotice,
   coordinates,
   dayLabel,
   done,
@@ -217,7 +220,7 @@ function CloseRoute({ r, jobs, act, b }) {
                 Recibí y conté el efectivo de la ruta.
               </label>
               <button className="primary" disabled={count !== t.expected}>
-                {r.started ? 'Confirmar rendición' : 'Cerrar ruta vacía y devolver fondo'}
+                {r.started || jobs.length ? 'Confirmar rendición' : 'Cerrar ruta vacía y devolver fondo'}
               </button>
             </form>
           )}
@@ -231,15 +234,14 @@ export function NewRoute({ b, day, select, stop }) {
   const [times, setTimes] = useState(() =>
     stop?.departure ? [clock(stop.departure), clock(stop.finish)] : suggestedHours(day, b.data.now),
   )
-  const today = businessDate(b.data.now)
+  const hours = { departure: iso(date, times[0]), finish: iso(date, times[1]) }
   const drivers = b.data.drivers.filter((d) => d.active)
   async function submit(e) {
     e.preventDefault()
     const form = e.currentTarget
     const details = form.closest('details')
-    const hours = { departure: iso(date, times[0]), finish: iso(date, times[1]) }
-    if (stop && !compatible(stop, hours, b.data.now)) {
-      b.setError('Elegí una ruta que coincida con el turno del pedido y deje tiempo para avisar al cliente.')
+    if (Date.parse(hours.finish) <= Date.parse(hours.departure)) {
+      b.setError('La hora de fin debe ser posterior a la salida.')
       return
     }
     const res = await b.act(
@@ -247,6 +249,7 @@ export function NewRoute({ b, day, select, stop }) {
       {
         ...Object.fromEntries(new FormData(form)),
         ...hours,
+        adminOverride: true,
       },
       stop ? 'Ruta creada. Revisá el repartidor y tocá Asignar.' : 'Ruta creada',
     )
@@ -288,8 +291,6 @@ export function NewRoute({ b, day, select, stop }) {
             <input
               type="date"
               required
-              min={today}
-              max={shiftDate(today, 30)}
               value={date}
               readOnly={!!stop}
               onChange={(e) => {
@@ -324,8 +325,7 @@ export function NewRoute({ b, day, select, stop }) {
             </label>
           ))}
         </div>
-        <small>Dejá al menos una hora para coordinar antes de la salida.</small>
-        <button className="primary">Guardar ruta</button>
+        <ActionButton className="primary" warning={scheduleNotice(hours, b.data.now)}>Guardar ruta</ActionButton>
       </form>
     </details>
   )
@@ -333,7 +333,7 @@ export function NewRoute({ b, day, select, stop }) {
 function Manifest({ r, b, open, settlement }) {
   const [funds, setFunds] = useState('')
   const jobs = byRoute(b.data.jobs, r)
-  const loose = b.data.jobs.filter((j) => !j.route && compatible(j, r, b.data.now))
+  const loose = b.data.jobs.filter((j) => !j.route && adminCanAssign(j, r))
   const act = (action, data = {}) => b.act(action, { route: r.id, updated: r.updated, ...data })
   const expected = total(
     jobs.filter((j) => !done(j)),
@@ -402,12 +402,13 @@ function Manifest({ r, b, open, settlement }) {
                       {code(j.number)} · {range(j)}
                     </small>
                   </div>
-                  <button
+                  <ActionButton
+                    warning={assignmentNotice(j, r, b.data.now)}
                     disabled={jobs.length >= r.capacity}
-                    onClick={() => b.act('assign', { id: j.id, updated: j.updated, route: r.id })}
+                    onClick={() => b.act('assign', { id: j.id, updated: j.updated, route: r.id, adminOverride: true })}
                   >
                     Asignar
-                  </button>
+                  </ActionButton>
                 </div>
               ))}
               {!loose.length && <small>Revisá las fechas, horarios y pedidos sin programar en Entregas.</small>}

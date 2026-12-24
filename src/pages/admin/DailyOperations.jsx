@@ -5,6 +5,7 @@ import {
   CircleDollarSign, PackageCheck, Plus, ReceiptText, RefreshCw, Search, SearchX, X
 } from 'lucide-react'
 import { getDailyOperations, operationRpc } from '../../lib/operationApi'
+import { FlexibleSale } from '../../components/FlexibleSale'
 import { updateSaleStatus } from '../../lib/adminSalesApi'
 import { businessDate, orderCode, shiftDate } from '../../lib/operationDates'
 import { customerName, dayTotals, filterOrders, groups, matchesGroup, orderAmounts } from '../../lib/dailyOrders'
@@ -156,6 +157,12 @@ export function DailyOperations() {
     return invalidate
   }, [load, invalidate])
 
+  function saved(result) {
+    changeView({selected:result.id,group:'all',inspect:false})
+    setMessage(orderCode({sale_number:result.number}) + ' guardado.' + (result.invoice_warning?' La factura quedó pendiente.':''))
+    return load()
+  }
+
   async function act(args, onError) {
     if (pending.current || loading || !current) return
     pending.current = true
@@ -198,7 +205,8 @@ export function DailyOperations() {
       <h1>{day === today ? 'Operación de hoy' : 'Operación diaria'}</h1>
       {day !== today && <button className="day-today" onClick={() => changeDate(today)} disabled={busy}>Hoy</button>}
       <DayPicker day={day} change={changeDate} disabled={busy} />
-      <Link className="day-primary day-link" to="/admin/ventas/nueva"><Plus /> Crear pedido</Link>
+      {!busy && <FlexibleSale label="+ Venta rápida" className="day-primary" defaults={{operation_date:day}} onSaved={saved}/>}
+      <Link className="day-link" to="/admin/ventas/nueva"><Plus /> Crear pedido</Link>
     </div>
     {showData && <DaySummary totals={totals} />}
     {message && <div className="day-notice" role="status">{message}
@@ -237,7 +245,7 @@ export function DailyOperations() {
           {rows.length ? <button onClick={clear}>Ver todos</button> : day !== today && <button onClick={() => changeDate(today)}>Volver a hoy</button>}
         </div>}
       </section>
-      {current && <DailyOrderDetail key={current.id + ':' + revision} sale={current} back={back} act={act} disabled={busy || loading} saving={busy} />}
+      {current && <DailyOrderDetail key={current.id + ':' + revision} sale={current} back={back} act={act} disabled={busy || loading} saving={busy} onSaved={saved} />}
     </div>
   </div>
 }

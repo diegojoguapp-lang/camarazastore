@@ -29,9 +29,10 @@ export const service = {
   transportadora: 'Encomienda',
   pickup: 'Retiro',
 }
-export const done = (j) => ['delivered_paid', 'cancelled', 'returned'].includes(j.state)
+export const delivered = (j) => ['delivered_paid', 'delivered_pending'].includes(j.state)
+export const done = (j) => delivered(j) || ['cancelled', 'returned'].includes(j.state)
 export const running = (j) => j.state === 'out_for_delivery'
-export const cashDue = (j) => Math.max(0, Number(j.total) - Number(j.transfer))
+export const cashDue = (j) => Math.max(0, Number(j.total) - Number(j.transfer || 0) - Number(j.adminCollected || 0))
 export const byRoute = (jobs, r) => jobs.filter((j) => j.route === r.id).sort((a, b) => a.position - b.position)
 export const last = (j, kind) => j.history?.filter((h) => h.kind === kind).at(-1)
 export const needsBank = (j) => !done(j) && j.transfer > 0 && !j.credited
@@ -75,6 +76,7 @@ export function contactState(j, r, now) {
   return minutes <= 90 ? ['amber', 'Avisar ahora'] : ['gray', 'Por coordinar']
 }
 export function status(j, r, now) {
+  if (j.state === 'delivered_pending') return ['amber', 'Entregado · Falta cobrar']
   if (done(j))
     return j.state === 'delivered_paid'
       ? ['green', 'Entregado y cobrado']
@@ -103,7 +105,7 @@ export function reconcile(r, jobs) {
     pending: jobs.filter((j) => !done(j)).length,
     change: total(
       jobs.filter((j) => !done(j)),
-      (j) => Math.max(0, j.tender - cashDue(j)),
+      (j) => cashDue(j) > 0 ? Math.max(0, j.tender - cashDue(j)) : 0,
     ),
   }
 }
@@ -125,6 +127,33 @@ export function compatible(j, r, now) {
     Date.parse(r.departure) - Date.parse(j.sent || now) >= 3600000
   )
 }
+
+// El administrador puede registrar una salida a destiempo. El repartidor sigue
+// usando las validaciones normales y nunca se altera una ruta cerrada.
+export function adminCanAssign(j, r) {
+  return !r.closed && !r.started && !running(j) && !done(j) &&
+    ['delivery', 'express'].includes(j.type) && businessDate(r.departure) === j.day &&
+    Date.parse(r.finish) > Date.parse(r.departure)
+}
+
+export function scheduleNotice(r, now) {
+  if (Date.parse(r.finish) <= Date.parse(now)) return 'El turno ya pasó.'
+  if (Date.parse(r.departure) - Date.parse(now) < 3600000) return 'Ya pasó el plazo de aviso al cliente.'
+  return ''
+}
+
+export function assignmentNotice(j, r, now) {
+  if (!r) return ''
+  return [
+    scheduleNotice(r, j.sent || now) || (Date.parse(r.finish) <= Date.parse(now) ? 'La ruta ya venció.' : ''),
+    Date.parse(j.finish) <= Date.parse(now) ? 'El horario del pedido ya pasó.' :
+      Date.parse(r.departure) >= Date.parse(j.finish) || Date.parse(r.finish) <= Date.parse(j.departure)
+        ? 'La ruta queda fuera del horario acordado.' : '',
+    !j.managed ? 'Falta completar el envío.' : !j.accepted ? 'El envío todavía no fue aceptado.' : '',
+    j.hold && 'Se levantará la pausa.',
+    j.loaded && 'Habrá que verificar de nuevo el paquete.',
+  ].filter(Boolean).join(' ')
+}
 export function wa(phone, msg) {
   const digits = String(phone || '').replace(/\D/g, '')
   const link = customerWhatsApp(phone) || (/^[1-9]\d{7,14}$/.test(digits) ? 'https://wa.me/' + digits : null)
@@ -134,11 +163,11 @@ export function message(j) {
   const when =
     j.type === 'shipping'
       ? 'el despacho por encomienda del ' + dayLabel(j.day)
-      : 'la entrega del ' + dayLabel(j.day) + (j.departure ? ' entre las ' + range(j) : '') + ' en ' + cityLabel(j.city)
+      : 'la entrega del ' + dayLabel(j.day) + (j.departure ? ' entre las ' + range(j) : '') + (j.city ? ' en ' + cityLabel(j.city) : '')
   const due = cashDue(j)
   return (
     '¡Hola, ' +
-    (j.recipient || j.name) +
+    (j.recipient || j.name || '') +
     '! Somos de Camaraza Store. Queremos confirmar ' +
     when +
     ' para tu pedido ' +
@@ -146,13 +175,15 @@ export function message(j) {
     '.\nTotal ' +
     money(j.total) +
     '. ' +
+    (j.adminCollected > 0 ? 'Ya abonaste al local ' + money(j.adminCollected) + '. ' : '') +
     (due ? 'En efectivo ' + money(due) + '. ' : '') +
     (j.transfer
       ? 'Transferencia ' + money(j.transfer) + (j.credited ? ' acreditada. ' : ', a verificar. ')
       : '') +
     (j.type === 'shipping'
       ? '¿Nos confirmás los datos para enviar?'
-      : (j.departure ? '¿Podés recibir en ese horario?' : '¿En qué horario podrías recibir?') + ' ¿Es correcta esta ubicación?\n' + j.map)
+      : (j.departure ? '¿Podés recibir en ese horario?' : '¿En qué horario podrías recibir?') +
+        (j.map ? ' ¿Es correcta esta ubicación?\n' + j.map : ' ¿Nos enviás tu ubicación?'))
   )
 }
 
@@ -223,8 +254,9 @@ export function mapLegs(jobs) {
 export function arrivalMessage(j){
  const cash=cashDue(j)
  const payment=[]
- if(j.state==='delivered_paid'||(j.credited&&!cash))payment.push('Tu pedido ya está pagado. No tenés que abonar nada al recibir.')
+ if(j.state==='delivered_paid'||(!cash&&!needsBank(j)&&(j.credited||j.adminCollected>0)))payment.push('Tu pedido ya está pagado. No tenés que abonar nada al recibir.')
  else {
+   if(j.adminCollected>0)payment.push('Ya abonaste al local '+money(j.adminCollected)+'.')
    if(j.transfer>0)payment.push(j.credited?'Transferencia acreditada de '+money(j.transfer):'El pago es por transferencia de '+money(j.transfer)+' Estamos pendientes de confirmar la acreditación.')
    if(cash)payment.push('Abonás '+money(cash)+' en efectivo al recibir.')
  }

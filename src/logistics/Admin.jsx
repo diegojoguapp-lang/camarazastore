@@ -12,6 +12,7 @@ import {
   compact,
   contactState,
   dayLabel,
+  delivered,
   done,
   last,
   money,
@@ -24,6 +25,7 @@ import {
 import { Feedback, Money, Refresh, Sheet, useBoard } from './ui'
 import { Row, Routes } from './Routes'
 import { AdminStop } from './AdminStop'
+import { FlexibleSale } from '../components/FlexibleSale'
 
 const tabs = [
   'Entregas',
@@ -39,7 +41,7 @@ const tabs = [
   'Resultados',
 ]
 function stage(j) {
-  if (done(j)) return j.state === 'delivered_paid' ? 4 : 6
+  if (done(j)) return delivered(j) ? 4 : 6
   if (j.hold || j.failed) return 5
   if (running(j)) return 3
   if (j.packaged) return 2
@@ -55,6 +57,7 @@ const titles = [
   'Cancelados o devueltos',
 ]
 function attention(j, b) {
+  if (j.state === 'delivered_pending') return 'Falta cobrar'
   if (done(j)) return ''
   if (j.failed || j.hold) return j.issue || 'En espera'
   if (needsBank(j) && (running(j) || last(j, 'ask_bank') || j.type === 'shipping'))
@@ -260,7 +263,7 @@ function Desk({ tab, b, open, go, day }) {
     )
   const dates = jobs.filter((j) => j.day === day)
   const toSchedule = j => j.day === day && j.managed && j.type === 'delivery' && !j.departure && !done(j)
-  const waiting=active.filter(j=>j.managed&&j.accepted&&!j.hold&&!j.route&&!running(j)&&j.type!=='shipping'&&match(j))
+  const waiting=active.filter(j=>!j.route&&!running(j)&&['delivery','express'].includes(j.type)&&match(j))
   const requests=b.data.proposals.filter(q=>q.state==='pending')
   const main = tab === 'Entregas'
   const rows = jobs
@@ -280,7 +283,7 @@ function Desk({ tab, b, open, go, day }) {
             ? j.type === 'shipping' || j.type === 'transportadora'
             : tab === 'Incidencias'
               ? j.failed || j.hold || j.history.some((h) => h.kind === 'issue')
-              : j.managed && j.accepted && !j.hold && !j.packaged && !done(j) && !running(j),
+              : !j.packaged && !done(j) && !running(j),
     )
   const alerts = rows
     .filter((j) => attention(j, b))
@@ -292,7 +295,12 @@ function Desk({ tab, b, open, go, day }) {
       {waiting.map(j=><div key={j.id} className="lg-between lg-block"><span>{code(j.number)} · {j.name} · {dayLabel(j.day)} · {j.departure ? clock(j.departure) : 'Horario por coordinar'}</span><button onClick={()=>open(j.id)}>Asignar repartidor</button></div>)}
       <button onClick={()=>go('Planificar rutas')}>Crear ruta</button></details>}
       {tab==='Preparación'&&b.data.pickupQueue.filter(p=>!p.ready&&compact(p.name+code(p.number)).includes(compact(search))).map(p=><div key={p.id} className="lg-box lg-stack"><strong>{code(p.number)} · {p.name} · {dayLabel(p.day)}</strong><small>{p.personal?'Retiro del revendedor':'Retiro en Caja'}</small>
-      {p.lines?.map((l,i)=><span key={i}>{l}</span>)}<button onClick={()=>window.confirm('¿Paquete listo para retirar en Caja?')&&b.act('ready_pickup',{id:p.id},'Preparado para Caja')}>Marcar preparado</button></div>)}
+      {p.lines?.map((l,i)=><span key={i}>{l}</span>)}
+      <div className="lg-row">
+        <FlexibleSale saleId={p.id} label="Editar pedido" onSaved={b.refresh}/>
+        <FlexibleSale saleId={p.id} mode="collect" label="Cobrar o entregar" onSaved={b.refresh}/>
+        <button onClick={()=>window.confirm('¿Paquete listo para retirar en Caja?')&&b.act('ready_pickup',{id:p.id},'Preparado para Caja')}>Marcar preparado</button>
+      </div></div>)}
       {main && (
         <div className="lg-stats">
           {titles.slice(0, 6).map((name, i) => (
@@ -459,7 +467,8 @@ export function Dispatch() {
             />
           )}
           <Refresh b={b} />
-          <button className="primary" onClick={() => go('Planificar rutas')}>
+          <FlexibleSale className="primary" label="+ Venta rápida" onSaved={b.refresh} />
+          <button onClick={() => go('Planificar rutas')}>
             Planificar rutas <ArrowRight size={16} />
           </button>
         </div>

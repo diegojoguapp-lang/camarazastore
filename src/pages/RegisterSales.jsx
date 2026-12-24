@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { TicketTools } from './RegisterReceipt'
 import { BillingDialog } from '../components/Billing'
+import { FlexibleSale } from '../components/FlexibleSale'
+import { supabase } from '../lib/supabase'
 import { FullscreenButton } from '../components/FullscreenButton'
 import { formatGs } from '../lib/utils'
 import { saleCode } from '../lib/businessOperations'
@@ -75,7 +77,7 @@ function ProductPhoto({ item }) {
     : <PhotoIcon aria-hidden="true" size={21} />}</span>
 }
 
-export function RegisterTerminal({ turn, onRefresh, onBack }) {
+export function RegisterTerminal({ turn, onRefresh, onBack, admin=false }) {
   const [locked, setLocked] = useState(false)
   const navigate = useNavigate()
   return <div className="cashier-workspace pos-terminal cam-workspace">
@@ -85,7 +87,7 @@ export function RegisterTerminal({ turn, onRefresh, onBack }) {
         onClick={()=>navigate('/ventas-web?reventa=1')}>Ventas web</button>
         <FullscreenButton /><button type="button" disabled={locked} onClick={onBack}>Ver turno</button></div>
     </header>
-    <RegisterSales key={turn.id} turn={turn} onRefresh={onRefresh} onLock={setLocked} />
+    <RegisterSales key={turn.id} turn={turn} admin={admin} onRefresh={onRefresh} onLock={setLocked} />
   </div>
 }
 
@@ -93,18 +95,22 @@ export function ClosedReceipts() {
   return <div className="pos-sale"><TicketTools/></div>
 }
 
-function PickupDetail({ order, units, disabled, remove }) {
+function PickupDetail({ order, units, disabled, remove, admin, onEdited }) {
   return <div className="pickup-detail">
     <div className="pickup-header">
       <div>
         <strong>{saleCode({sale_number:order.number})}</strong>
         <span>{order.customer || 'Cliente'} · {formatDateTimePy(order.ordered)}</span>
-        {order.waiting&&<strong>Sin preparar. Esperá que el local confirme el paquete.</strong>}
+        {order.waiting && (admin ? <p className="register-admin-warning">Sin preparar. Podés cobrar o entregar ahora y dejar constancia del paso omitido.</p>
+          : <strong>Sin preparar. Esperá que el local confirme el paquete.</strong>)}
       {order.personal&&<strong>Retira el revendedor · Cobrá solo la base. Sin comisión semanal.</strong>}
       {order.recipient&&<p>Retira {order.recipient}</p>}
       {order.kind==='RE' && <b className="pq-reseller">Reventa · {[order.reseller,order.seller_code].filter(Boolean).join(' · ')}</b>}
       </div>
-      <button type="button" disabled={disabled} onClick={remove}>Cambiar pedido</button>
+      <div className="register-flex-actions">
+        {admin && order.saleId && !disabled && <FlexibleSale saleId={order.saleId} label="Editar pedido" onSaved={onEdited}/>}
+        <button type="button" disabled={disabled} onClick={remove}>Cambiar pedido</button>
+      </div>
     </div>
     <div className="pickup-subhead">
       <h3>Productos para entregar</h3>
@@ -126,12 +132,16 @@ function PickupDetail({ order, units, disabled, remove }) {
   </div>
 }
 
-async function pickupDetail(session, number) {
+async function pickupDetail(session, number, admin=false) {
   const order = await rpc('pos_lookup_order', {p_session:session, p_order:number})
   if (!order?.lines?.length || String(order.number) !== String(number)) {
     throw new Error('No se pudo verificar el detalle. Volvé a buscar el pedido.')
   }
-  return order
+  if (!admin) return order
+  const {data,error}=await supabase.from('sales').select('id,flex_commercial').eq('sale_number',order.number).single()
+  if (error) throw error
+  if (!data?.id) throw Error('No se encontró la venta para este pedido.')
+  return {...order,saleId:data.id,flexible:Boolean(data.flex_commercial)}
 }
 
 function samePickup(a,b) {
@@ -159,7 +169,7 @@ function UnitPrice({line, resale, disabled, onChange, scanner}) {
   </div>
 }
 
-export function RegisterSales({ turn, onRefresh, onLock }) {
+export function RegisterSales({ turn, onRefresh, onLock, admin=false }) {
   const storageKey = 'camaraza.pos.' + turn.id
   const [draft, setDraft] = useState(() => {
     const saved = readStored(storageKey)
@@ -215,6 +225,9 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
   })
   const [restoring,setRestoring] = useState(Boolean(initialOrder))
   const frozen = busy || Boolean(pending) || restoring
+  const canUseCart = admin && draft.channel==='counter'
+  const lowStock = canUseCart && draft.items.some(line=>line.available!=null && line.qty>line.available)
+  const adminPickup = admin && draft.channel==='pickup' && draft.pickup?.saleId
   const lookupVersion = useRef(0)
   const inputRevision = useRef(0)
   const [searchState, setSearchState] = useState('')
@@ -274,7 +287,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
   useEffect(() => {
     if (!initialOrder) return
     let active = true
-    pickupDetail(turn.id,initialOrder)
+    pickupDetail(turn.id,initialOrder,admin)
       .then(order=>{
         if (!active) return
         setDraft(previous => previous.pickup?.lines && samePickup(previous.pickup,order)
@@ -283,12 +296,12 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       })
       .catch(error=>{
         if (!active) return
-        setDraft(previous=>({...blank,channel:'pickup',order:previous.order}))
-        setNotice(error.message)
+        setDraft({...blank,channel:'pickup',order:initialOrder})
+        setNotice(admin ? 'Buscamos el pedido en todas las ventas para que puedas revisar su estado y saldo.' : error.message)
       })
       .finally(()=>{if (active) setRestoring(false)})
     return ()=>{active=false}
-  },[initialOrder,turn.id])
+  },[initialOrder,turn.id,admin])
   function changeChannel(channel) {
     inputRevision.current++
     setDraft({ ...blank, channel })
@@ -305,7 +318,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
       ? {...line, catalogPrice:line.catalogPrice ?? line.price, price} : line)}))
   }
   function add(product) {
-    if (product.available != null && product.available <= 0) {
+    if (!canUseCart && product.available != null && product.available <= 0) {
       setNotice(product.name + ' · Sin stock disponible. Revisá las reservas en Inventario.')
       return
     }
@@ -365,10 +378,11 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     setBusy(true)
     setNotice('')
     try {
-      choosePickup(await pickupDetail(turn.id,number))
+      choosePickup(await pickupDetail(turn.id,number,admin))
     } catch (e) {
       refreshQueue(v=>v+1)
-      setNotice(e.message)
+      if (admin) setDraft({...blank,channel:'pickup',order:number})
+      setNotice(admin ? 'Revisá el saldo y la entrega en el detalle actualizado del pedido.' : e.message)
     } finally {
       setBusy(false)
     }
@@ -382,7 +396,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
     try {
       // Never preflight retries: the original charge may already have completed.
       if (draft.pickup && !pending) {
-        const verified = await pickupDetail(turn.id,draft.pickup.number)
+        const verified = await pickupDetail(turn.id,draft.pickup.number,admin)
         if (!samePickup(draft.pickup,verified)) {
           choosePickup(verified)
           setNotice('El pedido cambió. Revisá los productos y el total antes de volver a cobrar.')
@@ -420,7 +434,8 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
   }
   function checkout(e) {
     e.preventDefault()
-    if (frozen || reading || !valid) return
+    // Forms opened in a portal (for instance the invoice) must never submit Caja.
+    if (e.target!==e.currentTarget || frozen || reading || !valid || useAlternative) return
     const body = {
       channel: draft.channel,
       customer: draft.customer,
@@ -441,10 +456,46 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
   }
   const problem = checkoutProblem(draft, { total, cash, bank, tender, confirmed, verifiedSeller })
   const valid = !problem
+  const showFlex = admin && !frozen && !reading
+  const useAlternative = (adminPickup && (draft.pickup.waiting || draft.pickup.flexible)) || lowStock
+  const paymentDefaults={
+    payment_method:draft.method==='cash'?'cash':'transfer',
+    financial_account_id:draft.method==='cash'?turn.accountId:undefined,
+    holder:draft.payer?.trim() || '',
+    transfer_confirmed:bank>0 && confirmed,
+    confirmed_amount:confirmed ? bank : undefined,
+    cash_tendered_amount:tender || undefined,
+    expected_total:total,
+    invoice:Boolean(draft.openBilling),
+  }
+  const cartDefaults=canUseCart && draft.items.length ? {
+    ...paymentDefaults,
+    items:draft.items.map(line=>({product_id:line.product_id,quantity:line.qty,unit_sale_price:Number(line.price),product_name_snapshot:line.name})),
+    customer_name:draft.customer,
+    action:draft.method==='mixed'?'collect':'both',
+    payment_amount:draft.method==='mixed'?bank:undefined,
+  } : {financial_account_id:turn.accountId}
+  function afterFlexible(result, source) {
+    const code=saleCode({sale_number:result.number})
+    if(source==='cart' || source==='pickup') {
+      try { localStorage.removeItem(storageKey) } catch { /* The server has already saved the operation. */ }
+      verifySeller(null)
+      setDraft(source==='pickup' || Number(result.balance)>0 ? {...blank,channel:'pickup',order:String(result.number)} : blank)
+      setTerm('')
+      setResults([])
+    }
+    setTicket(null)
+    setPaymentError(null)
+    refreshQueue(v=>v+1)
+    setNotice(code + ' guardado.' + (result.invoice_warning?' La factura quedó pendiente.':''))
+    onRefresh()
+  }
   return (
     <div className="pos-sale">
       <div className="pos-heading">
         <h2>{draft.items.length || draft.pickup ? 'Venta en curso' : 'Punto de venta'}</h2>
+        {showFlex && <FlexibleSale label="+ Venta rápida" className="primary-button" defaults={cartDefaults}
+          onSaved={result=>afterFlexible(result,canUseCart?'cart':'separate')}/>}
         <TicketTools payment={ticket} disabled={frozen || reading > 0}/>
         {billingNumber && <BillingDialog number={billingNumber} close={()=>showBilling(null)}/>}
       </div>
@@ -485,9 +536,12 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
           {draft.channel === 'pickup' ? (
             <>
               {restoring ? <p role="status">Verificando productos…</p> :
-                draft.pickup?.lines?.length ? <><PickupDetail order={draft.pickup} units={units} disabled={frozen}
+                draft.pickup?.lines?.length ? <><PickupDetail order={draft.pickup} units={units} disabled={frozen} admin={admin}
+                  onEdited={async result=>{afterFlexible(result,'pickup');await lookup(result.number)}}
                   remove={()=>{choosePickup(null);setNotice('')}}/>{draft.pickup.personal&&<label className="checkbox-label"><input type="checkbox" checked={verifiedSeller===draft.pickup.revision} onChange={e=>verifySeller(e.target.checked?draft.pickup.revision:null)}/>Verifiqué que retira el revendedor indicado</label>}</> :
-                <PickupQueue key={queueVersion} session={turn.id} input={input} disabled={frozen} choose={lookup}/>}
+                <PickupQueue key={queueVersion} session={turn.id} input={input} disabled={frozen} choose={lookup}
+                  admin={admin} accountId={turn.accountId} initialOrder={draft.order}
+                  onSaved={result=>afterFlexible(result,'pickup')}/>}
             </>
           ) : (
             <>
@@ -517,7 +571,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
               {searchState && <p role="status">{searchState}</p>}
               <div id="pos-products" role="listbox" className="register-results" aria-label="Productos encontrados">
                 {results.map((product, index) => <button type="button" role="option" id={'pos-match-' + index} aria-selected={highlight === index}
-                  disabled={frozen || (product.available != null && product.available <= 0)} key={product.product_id} onClick={() => selectResult(product)}>
+                  disabled={frozen || (!canUseCart && product.available != null && product.available <= 0)} key={product.product_id} onClick={() => selectResult(product)}>
                   <ProductPhoto item={product}/>
                   <span><strong>{product.name}</strong><small>{[product.code, stockMessage(product)].filter(Boolean).join(' · ')}</small></span>
                   <b>{product.price > 0 ? formatGs(product.price) : 'Ingresar precio'}</b>
@@ -548,7 +602,7 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
                           type="number"
                           min="1"
                           max="9999"
-                          aria-invalid={l.qty === '' || (l.available != null && l.qty > l.available)}
+                          aria-invalid={l.qty === '' || (!canUseCart && l.available != null && l.qty > l.available)}
                           onFocus={e => e.currentTarget.select()}
                           disabled={frozen}
                           value={l.qty}
@@ -666,15 +720,38 @@ export function RegisterSales({ turn, onRefresh, onLock }) {
               </button>
             </> : <>
               <div id="checkout-hint" aria-live="polite">
-                {!busy && (problem || reading > 0 || restoring) && <p className="register-hint">
+                {!busy && !useAlternative && (problem || reading > 0 || restoring) && <p className="register-hint">
                   {restoring ? 'Verificando el pedido…' : reading > 0 ? 'Buscando producto…' : problem}
                 </p>}
               </div>
-              {draft.pickup?.waiting && <button type="button" disabled={frozen}
+              {draft.pickup?.waiting && !admin && <button type="button" disabled={frozen}
                 onClick={() => lookup(draft.pickup.number)}>Actualizar pedido</button>}
+              {showFlex && lowStock && <p className="register-admin-warning">Stock insuficiente. Podés guardar la venta y regularizar el inventario después.</p>}
+              {showFlex && useAlternative && draft.method==='mixed' && <p className="register-admin-warning">
+                Registrá primero la transferencia como pago parcial y después el saldo en efectivo con el mismo pedido.
+              </p>}
+              {showFlex && useAlternative && draft.pickup?.personal && verifiedSeller!==draft.pickup.revision ?
+                <p className="register-hint">Verificá que retira el revendedor indicado antes de entregar.</p>
+                : showFlex && useAlternative ? <FlexibleSale saleId={adminPickup || undefined} className="primary-button"
+                  mode={adminPickup?'collect':'quick'}
+                  label={draft.method==='mixed'?'Registrar transferencia parcial':'Cobrar y entregar · '+formatGs(total)}
+                  defaults={{...(adminPickup?paymentDefaults:cartDefaults),action:draft.method==='mixed'?'collect':'both',
+                    payment_amount:draft.method==='mixed'?bank:undefined}}
+                  onSaved={result=>afterFlexible(result,adminPickup?'pickup':'cart')}/> : !useAlternative &&
               <button className="primary-button" aria-describedby="checkout-hint" disabled={!valid || frozen || reading > 0}>
                 {busy ? 'Procesando…' : (draft.channel === 'pickup' ? 'Cobrar y entregar · ' : 'Cobrar ') + formatGs(total)}
-              </button>
+              </button>}
+              {showFlex && adminPickup && <div className="register-flex-actions">
+                <FlexibleSale saleId={adminPickup} mode="collect" label="Cobrar sin entregar"
+                  defaults={{...paymentDefaults,action:'collect',payment_amount:draft.method==='mixed'?bank:undefined}}
+                  onSaved={result=>afterFlexible(result,'pickup')}/>
+                {(!draft.pickup.personal || verifiedSeller===draft.pickup.revision) &&
+                  <FlexibleSale saleId={adminPickup} mode="collect" label="Entregar sin cobrar"
+                    defaults={{action:'deliver'}} onSaved={result=>afterFlexible(result,'pickup')}/>}
+                <FlexibleSale saleId={adminPickup} mode="collect" label="Registrar pago parcial"
+                  defaults={{...paymentDefaults,action:'collect',payment_amount:'',transfer_confirmed:false,confirmed_amount:undefined}}
+                  onSaved={result=>afterFlexible(result,'pickup')}/>
+              </div>}
             </>}
           </form>
         </section>}

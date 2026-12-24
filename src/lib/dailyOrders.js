@@ -9,14 +9,15 @@ export const groups = {
 
 export function orderGroup(sale) {
   if (sale.status === 'cancelled') return 'cancelled'
-  if (sale.status === 'delivered_paid') return 'done'
+  if (['delivered_paid', 'delivered_pending'].includes(sale.status)) return 'done'
+  if (sale.status === 'returned') return 'cancelled'
   if (sale.status === 'out_for_delivery') return 'route'
   return sale.fulfillment_type === 'pickup' ? 'pickup' : 'coordinate'
 }
 
 export function matchesGroup(sale, key) {
   if (key === 'all') return true
-  if (key === 'pending') return ['confirmed', 'preparing', 'out_for_delivery'].includes(sale.status)
+  if (key === 'pending') return ['pending_contact', 'confirmed', 'preparing', 'out_for_delivery', 'failed_delivery'].includes(sale.status)
   return orderGroup(sale) === key
 }
 
@@ -35,9 +36,9 @@ export function dailyCancellation(sale, reason, note) {
 
 export function orderAmounts(sale) {
   const total = Number(sale.total_collected || 0)
-  if (sale.status === 'cancelled') return { total, received: 0, due: 0, label: 'Anulado' }
+  if (['cancelled','returned'].includes(sale.status)) return { total, received: 0, due: 0, label: sale.amount_received > 0 ? 'Revisar reintegro' : 'Anulado' }
   // El efectivo entregado antes del vuelto y las transferencias mixtas no son anticipos.
-  const received = sale.status === 'delivered_paid' || sale.financial_income_movement_id
+  const received = sale.status === 'delivered_paid' || (!sale.flex_financial && sale.financial_income_movement_id)
     ? total : Math.min(total, Math.max(0, Number(sale.amount_received || 0)))
   const due = total - received
   return { total, received, due, label: !due ? 'Cobrado' : received ? 'Con anticipo' : 'Pendiente' }
@@ -46,9 +47,9 @@ export function orderAmounts(sale) {
 export function dayTotals(rows) {
   const result = { count: 0, done: 0, total: 0, received: 0, due: 0 }
   for (const sale of rows) {
-    if (sale.status === 'cancelled') continue
+    if (['cancelled','returned'].includes(sale.status)) continue
     result.count++
-    if (sale.status === 'delivered_paid') result.done++
+    if (orderGroup(sale) === 'done') result.done++
     const { total, received, due } = orderAmounts(sale)
     result.total += total
     result.received += received

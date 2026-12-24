@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {businessDate,operationRange} from '../lib/operationDates'
-import {byRoute,cashDue,clock,code,dayLabel,money,reconcile,total} from './model'
+import {byRoute,cashDue,clock,code,dayLabel,delivered,money,reconcile,total} from './model'
 import {Feedback,Money,useBoard} from './ui'
 import '../styles/order-flows.css'
 
@@ -41,9 +41,10 @@ function CashRoute({r,b,admin}){
  return <section className="lg-stack lg-box"><h3>{dayLabel(businessDate(r.departure))} · {r.code} · {r.name}</h3>
  <small>{r.closed?'Cierre confirmado · '+dayLabel(businessDate(r.closed))+' '+clock(r.closed):r.submitted?'En revisión · '+clock(r.submitted):r.started?'Abierta':'Programada'}</small>
  <Line label="Fondo para vuelto">{money(r.funds)}</Line>
- {jobs.map(j=><div key={j.id}><Line label={code(j.number)+' · '+(j.returned?'Devuelto':j.failed?'Fallido':j.state==='delivered_paid'?'Entregado':'Sin cobrar')}>{money(j.state==='delivered_paid'?cashDue(j):0)} en efectivo</Line>
+ {jobs.map(j=><div key={j.id}><Line label={code(j.number)+' · '+(j.returned?'Devuelto':j.failed?'Fallido':j.state==='delivered_pending'?'Entregado · Saldo en el local':delivered(j)?'Entregado':'Sin cobrar')}>{money(j.state==='delivered_paid'?cashDue(j):0)} en efectivo</Line>
+ {j.adminCollected>0&&<small>Cobrado en el local · {money(j.adminCollected)}</small>}
  {j.transfer>0&&<small>Transferencia {j.credited?'acreditada':'pendiente'} · {money(j.transfer)}</small>}
- {j.state==='delivered_paid'&&j.tender>cashDue(j)&&<small>Recibido {money(j.tender)} · Vuelto {money(j.tender-cashDue(j))}</small>}</div>)}
+ {j.state==='delivered_paid'&&cashDue(j)>0&&j.tender>cashDue(j)&&<small>Recibido {money(j.tender)} · Vuelto {money(j.tender-cashDue(j))}</small>}</div>)}
  <Line label="Efectivo neto cobrado">{money(t.cash)}</Line>
  <Line label="Transferencias acreditadas">{money(t.bank)}</Line>
  <Line label="Transferencias pendientes">{money(total(jobs.filter(j=>!j.credited),j=>j.transfer))}</Line>
@@ -57,7 +58,7 @@ function CashRoute({r,b,admin}){
  {!admin&&r.started&&!r.closed&&<form className="lg-stack" onSubmit={async event=>{event.preventDefault();if(await b.act('submit_cash',{route:r.id,updated:r.updated,amount:value,note},'Presentada para revisión del local')){set('');N('')}}}>
  <Money label="Efectivo contado (Gs.)" required value={value} onChange={set}/>
  {value!==''&&Number(value)!==t.expected&&<label>Diferencia {money(value-t.expected)} · Contanos qué pasó<textarea required value={note} onChange={ev=>N(ev.target.value)} maxLength={300}/></label>}
- <button disabled={jobs.some(j=>j.state!=='delivered_paid'&&!j.failed)} className="primary">Presentar rendición</button></form>}
+ <button disabled={jobs.some(j=>!delivered(j)&&!j.failed)} className="primary">Presentar rendición</button></form>}
  </section>
 }
 export function CourierMoney({admin=false,cash=false}){
